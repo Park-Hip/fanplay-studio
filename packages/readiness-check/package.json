@@ -1,0 +1,19 @@
+{
+  "name": "@fanplay/readiness-check",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Static Playables Readiness Check for a built game directory (bundle limits, file names, SDK wiring, forbidden APIs).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "playables-check": "./bin/playables-check.js"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "tsx": "^4.23.15"
+  }
+}

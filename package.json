@@ -1,0 +1,36 @@
+{
+  "name": "fanplay-studio",
+  "private": true,
+  "description": "Fanplay Studio (tên tạm): studio AI giúp creator YouTube có game Playable mang chất kênh của mình.",
+  "type": "module",
+  "packageManager": "pnpm@10.19.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "factory": "tsx tools/factory/src/cli.ts",
+    "dev": "pnpm --filter @fanplay/template-phaser dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "readiness": "pnpm -r --if-present readiness",
+    "test:e2e": "pnpm -r --workspace-concurrency=1 --if-present test:e2e",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm readiness && pnpm test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

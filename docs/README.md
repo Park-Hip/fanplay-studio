@@ -1,0 +1,30 @@
+# Tài liệu Fanplay Studio
+
+## Sản phẩm
+
+Đề xuất "Creator tool for YouTube Playable Games", chia theo chủ đề.
+
+1. [Tổng quan](san-pham/01-tong-quan.md): đề xuất trong 1 phút, bối cảnh Playables, đối thủ, khoảng trống cho Gamota.
+2. [Mục tiêu và người dùng](san-pham/02-muc-tieu-va-nguoi-dung.md): các cổng go/no-go, phạm vi, chân dung người dùng, quy mô thị trường.
+3. [Giải pháp](san-pham/03-giai-phap.md): định vị, luồng end-to-end, năm module.
+4. [Phương án và kinh doanh](san-pham/04-phuong-an-va-kinh-doanh.md): so sánh bốn phương án, mô hình doanh thu.
+5. [Lộ trình và nguồn lực](san-pham/05-lo-trinh-va-nguon-luc.md): các phase, đội ngũ, chi phí.
+6. [Đo lường và rủi ro](san-pham/06-do-luong-va-rui-ro.md)
+7. [Quyết định và bước tiếp](san-pham/07-quyet-dinh-va-buoc-tiep.md)
+
+## Kỹ thuật
+
+- [Kiến trúc](ky-thuat/kien-truc.md): kiến trúc đề xuất và những gì repo đã có.
+- [Checklist Playables](ky-thuat/playables-checklist.md): yêu cầu chứng nhận và nơi repo kiểm từng yêu cầu.
+- [Tuân thủ dữ liệu](ky-thuat/tuan-thu-du-lieu.md): Channel DNA, chính sách YouTube API, quy tắc cho bot.
+
+## Game factory
+
+- [Vận hành](factory/van-hanh.md): cách đội bot làm game, theo phương pháp của Lauren Tan.
+- [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
+- Charter của bot: [`bots/`](../bots/README.md).
+- Quy trình lặp lại: [`skills/`](../skills/README.md).
+
+## Khác
+
+- [Nguồn tham khảo](tham-khao.md)
