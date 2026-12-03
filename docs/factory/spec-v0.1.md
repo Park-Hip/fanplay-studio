@@ -268,15 +268,16 @@ Nếu `serve --tunnel` không chạy được, đổi sang Docker cộng Caddy t
 
 ## 12. Rủi ro và câu hỏi mở
 
-| Rủi ro                                                                        | Xử lý                                                                          |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Quy trình chưa từng ra game nào                                               | Bước 0 trước mọi thứ                                                           |
-| Chief chia issue quá to hoặc chồng nhau, Luna làm sai hàng loạt               | Mẫu issue cố định, giới hạn 300 dòng; sửa skill `new-game` sau mỗi lần sai     |
-| Các issue cùng sửa một file nên phải làm tuần tự                              | Chấp nhận ở v0.1; song song chỉ khi có hai game cùng lúc                       |
-| Tài liệu MausBot không nói cách đăng nhập Claude Code trên máy không màn hình | Kiểm ở bước 1; Claude Code in link đăng nhập để mở ở máy khác                  |
-| Phiên bản 0.1.151 và 0.1.152 của MausBot có lỗi chọn VPS                      | Không dùng tính năng Computers; ghi lại phiên bản đã chạy được                 |
-| CI chậm làm vòng lặp dài                                                      | Builder chạy `verify` trên VPS trước khi mở PR, để CI hiếm khi đỏ              |
-| Game lấy cơ chế từ Blackgems bị coi là sao chép                               | Chỉ lấy luật chơi; tên, hình, màu, level là của mình (Trust & Safety 2.2, 2.3) |
+| Rủi ro                                                                                                                       | Xử lý                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Quy trình chưa từng ra game nào                                                                                              | Bước 0 trước mọi thứ                                                                              |
+| Chief chia issue quá to hoặc chồng nhau, Luna làm sai hàng loạt                                                              | Mẫu issue cố định, giới hạn 300 dòng; sửa skill `new-game` sau mỗi lần sai                        |
+| Các issue cùng sửa một file nên phải làm tuần tự                                                                             | Chấp nhận ở v0.1; song song chỉ khi có hai game cùng lúc                                          |
+| Tài liệu MausBot không nói cách đăng nhập Claude Code trên máy không màn hình                                                | Kiểm ở bước 1; Claude Code in link đăng nhập để mở ở máy khác                                     |
+| Phiên bản 0.1.151 và 0.1.152 của MausBot có lỗi chọn VPS                                                                     | Không dùng tính năng Computers; ghi lại phiên bản đã chạy được                                    |
+| CI chậm làm vòng lặp dài                                                                                                     | Builder chạy `verify` trên VPS trước khi mở PR, để CI hiếm khi đỏ                                 |
+| Nhánh `game/<slug>` giữ bản `AGENTS.md`, `skills/` và `tools/` của lúc tạo game, nên bot làm game đó không thấy luật sửa sau | Sửa luật xong thì merge `main` vào mọi nhánh `game/*` đang làm (đã làm với `tap-dot`, 2026-12-03) |
+| Game lấy cơ chế từ Blackgems bị coi là sao chép                                                                              | Chỉ lấy luật chơi; tên, hình, màu, level là của mình (Trust & Safety 2.2, 2.3)                    |
 
 Ngày demo: sớm nhất tối thứ Sáu 2026-12-04 nếu có VPS sáng hôm đó; an toàn hơn là thứ Hai 2026-12-07.
 Nếu VPS trục trặc, demo bằng đội bot chạy trên máy dev qua chia sẻ màn hình (Bước 0b).
@@ -285,4 +286,4 @@ Cần chốt:
 
 1. Nhà cung cấp VPS.
 2. Giữ repo public không; game và tài liệu nội bộ đang ai cũng xem được.
-3. Tài khoản máy `parkhip-bot` (người tạo, vì cần email và xác minh).
+3. Tài khoản máy: đã tạo `parkhip-bot` và mời làm collaborator quyền Write (2026-12-03).

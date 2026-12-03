@@ -76,4 +76,17 @@ Sau khi trả lời "ok", Chief tự chạy tiếp: chia issue, giao Builder, gi
    - Lỗi kỹ thuật tự phát hiện được: thêm luật lint, test contract hoặc luật readiness.
    - Hiểu sai vai: sửa charter trong `bots/` rồi dán lại vào Bot settings.
    - Làm sai quy trình: sửa skill trong `skills/`, hoặc thêm kiểm tra vào `pnpm factory`.
-3. Rồi mới sửa game.
+3. Đưa bản sửa tới bot đang làm:
+   - Merge PR sửa luật vào `main`.
+   - Merge `main` vào mọi nhánh `game/*` đang làm, vì bot đọc luật và chạy `pnpm factory` từ nhánh game, không từ `main`:
+
+     ```sh
+     git fetch origin
+     git switch --detach origin/game/<slug>
+     git merge --no-ff origin/main -m "[<slug>] Merge main: <luật vừa sửa>"
+     git push origin HEAD:game/<slug>
+     ```
+
+   - Worktree `chief` và `review` đang rảnh: `git switch --detach origin/main` rồi `pnpm install`.
+   - Sửa charter thì dán lại khối Instructions vào Bot settings.
+4. Rồi mới sửa game.
