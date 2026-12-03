@@ -1,0 +1,89 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { git, repoName } from "./github.ts";
+import { assertVerifiedBuild } from "./verified-build.ts";
+import { assertSlug, gameDir, ROOT, UsageError } from "./workspace.ts";
+
+function evidenceUrl(repo: string, sha: string): string {
+  return `https://github.com/${repo}/commit/${sha}/checks`;
+}
+
+export function issueRef(value: string): number {
+  const number = Number(value);
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(number)) {
+    throw new UsageError("Provide a positive GitHub issue or PR number.");
+  }
+  return number;
+}
+
+export function readPrBody(body: string, repo: string, slug: string, sha: string): number {
+  const sections = body.replaceAll("\r\n", "\n").trim().split(/^## /m);
+  const [intro, issue, change, verification] = sections;
+  const ref = /^Issue\n\s*Refs #([1-9]\d*)$/.exec(issue?.trim() ?? "")?.[1];
+  const summary = /^Thay đổi\n\s*([^\n]+)$/.exec(change?.trim() ?? "")?.[1];
+  const lines =
+    verification
+      ?.trim()
+      .split("\n")
+      .filter((line) => line !== "") ?? [];
+  if (sections.length !== 4 || intro !== "" || !ref || !summary || /\{\{[^}]+\}\}/.test(summary)) {
+    throw new UsageError(
+      "PR body must follow .github/pull_request_template.md. Run `pnpm factory pr-body` and update the PR.",
+    );
+  }
+  if (
+    lines[0] !== "Kiểm chứng" ||
+    lines[1] !== `SHA: ${sha}` ||
+    lines[2] !== `Verify ${slug}: PASS`
+  ) {
+    throw new UsageError(
+      `PR body must record Verify ${slug}: PASS at head ${sha}. Regenerate the body.`,
+    );
+  }
+  if (
+    lines[3] !== `[Ảnh và báo cáo E2E (\`e2e-evidence\`)](${evidenceUrl(repo, sha)})` ||
+    lines.length !== 4
+  ) {
+    throw new UsageError(
+      "PR body must link to the E2E checks for the current head. Regenerate the body.",
+    );
+  }
+  return issueRef(ref);
+}
+
+export async function writePrBody(
+  slug: string,
+  issue: number,
+  summary: string,
+  output: string,
+): Promise<void> {
+  assertSlug(slug);
+  if ((await git("branch", "--show-current")) !== `issue/${issue}-${slug}`) {
+    throw new UsageError(`Check out issue/${issue}-${slug} before generating its PR body.`);
+  }
+  const [sha, dirty, repo, template] = await Promise.all([
+    git("rev-parse", "HEAD"),
+    git("status", "--porcelain", "--", `games/${slug}`, "pnpm-lock.yaml"),
+    repoName(),
+    readFile(path.join(ROOT, ".github/pull_request_template.md"), "utf8"),
+  ]);
+  const report = await assertVerifiedBuild(gameDir(slug), slug);
+  if (dirty || report.dirty || report.commit !== sha || report.game !== slug) {
+    throw new UsageError(
+      `Commit your changes and run \`pnpm factory verify ${slug}\` on ${sha} first.`,
+    );
+  }
+  const fields = {
+    issue: String(issue),
+    summary: summary.trim(),
+    sha,
+    slug,
+    checks: evidenceUrl(repo, sha),
+  };
+  const body = template.replace(
+    /\{\{(issue|summary|sha|slug|checks)\}\}/g,
+    (_, field: keyof typeof fields) => fields[field],
+  );
+  readPrBody(body, repo, slug, sha);
+  await writeFile(output, body, "utf8");
+}
