@@ -98,6 +98,7 @@ test("restores progress saved by an earlier session", async ({ game }) => {
     route.fulfill({ contentType: "text/javascript", body: fakeSdkScript({ savedData: saved }) }),
   );
   await game.page.reload();
+  await game.page.waitForFunction(() => window.__fanplay !== undefined);
   await expect.poll(async () => (await state(game)).phase).toBe("menu");
   expect((await state(game)).bestScore).toBe(1);
 
@@ -106,6 +107,7 @@ test("restores progress saved by an earlier session", async ({ game }) => {
     route.fulfill({ contentType: "text/javascript", body: fakeSdkScript({ savedData: legacy }) }),
   );
   await game.page.reload();
+  await game.page.waitForFunction(() => window.__fanplay !== undefined);
   await expect.poll(async () => (await state(game)).phase).toBe("menu");
   expect((await state(game)).bestScore).toBe(42);
 });
