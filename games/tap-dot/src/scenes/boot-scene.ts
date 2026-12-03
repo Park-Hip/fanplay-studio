@@ -46,7 +46,7 @@ export class BootScene extends Phaser.Scene {
         kit.health.logError();
         console.error(error);
         this.scene.start("play", {
-          save: { bestScore: 0, roundsPlayed: 0 },
+          save: { bestScore: 0 },
           language: "en",
         } satisfies PlayData);
       },

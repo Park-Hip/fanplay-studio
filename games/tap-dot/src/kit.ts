@@ -6,10 +6,9 @@ import { createLocalHost, createPlayablesKit, findPlayablesSdk } from "@fanplay/
  */
 export interface SaveData {
   bestScore: number;
-  roundsPlayed: number;
 }
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** English is mandatory on Playables. The first entry is the fallback. */
 export const LANGUAGES = ["en", "vi"] as const;
@@ -29,6 +28,14 @@ export const kit = createPlayablesKit<SaveData, Language>({
   languages: LANGUAGES,
   save: {
     version: SAVE_VERSION,
-    initial: () => ({ bestScore: 0, roundsPlayed: 0 }),
+    initial: () => ({ bestScore: 0 }),
+    migrate: (data, fromVersion) => {
+      if (fromVersion !== 1 || typeof data !== "object" || data === null) return { bestScore: 0 };
+      const bestScore = (data as { bestScore?: unknown }).bestScore;
+      return {
+        bestScore:
+          Number.isSafeInteger(bestScore) && Number(bestScore) >= 0 ? Number(bestScore) : 0,
+      };
+    },
   },
 });
