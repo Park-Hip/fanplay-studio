@@ -1,7 +1,7 @@
 # Brief: Star Catcher (Hái Sao)
 
-> Producer điền file này trước khi Builder bắt đầu.
-> Builder không tự bịa phần nào còn trống; hỏi lại Producer.
+> Chief điền file này trước khi Builder bắt đầu.
+> Builder không tự bịa phần nào còn trống; hỏi lại Chief.
 > Đây là brief của game mẫu trong template, dùng làm ví dụ.
 
 ## Creator và kênh

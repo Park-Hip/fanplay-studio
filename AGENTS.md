@@ -23,6 +23,7 @@ pnpm install                                   # một lần, ở thư mục g�
 pnpm factory new <slug> --title "<Tên game>"   # tạo games/<slug> từ template
 pnpm factory verify <slug>                     # typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
 pnpm factory package <slug>                    # ZIP đúng bản build đã PASS
+pnpm factory preview <slug>                    # đăng bản build đã PASS lên trang chơi thử (cần FACTORY_PREVIEW_DIR)
 pnpm factory list                              # danh sách game và kết quả verify gần nhất
 pnpm check                                     # toàn bộ kiểm tra của repo, giống CI
 ```
@@ -32,16 +33,17 @@ Lần đầu trên máy mới cần `pnpm exec playwright install chromium`.
 
 ## Luật cứng
 
-1. **Không có bằng chứng thì chưa xong.** Mọi kết quả phải kèm báo cáo từ `pnpm factory verify` (file `.factory/verify-report.md`), commit SHA và ảnh chụp màn hình.
-   Nói "đã test" mà không có báo cáo thì coi là BLOCKED.
-2. **Một người viết cho mỗi nhánh.** Mỗi game do đúng một Builder sửa, trong git worktree riêng (`skills/new-game.md`).
-   Không sửa game của bot khác.
+1. **Không có bằng chứng thì chưa xong.** Mọi kết quả phải kèm commit SHA và một trong hai: CI xanh trên đúng SHA đó, hoặc báo cáo `pnpm factory verify` (file `.factory/verify-report.md`).
+   Nói "đã test" mà không có bằng chứng thì coi là BLOCKED.
+2. **Một người viết cho mỗi nhánh.** Mỗi bot làm trong worktree riêng của mình; mỗi nhánh `issue/*` do đúng một Builder sửa.
+   Không sửa nhánh hay game của bot khác.
 3. **Không sửa file contract trong game.** `src/test-hooks.ts`, `e2e/fake-sdk.ts`, `e2e/fixtures.ts`, `e2e/contract.spec.ts`, `playwright.config.ts` phải giống hệt template; `verify` sẽ FAIL nếu khác.
    Muốn đổi thì đề xuất sửa template.
 4. **Không làm yếu kiểm tra để cho qua.** Không xoá test, không thêm `eslint-disable`, không thêm mục vào `readiness.allow.json`, không nới giới hạn.
    Nếu một luật sai, dừng lại và báo con người.
-5. **Không làm việc không đảo ngược được.** Không merge, không push lên nhánh chính, không nộp lên Developer Portal, không gửi gì cho creator, không xoá dữ liệu.
+5. **Không làm việc không đảo ngược được.** Không merge hay push vào `main`, không nộp lên Developer Portal, không gửi gì cho creator, không xoá dữ liệu.
    Những việc đó chờ con người.
+   Ngoại lệ duy nhất: Chief được squash merge PR vào nhánh `game/<slug>` khi đủ điều kiện trong `skills/merge-pr.md`.
 6. **Không bí mật trong repo.** API key nằm trong `.env` (đã gitignore), không bao giờ trong code, log hay tin nhắn.
 
 ## Luật cho code game
@@ -66,12 +68,13 @@ Chi tiết từng game nằm trong `AGENTS.md` của game đó.
 Mỗi lần chuyển việc giữa các bot (hoặc về con người) phải có đủ:
 
 ```
-Game: <slug>                      Owner tiếp theo: <bot hoặc người>
-Nhánh / commit: <branch> @ <sha>
-Verdict: PASS | FAIL | BLOCKED    Báo cáo: games/<slug>/.factory/verify-report.md
+Game: <slug>   Issue: #<n>        Owner tiếp theo: <bot hoặc người>
+PR / commit: <link PR> @ <sha>
+Verdict: PASS | FAIL | BLOCKED    CI: xanh | đỏ | đang chạy
 Đã làm: <1-3 dòng>
 Chưa kiểm được: <những gì không có bằng chứng>
 Bước tiếp: <một hành động cụ thể>
 ```
 
 Có commit mới thì verdict cũ hết hiệu lực; phải verify lại.
+Chi tiết (log, ảnh, lỗi) nằm trên GitHub, trong PR và comment; tin nhắn bàn giao chỉ giữ những dòng trên.

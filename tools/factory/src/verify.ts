@@ -75,9 +75,13 @@ export async function verifyGame(dir: string, label: string): Promise<VerifyRepo
     reason = "Dependencies are not installed: run `pnpm install` at the repository root.";
   } else {
     for (const [name, command] of STEPS) {
-      console.log(`\n▶ ${name}: ${command}`);
-      const env = name === "e2e" ? { FANPLAY_E2E_PORT: String(await freePort()) } : undefined;
-      const step = await runStep(name, command, dir, env ? { env } : {});
+      // One line per step: bots read this output on every run, so the full logs stay in the report.
+      process.stdout.write(`▶ ${name}: ${command} … `);
+      const env = name === "e2e" ? { FANPLAY_E2E_PORT: String(await freePort()) } : {};
+      const step = await runStep(name, command, dir, { quiet: true, env });
+      console.log(
+        `${step.exitCode === 0 ? "ok" : `exit ${step.exitCode}`} (${seconds(step.durationMs)})`,
+      );
       steps.push(step);
       if (step.exitCode !== 0) {
         const blocked = BLOCKED_PATTERNS.find(([pattern]) => pattern.test(step.outputTail));
@@ -129,8 +133,7 @@ export function formatVerifyReport(report: VerifyReport): string {
     "| Step | Command | Exit | Time |",
     "|-|-|-|-|",
     ...report.steps.map(
-      (s) =>
-        `| ${s.name} | \`${s.command}\` | ${s.exitCode} | ${(s.durationMs / 1000).toFixed(1)}s |`,
+      (s) => `| ${s.name} | \`${s.command}\` | ${s.exitCode} | ${seconds(s.durationMs)} |`,
     ),
     "",
   ];
@@ -140,4 +143,26 @@ export function formatVerifyReport(report: VerifyReport): string {
     lines.push("### Evidence", "", ...report.evidence.map((file) => `- ${file}`), "");
   }
   return lines.join("\n");
+}
+
+/**
+ * What `factory verify` prints when it finishes: the verdict and only what is needed to act on
+ * it. The step list, every screenshot and the full output stay in the report file.
+ */
+export function formatVerifySummary(report: VerifyReport): string {
+  const commit = report.commit ? report.commit.slice(0, 12) : "unknown";
+  const lines = [
+    `Verify ${report.game}: ${report.verdict}`,
+    ...(report.reason ? [`Reason: ${report.reason}`] : []),
+    `Commit: ${commit}${report.dirty ? " (with uncommitted changes)" : ""}`,
+  ];
+  const failed = report.steps.find((s) => s.exitCode !== 0);
+  if (failed) lines.push(`Output of ${failed.name} (last lines):`, failed.outputTail);
+  if (report.evidence.length > 0)
+    lines.push(`Evidence: ${report.evidence.length} screenshots in test-results/`);
+  return lines.join("\n");
+}
+
+function seconds(durationMs: number): string {
+  return `${(durationMs / 1000).toFixed(1)}s`;
 }

@@ -2,8 +2,8 @@
 export function blankBrief(title: string): string {
   return `# Brief: ${title}
 
-> Producer điền file này trước khi Builder bắt đầu.
-> Builder không tự bịa phần nào còn trống; hỏi lại Producer.
+> Chief điền file này trước khi Builder bắt đầu.
+> Builder không tự bịa phần nào còn trống; hỏi lại Chief.
 > Ví dụ đã điền: \`templates/game-phaser/BRIEF.md\`.
 
 ## Creator và kênh

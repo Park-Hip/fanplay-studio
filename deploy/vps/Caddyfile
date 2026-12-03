@@ -1,0 +1,13 @@
+# Play-test previews published by `pnpm factory preview <slug>`.
+# Values come from /etc/caddy/preview.env, written by setup.sh.
+{$PREVIEW_HOST} {
+	root * {$PREVIEW_DIR}
+	# Unreleased games: keep them behind a password even though the source is public.
+	basic_auth {
+		{$PREVIEW_USER} {$PREVIEW_HASH}
+	}
+	# A game is replaced in one rename: browsers revalidate (cheap, by ETag) instead of
+	# running an old index.html against new asset names.
+	header Cache-Control "no-cache"
+	file_server
+}

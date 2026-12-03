@@ -1,40 +1,37 @@
 # Đội bot của factory
 
 Mỗi file trong thư mục này là "bản mô tả công việc" (charter) của một bot.
-Dán nội dung phần **Instructions** vào **Bot settings → Instructions** của bot tương ứng trong MausBot.
-Cách cài MausBot, tạo bot và lộ trình trao quyền nằm ở `docs/factory/mausbot-setup.md`.
+Dán nội dung khối **Instructions** vào **Bot settings → Instructions** của bot tương ứng trong MausBot.
+Cách tạo bot, worktree và group nằm ở `docs/factory/mausbot-setup.md`; thiết kế tổng thể ở `docs/factory/spec-v0.1.md`.
 
-## Đội hình
+## Đội hình v0.1
 
-| Bot                     | Làm gì                                                                           | Dừng ở đâu                                           | Working folder             |
-| ----------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------- |
-| [Chief](chief.md)       | Nhận yêu cầu từ người, chuyển việc, theo dõi ai đang giữ việc gì                 | Không tự làm game, không quyết thay người            | Thư mục gốc repo           |
-| [Producer](producer.md) | Biến ý tưởng thành `BRIEF.md` có tiêu chí nghiệm thu, tạo game, giao cho Builder | Không viết code game                                 | Thư mục gốc repo           |
-| [Builder](builder.md)   | Viết game trong worktree riêng cho tới khi `verify` PASS                         | Không merge, không sửa contract, không sửa game khác | Worktree của game đang làm |
-| [Reviewer](reviewer.md) | Kiểm độc lập đúng commit Builder giao, trả PASS / FAIL / BLOCKED                 | Không sửa code                                       | Worktree riêng để review   |
+| Bot                     | Model                     | Làm gì                                                           | Working folder     |
+| ----------------------- | ------------------------- | ---------------------------------------------------------------- | ------------------ |
+| [Chief](chief.md)       | Opus 5.5, effort high     | Viết BRIEF, chia issue, giao việc, merge vào `game/<slug>`       | Worktree `chief`   |
+| [Builder](builder.md)   | GPT-6-Luna, effort medium | Mỗi lần một issue, ra một PR có CI xanh                          | Worktree `builder` |
+| [Reviewer](reviewer.md) | Sonnet 5.5, effort medium | Chấm từng PR trên đúng SHA, comment `VERDICT: PASS/FAIL/BLOCKED` | Worktree `review`  |
 
-Bắt đầu với Chief, Producer, một Builder và Reviewer.
-Thêm Builder khi một Builder đã chạy ổn qua vài game; mỗi Builder giữ một game tại một thời điểm.
+[Producer](producer.md) chưa dùng ở v0.1; Chief viết BRIEF.
 
 ## Nguyên tắc chung (theo cách Lauren Tan vận hành đội bot)
 
 - **Bot là một vị trí, không phải một câu lệnh.** Mỗi bot có một vai hẹp, nói rõ nó sở hữu gì, thế nào là làm tốt, và dừng ở đâu.
-- **Kỹ năng viết một lần.** Việc lặp lại được viết thành skill trong `skills/`, gọi lệnh `pnpm factory` để in ra bằng chứng.
-- **Tin dựa trên bằng chứng.** Không có báo cáo verify thì là BLOCKED, không phải PASS. Commit mới làm verdict cũ hết hiệu lực.
-- **Luật nằm trong CI, không nằm trong lời nhắc.** Một nhận xét review lặp lại hai lần thì thành luật lint hoặc test.
+- **Kỹ năng viết một lần.** Việc lặp lại được viết thành skill trong `skills/`, gọi lệnh `pnpm factory`, `git` hoặc `gh` để in ra bằng chứng.
+- **Tin dựa trên bằng chứng.** CI xanh và verdict trên đúng SHA; thiếu bằng chứng là BLOCKED. Commit mới làm verdict cũ hết hiệu lực.
+- **Luật nằm trong CI và GitHub, không nằm trong lời nhắc.** Một nhận xét review lặp lại hai lần thì thành luật lint hoặc test.
 - **Sửa hệ thống, không chỉ sửa kết quả.** Khi bot làm sai, sửa charter, skill hoặc luật, rồi mới sửa sản phẩm.
-- **Việc không đảo ngược được thì chờ người.** Merge, nộp lên YouTube, gửi cho creator, xoá dữ liệu, tiêu tiền.
+- **Việc không đảo ngược được thì chờ người.** Merge vào `main`, nộp lên YouTube, gửi cho creator, xoá dữ liệu, tiêu tiền.
 
 ## Nhóm chat "Factory"
 
-Tạo một group gồm bốn bot, đặt Chief làm Chief of Staff của group.
+Tạo một group gồm ba bot, đặt Chief làm Chief of Staff.
 Dán luật chung này vào instructions của group:
 
 ```
-Mọi bàn giao dùng đúng mẫu trong AGENTS.md (mục "Bàn giao"): game, owner tiếp theo, nhánh và commit,
-verdict, đường dẫn báo cáo, đã làm, chưa kiểm được, bước tiếp.
-Verdict chỉ có PASS, FAIL, BLOCKED. Thiếu bằng chứng là BLOCKED.
-Có commit mới thì verdict cũ hết hiệu lực.
-Mỗi game chỉ một Builder sửa. Merge và phát hành chỉ do người làm.
+Việc và bằng chứng nằm trên GitHub: issue là việc, PR là bàn giao, CI và comment VERDICT là kết quả.
+Tin nhắn trong group chỉ để điều phối, theo mẫu bàn giao trong AGENTS.md.
+Verdict chỉ có PASS, FAIL, BLOCKED; thiếu bằng chứng là BLOCKED; commit mới làm verdict cũ hết hiệu lực.
+Merge vào main chỉ do người làm.
 Luật lâu dài ghi vào repo (AGENTS.md, bots/, skills/), không chỉ nói trong chat.
 ```

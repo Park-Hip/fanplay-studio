@@ -3,6 +3,8 @@
 Tài liệu này mô tả cách đội bot làm game, dựa trên cách Lauren Tan (kỹ sư SpaceXAI) vận hành đội agent của mình, và áp vào repo này.
 Cách cài MausBot ở [mausbot-setup.md](mausbot-setup.md).
 
+> Luồng và đội bot đang dùng ở v0.1 (issue, PR, ba bot) nằm trong [spec-v0.1.md](spec-v0.1.md); phần "Luồng một game" và "Lộ trình trao quyền" dưới đây là thiết kế cũ, giữ để tham khảo.
+
 ## Ý chính từ cách làm của Lauren Tan
 
 Nguồn: bài workshop khoảng 57 phút của Lauren Tan và các bài phân tích (xem [tham khảo](../tham-khao.md)).
