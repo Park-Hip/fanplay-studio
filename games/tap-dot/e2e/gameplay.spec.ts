@@ -34,11 +34,20 @@ test("scores a hit", async ({ game }) => {
   await hitTarget(game);
 });
 
-test("shows the menu with the best score", async ({ game }) => {
+test("shows the menu", async ({ game }) => {
   await game.open();
   const result = await state(game);
   expect(result.phase).toBe("menu");
   expect(result.bestScore).toBe(0);
+  await game.evidence("first-screen");
+});
+
+test("shows the menu in Vietnamese", async ({ game }) => {
+  await game.open({ sdk: { language: "vi-VN" } });
+  const result = await state(game);
+  expect(result.phase).toBe("menu");
+  expect((await game.state()).language).toBe("vi");
+  await game.evidence("first-screen-vi");
 });
 
 test("plays a round", async ({ game }) => {
