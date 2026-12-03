@@ -25,10 +25,12 @@ Chạy trong worktree `builder`.
    Rồi viết code cho test qua.
    Chỉ sửa trong `games/<slug>/`, không sửa file contract.
 
-3. Kiểm trên máy:
+3. Format, commit và kiểm trên đúng commit sẽ push.
 
    ```sh
    pnpm exec prettier --write games/<slug>
+   git add games/<slug> pnpm-lock.yaml
+   git commit -m "[<slug>] #<n>: <một câu>"
    pnpm factory verify <slug>
    ```
 
@@ -37,13 +39,10 @@ Chạy trong worktree `builder`.
    Mở ảnh của test liên quan trong `games/<slug>/test-results/`, ở cả ba khung (`phone-portrait`, `desktop-landscape`, `square`).
    Chữ bị cắt, chồng nhau, lệch tâm, mất dấu tiếng Việt là lỗi dù test qua.
 
-4. Commit, chạy lại verify trên commit sạch rồi mở PR.
+4. Sinh body từ kết quả PASS rồi mở PR.
    Dùng một câu mô tả thay đổi cho `--summary`.
 
    ```sh
-   git add games/<slug> pnpm-lock.yaml
-   git commit -m "[<slug>] #<n>: <một câu>"
-   pnpm factory verify <slug>
    body_file=$(mktemp)
    pnpm factory pr-body <slug> --issue <n> --summary "<một câu>" --output "$body_file"
    git push -u origin issue/<n>-<slug>
