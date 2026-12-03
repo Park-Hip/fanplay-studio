@@ -34,6 +34,13 @@ test("scores a hit", async ({ game }) => {
   await hitTarget(game);
 });
 
+test("shows the menu with the best score", async ({ game }) => {
+  await game.open();
+  const result = await state(game);
+  expect(result.phase).toBe("menu");
+  expect(result.bestScore).toBe(0);
+});
+
 test("plays a round", async ({ game }) => {
   await game.open({ hooks: { roundSeconds: 5 } });
   await game.tapCenter();
@@ -49,12 +56,37 @@ test("plays a round", async ({ game }) => {
   expect(calls.find((call) => call.type === "saveData")?.args).toEqual([
     JSON.stringify({ v: 1, d: { bestScore: 1, roundsPlayed: 1 } }),
   ]);
+});
+
+test("replays after a round ends", async ({ game }) => {
+  await game.open({ hooks: { roundSeconds: 5 } });
+  await game.tapCenter();
+  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
   await expect
     .poll(async () => {
       await game.tapCenter();
       return (await state(game)).phase;
     })
     .toBe("playing");
+});
+
+test("restores progress saved by an earlier session", async ({ game }) => {
+  const saved = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
+  await game.open({ sdk: { savedData: saved } });
+  expect((await state(game)).bestScore).toBe(42);
+});
+
+test("freezes the round timer while paused", async ({ game, page }) => {
+  await game.open({ hooks: { roundSeconds: 30 } });
+  await game.tapCenter();
+  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  await game.sdk("pause");
+  const frozen = (await state(game)).timeLeftMs;
+  await page.waitForTimeout(500);
+  expect((await state(game)).timeLeftMs).toBe(frozen);
+  await game.sdk("resume");
+  await expect.poll(async () => (await state(game)).timeLeftMs).toBeLessThan(frozen);
 });
 
 test("speeds up over the round", async ({ game }) => {
