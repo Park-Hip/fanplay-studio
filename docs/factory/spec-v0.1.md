@@ -138,7 +138,7 @@ Nguồn: giá OpenAI theo dữ liệu model của MausBot (2026-11-20), giá Ant
 
 - Mỗi lần đúng một issue, trên nhánh `issue/<n>` tạo từ `origin/game/<slug>` mới nhất.
 - Viết test cho tiêu chí của issue, code cho test qua, `pnpm factory verify <slug>` PASS trên máy.
-- Mở PR vào `game/<slug>` có `Closes #<n>`, dán tóm tắt báo cáo verify, bàn giao ngay cho @Chief với SHA và "CI: đang chạy".
+- Mở PR vào `game/<slug>` bằng body do `pnpm factory pr-body` tạo, rồi bàn giao cho @Chief với SHA và trạng thái CI.
 - Khi CI đỏ hoặc Reviewer FAIL: sửa trên cùng nhánh, push, bàn giao lại cho @Chief.
 
 **Reviewer** (chạy `skills/review-pr.md`):
@@ -147,7 +147,7 @@ Nguồn: giá OpenAI theo dữ liệu model của MausBot (2026-11-20), giá Ant
 - Đọc diff theo tiêu chí của issue; diff chỉ được chạm `games/<slug>/` và `pnpm-lock.yaml`.
 - Tải ảnh chụp từ artifact `e2e-evidence` của CI, xem cả ba khung và cả hai ngôn ngữ.
 - Ghi verdict bằng một comment trên PR, dòng đầu là `VERDICT: PASS`, `VERDICT: FAIL` hoặc `VERDICT: BLOCKED`, kèm SHA đã chấm.
-  Reviewer không bấm Approve, vì mọi bot dùng chung một tài khoản và GitHub không cho tự approve PR của mình.
+  Reviewer dùng tài khoản GitHub riêng để đăng verdict theo SHA.
 
 Mọi bàn giao trong chat vẫn theo mẫu trong `AGENTS.md`, với trường "Báo cáo" là link PR.
 
@@ -198,7 +198,7 @@ Thời gian dự kiến cho một game nhỏ: 1-2 giờ, phần lớn là Builde
   Không dùng token fine-grained: loại token này chỉ truy cập được repo của chính chủ token hoặc của tổ chức, không dùng được với repo cá nhân của người khác dù là collaborator.
 - **Ruleset cho `main`:** bắt buộc PR, một approval, CI `check` xanh; cấm force push và xoá nhánh.
   Chỉ vai Admin của repo (người) được vượt; `parkhip-bot` có quyền Write nên không vượt được.
-- **Ruleset cho `game/**`:** cấm force push và xoá nhánh.
+- **Ruleset cho `game/*`:** yêu cầu check `check` từ GitHub Actions, cấm force push và xoá nhánh, cho phép khởi tạo nhánh game trước khi có CI.
   Không bắt buộc PR, vì Chief push thẳng commit BRIEF; điều kiện merge PR nằm trong `skills/merge-pr.md`.
 - **Nhãn:** `game:<slug>`, Chief tạo khi tạo game.
 - **Mentor:** repo đang public (kiểm ngày 2026-12-03), nên mentor xem được issue và PR mà không cần quyền gì.

@@ -17,7 +17,8 @@ LUỒNG MỘT GAME
 2. Người duyệt -> skills/plan-issues.md -> "@Builder làm issue #<n> của game <slug>".
 3. Builder bàn giao PR (CI đang chạy) -> chờ CI theo skills/wait-ci.md:
    đỏ -> trả @Builder kèm bước lỗi; xanh -> "@Reviewer review PR #<pr> @ <sha>".
-4. Reviewer trả verdict -> skills/merge-pr.md: đủ điều kiện thì merge và giao issue tiếp; không thì trả Builder.
+4. Reviewer trả verdict -> skills/merge-pr.md: chạy `pnpm factory merge-pr <pr> --apply`.
+   GitHub xác nhận merge và issue đã đóng thì giao issue tiếp; bị chặn thì xử lý theo skill.
 5. Hết issue -> skills/ship-game.md -> gửi người link chơi thử, link PR vào main, SHA.
 
 TIẾT KIỆM
