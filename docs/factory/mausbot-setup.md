@@ -31,6 +31,23 @@ done
 git worktree list
 ```
 
+Đặt tên tác giả commit cho từng worktree.
+Email là email noreply của tài khoản `gh` đang đăng nhập, để GitHub gắn commit với đúng tài khoản đã push; tên cho biết bot nào viết.
+Không dùng danh tính của tài khoản khác như `github-actions[bot]`: lý do ở [spec v0.1](spec-v0.1.md) mục 7.
+
+```sh
+git config extensions.worktreeConfig true
+email="$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+git -C ../fanplay-worktrees/chief config --worktree user.name "Fanplay Chief"
+git -C ../fanplay-worktrees/builder config --worktree user.name "Fanplay Builder"
+git -C ../fanplay-worktrees/review config --worktree user.name "Fanplay Reviewer"
+for w in chief builder review; do
+  git -C "../fanplay-worktrees/$w" config --worktree user.email "$email"
+done
+```
+
+Bằng chứng: trong mỗi worktree, `git config user.name` ra đúng tên bot và `git config user.email` ra email noreply của tài khoản `gh`.
+
 Bằng chứng: `git worktree list` có ba dòng `fanplay-worktrees/chief`, `builder`, `review`.
 
 ## 3. Tạo bot
