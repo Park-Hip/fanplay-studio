@@ -42,7 +42,7 @@ test("shows the menu with the best score", async ({ game }) => {
 });
 
 test("plays a round", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 5 } });
+  await game.open({ hooks: { roundSeconds: 2 } });
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
   await hitTarget(game);
@@ -59,7 +59,7 @@ test("plays a round", async ({ game }) => {
 });
 
 test("replays after a round ends", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 5 } });
+  await game.open({ hooks: { roundSeconds: 2 } });
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
   await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
