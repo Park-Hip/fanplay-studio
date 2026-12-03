@@ -14,7 +14,7 @@ export interface PlayData {
 
 type Phase = "menu" | "playing" | "over";
 
-/** Core loop: tap the stars before they fade. One round, one score, best score saved. */
+/** Core loop: tap each shrinking dot before it disappears. */
 export class PlayScene extends Phaser.Scene {
   private phase: Phase = "menu";
   private score = 0;
@@ -24,7 +24,8 @@ export class PlayScene extends Phaser.Scene {
   private hud!: Hud;
   private background!: Background;
   private targets!: Phaser.GameObjects.Group;
-  private spawner?: Phaser.Time.TimerEvent;
+  private targetTimer?: Phaser.Time.TimerEvent;
+  private targetLifetimeMs: number = RULES.targetLifetimeMs;
   /** Ignores taps right after a round ends, so a late tap does not skip the results. */
   private acceptStartAt = 0;
 
@@ -77,71 +78,68 @@ export class PlayScene extends Phaser.Scene {
     this.phase = "playing";
     this.score = 0;
     this.timeLeftMs = (e2eConfig?.roundSeconds ?? RULES.roundSeconds) * 1000;
+    this.targetLifetimeMs = RULES.targetLifetimeMs;
     this.hud.show("playing", { score: 0, best: this.save.bestScore, newBest: false });
     this.hud.setTimeLeft(Math.ceil(this.timeLeftMs / 1000));
     this.spawnTarget();
-    this.spawner = this.time.addEvent({
-      delay: RULES.spawnEveryMs,
-      loop: true,
-      callback: () => {
-        this.spawnTarget();
-      },
-    });
   }
 
   private spawnTarget(): void {
+    if (this.phase !== "playing") return;
     const { width, height } = this.scale;
     const radius = Math.min(width, height) * RULES.targetRadiusRatio;
     const top = Math.min(width, height) * 0.18; // keep clear of the score and timer
     const x = Phaser.Math.Between(radius * 1.5, width - radius * 1.5);
     const y = Phaser.Math.Between(top + radius, height - radius * 1.5);
-    const star = this.add.star(x, y, 5, radius * 0.45, radius, THEME.accent);
-    star
-      .setStrokeStyle(radius * 0.08, THEME.accentDeep)
-      .setScale(0)
-      .setAngle(Phaser.Math.Between(-20, 20));
-    // A hit circle a little larger than the star, so fast taps near a point still count.
-    star.setInteractive(
+    const dot = this.add.circle(x, y, radius, THEME.accent).setScale(1);
+    dot.setStrokeStyle(radius * 0.12, THEME.accentDeep);
+    // A forgiving hit circle keeps the shrinking target easy to tap.
+    dot.setInteractive(
       new Phaser.Geom.Circle(radius, radius, radius * 1.2),
       (area: Phaser.Geom.Circle, px: number, py: number) => area.contains(px, py),
     );
-    this.targets.add(star);
+    this.targets.add(dot);
 
-    this.tweens.add({ targets: star, scale: 1, duration: 160, ease: "Back.easeOut" });
-    star.once(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
-      this.hit(star);
+    const elapsed = 1 - this.timeLeftMs / ((e2eConfig?.roundSeconds ?? RULES.roundSeconds) * 1000);
+    this.targetLifetimeMs = Math.round(
+      RULES.targetLifetimeMs -
+        (RULES.targetLifetimeMs - RULES.fastestTargetLifetimeMs) * elapsed,
+    );
+    this.tweens.add({
+      targets: dot,
+      scale: 0.08,
+      duration: this.targetLifetimeMs,
+      ease: "Linear",
     });
-    this.time.delayedCall(RULES.targetLifetimeMs, () => {
-      this.dismiss(star, 0);
+    dot.once(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
+      this.hit(dot);
+    });
+    this.targetTimer = this.time.delayedCall(this.targetLifetimeMs, () => {
+      this.dismiss(dot);
+      this.spawnTarget();
     });
   }
 
-  private hit(star: Phaser.GameObjects.Star): void {
-    if (this.phase !== "playing" || !star.input?.enabled) return;
+  private hit(dot: Phaser.GameObjects.Arc): void {
+    if (this.phase !== "playing" || !dot.input?.enabled) return;
+    this.targetTimer?.remove();
     this.score += 1;
     this.hud.setScore(this.score);
     this.sound.play("pop");
-    this.dismiss(star, 1.6);
+    this.dismiss(dot);
+    this.spawnTarget();
   }
 
-  private dismiss(star: Phaser.GameObjects.Star, scale: number): void {
-    if (!star.active || !star.input?.enabled) return;
-    star.disableInteractive();
-    this.tweens.add({
-      targets: star,
-      scale,
-      alpha: 0,
-      duration: 180,
-      onComplete: () => {
-        star.destroy();
-      },
-    });
+  private dismiss(dot: Phaser.GameObjects.Arc): void {
+    if (!dot.active || !dot.input?.enabled) return;
+    dot.disableInteractive();
+    this.targets.remove(dot, true, true);
   }
 
   private endRound(): void {
     this.phase = "over";
     this.acceptStartAt = this.time.now + 700;
-    this.spawner?.remove();
+    this.targetTimer?.remove();
     this.targets.clear(true, true);
     const newBest = this.score > this.save.bestScore;
     this.save = {
@@ -166,10 +164,11 @@ export class PlayScene extends Phaser.Scene {
         score: this.score,
         bestScore: this.save.bestScore,
         timeLeftMs: this.timeLeftMs,
+        targetLifetimeMs: this.targetLifetimeMs,
         // Live targets in CSS pixels, so tests can tap them.
         targets: this.targets
           .getChildren()
-          .filter((child) => child instanceof Phaser.GameObjects.Star)
+          .filter((child) => child instanceof Phaser.GameObjects.Arc)
           .filter((star) => star.input?.enabled)
           .map((star) => ({ x: star.x / ratio, y: star.y / ratio })),
       };

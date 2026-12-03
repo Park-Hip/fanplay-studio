@@ -11,9 +11,9 @@ export const THEME = {
 
 /** Round tuning. */
 export const RULES = {
-  roundSeconds: 20,
-  targetLifetimeMs: 1400,
-  spawnEveryMs: 650,
+  roundSeconds: 30,
+  targetLifetimeMs: 1200,
+  fastestTargetLifetimeMs: 500,
   /** Target radius as a share of the shorter screen side. */
   targetRadiusRatio: 0.07,
 } as const;
