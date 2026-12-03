@@ -17,10 +17,10 @@ async function hitTarget(game: GameDriver): Promise<void> {
     .poll(
       async () => {
         const target = (await state(game)).targets[0];
-        if (target) await game.tap(target.x, target.y);
+        if (target && target.scale >= 0.9) await game.tap(target.x, target.y);
         return (await state(game)).score;
       },
-      { timeout: 12_000 },
+      { timeout: 12_000, intervals: [50] },
     )
     .toBe(1);
 }
