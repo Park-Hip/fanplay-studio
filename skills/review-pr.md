@@ -15,7 +15,8 @@ Chạy trong worktree `review`.
    gh pr checks <pr>
    ```
 
-   `gh pr checks` thoát với mã khác 0 (CI đỏ hoặc đang chạy) thì dừng: trả `VERDICT: BLOCKED` kèm lý do, không đọc tiếp.
+   `gh pr checks` thoát với mã khác 0 (CI đỏ hoặc đang chạy) thì dừng, không đọc tiếp: trả `VERDICT: BLOCKED` kèm lý do và báo @Chief.
+   Chief giao PR sau khi CI xanh (`skills/wait-ci.md`), nên trường hợp này là lỗi điều phối.
    Base phải là `game/<slug>`.
 
 2. Đọc issue và phạm vi diff:
@@ -66,4 +67,4 @@ Chạy trong worktree `review`.
 
    FAIL thì liệt kê từng lỗi: ở đâu, tái hiện thế nào, bằng chứng gì (dòng code, tên ảnh, log).
 
-7. Báo Chief trong chat: số PR, verdict, SHA.
+7. Báo Chief trong chat theo mẫu bàn giao trong `AGENTS.md`: số PR, verdict, SHA; tin kết thúc bằng `@Chief`.
