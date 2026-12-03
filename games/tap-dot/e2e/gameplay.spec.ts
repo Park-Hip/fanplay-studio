@@ -1,4 +1,5 @@
 import { expect, test, type GameDriver } from "./fixtures.ts";
+import { fakeSdkScript } from "./fake-sdk.ts";
 
 interface TapDotState {
   phase: "menu" | "playing" | "over";
@@ -63,7 +64,7 @@ test("plays a round", async ({ game }) => {
   const calls = await game.calls();
   expect(calls.find((call) => call.type === "sendScore")?.args).toEqual([{ value: result.score }]);
   expect(calls.find((call) => call.type === "saveData")?.args).toEqual([
-    JSON.stringify({ v: 1, d: { bestScore: 1, roundsPlayed: 1 } }),
+    JSON.stringify({ v: 2, d: { bestScore: 1 } }),
   ]);
 });
 
@@ -81,8 +82,31 @@ test("replays after a round ends", async ({ game }) => {
 });
 
 test("restores progress saved by an earlier session", async ({ game }) => {
-  const saved = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
-  await game.open({ sdk: { savedData: saved } });
+  await game.open({ hooks: { roundSeconds: 2 } });
+  await game.tapCenter();
+  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  await hitTarget(game);
+  await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
+  await expect
+    .poll(() =>
+      game.calls().then((calls) => calls.filter((call) => call.type === "saveData").length),
+    )
+    .toBe(1);
+
+  const saved = await game.savedData();
+  await game.page.route("https://www.youtube.com/game_api/v1", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: fakeSdkScript({ savedData: saved }) }),
+  );
+  await game.page.reload();
+  await expect.poll(async () => (await state(game)).phase).toBe("menu");
+  expect((await state(game)).bestScore).toBe(1);
+
+  const legacy = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
+  await game.page.route("https://www.youtube.com/game_api/v1", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: fakeSdkScript({ savedData: legacy }) }),
+  );
+  await game.page.reload();
+  await expect.poll(async () => (await state(game)).phase).toBe("menu");
   expect((await state(game)).bestScore).toBe(42);
 });
 

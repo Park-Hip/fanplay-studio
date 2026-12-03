@@ -143,7 +143,6 @@ export class PlayScene extends Phaser.Scene {
     const newBest = this.score > this.save.bestScore;
     this.save = {
       bestScore: Math.max(this.save.bestScore, this.score),
-      roundsPlayed: this.save.roundsPlayed + 1,
     };
     this.hud.show("over", { score: this.score, best: this.save.bestScore, newBest });
     kit.save.save(this.save).catch(reportError);
