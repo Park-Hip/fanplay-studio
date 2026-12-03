@@ -4,7 +4,6 @@ import { assertSlug, UsageError } from "./workspace.ts";
 
 interface PullRequest {
   body: string | null;
-  html_url: string;
   state: "open" | "closed";
   draft: boolean;
   merged: boolean;
@@ -82,29 +81,56 @@ export async function checkGameFiles(game: GamePr): Promise<void> {
 }
 
 export async function checkGameCi(game: GamePr): Promise<void> {
-  interface Runs {
-    workflow_runs: { id: number }[];
-  }
   interface Run {
     conclusion: string | null;
     head_sha: string;
-    pull_requests: { number: number }[];
+    head_branch: string;
+    html_url: string;
+  }
+  interface Check {
+    name: string;
+    state: string;
+    link: string;
+    bucket: string;
   }
   const sha = game.pr.head.sha;
   const branch = encodeURIComponent(game.pr.head.ref);
-  const runs = await api<Runs>(
+  const {
+    workflow_runs: [run],
+  } = await api<{ workflow_runs: Run[] }>(
     `repos/${game.repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sha}&branch=${branch}&per_page=1`,
   );
-  const id = runs.workflow_runs[0]?.id;
-  const run = id ? await api<Run>(`repos/${game.repo}/actions/runs/${id}`) : undefined;
   if (
     run?.conclusion !== "success" ||
     run.head_sha !== sha ||
-    !run.pull_requests.some(({ number }) => number === game.number)
+    run.head_branch !== game.pr.head.ref
   ) {
     throw new UsageError(`CI workflow must succeed on PR #${game.number} at ${sha}.`);
   }
-  await gh("pr", "checks", String(game.number), "--repo", game.repo);
+  // GitHub may leave a run's pull_requests list empty. Match its job in the PR's own checks.
+  const output = await gh(
+    "pr",
+    "checks",
+    String(game.number),
+    "--repo",
+    game.repo,
+    "--json",
+    "name,state,link,bucket",
+  );
+  const checks = JSON.parse(output) as Check[];
+  const blocked = checks.find(({ bucket }) => bucket !== "pass" && bucket !== "skipping");
+  if (blocked)
+    throw new UsageError(`Check ${blocked.name} is ${blocked.state} on PR #${game.number}.`);
+  if (
+    !checks.some(
+      ({ name, state, link }) =>
+        name === "check" && state === "SUCCESS" && link.startsWith(`${run.html_url}/job/`),
+    )
+  ) {
+    throw new UsageError(
+      `PR #${game.number} must have the successful check job from the CI run at ${sha}.`,
+    );
+  }
 }
 
 export async function checkReviewerVerdict(game: GamePr, reviewer: string): Promise<void> {

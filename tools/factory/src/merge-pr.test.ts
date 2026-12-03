@@ -15,6 +15,7 @@ const repo = "owner/fanplay";
 const head = "a".repeat(40);
 const base = "b".repeat(40);
 const mainRule = "rules/branches/main";
+const runUrl = `https://github.com/${repo}/actions/runs/55`;
 
 const validBody = `## Issue
 
@@ -43,6 +44,7 @@ function fixture(
     body?: string;
     base?: string;
     conclusion?: string;
+    checkUrl?: string;
     comments?: ReturnType<typeof verdict>[];
     confirmMerge?: boolean;
   } = {},
@@ -62,13 +64,16 @@ function fixture(
     }
     if (endpoint.endsWith("/issues/5"))
       return { state: "open", labels: [{ name: "game:tap-dot" }] };
-    if (endpoint.includes("/actions/workflows/ci.yml/runs?"))
-      return { workflow_runs: [{ id: 55 }] };
-    if (endpoint.endsWith("/actions/runs/55")) {
+    if (endpoint.includes("/actions/workflows/ci.yml/runs?")) {
       return {
-        conclusion: options.conclusion ?? "success",
-        head_sha: head,
-        pull_requests: [{ number: 11 }],
+        workflow_runs: [
+          {
+            conclusion: options.conclusion ?? "success",
+            head_sha: head,
+            head_branch: "issue/5-tap-dot",
+            html_url: runUrl,
+          },
+        ],
       };
     }
     if (endpoint.endsWith(mainRule)) return [{ type: "update" }];
@@ -94,6 +99,18 @@ function fixture(
   vi.mocked(api).mockImplementation((endpoint) => Promise.resolve(apiResponse(endpoint)));
   vi.mocked(apiPages).mockImplementation((endpoint) => Promise.resolve(pageResponse(endpoint)));
   vi.mocked(gh).mockImplementation((command, subcommand) => {
+    if (command === "pr" && subcommand === "checks") {
+      return Promise.resolve(
+        JSON.stringify([
+          {
+            name: "check",
+            state: "SUCCESS",
+            bucket: "pass",
+            link: options.checkUrl ?? `${runUrl}/job/1`,
+          },
+        ]),
+      );
+    }
     if (command === "pr" && subcommand === "merge") merged = options.confirmMerge !== false;
     return Promise.resolve("");
   });
@@ -148,7 +165,21 @@ describe("game PR gate", () => {
   it("checks a passing PR without making changes by default", async () => {
     fixture();
     await mergeGamePr(11, false);
-    expect(gh).toHaveBeenCalledExactlyOnceWith("pr", "checks", "11", "--repo", repo);
+    expect(gh).toHaveBeenCalledExactlyOnceWith(
+      "pr",
+      "checks",
+      "11",
+      "--repo",
+      repo,
+      "--json",
+      "name,state,link,bucket",
+    );
+  });
+
+  it("rejects a green check from another run", async () => {
+    fixture({ checkUrl: `https://github.com/${repo}/actions/runs/99/job/1` });
+    await expect(mergeGamePr(11, true)).rejects.toThrow(/successful check job from the CI run/);
+    expect(gh).toHaveBeenCalledTimes(1);
   });
 
   it("pins the merge to the reviewed SHA and closes the issue after confirmation", async () => {
