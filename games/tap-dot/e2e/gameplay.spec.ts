@@ -13,11 +13,14 @@ const state = (game: GameDriver) => game.gameState<TapDotState>();
 
 async function hitTarget(game: GameDriver): Promise<void> {
   await expect
-    .poll(async () => {
-      const target = (await state(game)).targets[0];
-      if (target) await game.tap(target.x, target.y);
-      return (await state(game)).score;
-    }, { timeout: 12_000 })
+    .poll(
+      async () => {
+        const target = (await state(game)).targets[0];
+        if (target) await game.tap(target.x, target.y);
+        return (await state(game)).score;
+      },
+      { timeout: 12_000 },
+    )
     .toBe(1);
 }
 
@@ -36,17 +39,13 @@ test("plays a round", async ({ game }) => {
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
   await hitTarget(game);
-  await expect
-    .poll(async () => (await state(game)).phase, { timeout: 30_000 })
-    .toBe("over");
+  await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
   await game.evidence("round-over");
 
   const result = await state(game);
   expect(result.score).toBe(1);
   const calls = await game.calls();
-  expect(calls.find((call) => call.type === "sendScore")?.args).toEqual([
-    { value: result.score },
-  ]);
+  expect(calls.find((call) => call.type === "sendScore")?.args).toEqual([{ value: result.score }]);
   expect(calls.find((call) => call.type === "saveData")?.args).toEqual([
     JSON.stringify({ v: 1, d: { bestScore: 1, roundsPlayed: 1 } }),
   ]);
