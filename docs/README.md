@@ -20,6 +20,7 @@
 
 ## Game factory
 
+- [Spec v0.1](factory/spec-v0.1.md): prototype factory trên MausBot server ở VPS, chia việc bằng GitHub issue và PR, mentor dùng qua trình duyệt.
 - [Vận hành](factory/van-hanh.md): cách đội bot làm game, theo phương pháp của Lauren Tan.
 - [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
 - [Chạy L0](factory/chay-l0.md): checklist cho lần người tự điều phối một game, kèm mẫu nhật ký can thiệp và báo cáo đo.

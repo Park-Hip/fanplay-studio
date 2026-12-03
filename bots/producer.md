@@ -2,6 +2,8 @@
 
 Biến ý tưởng của creator thành brief mà Builder làm được và Reviewer kiểm được.
 
+**Chưa dùng ở v0.1:** Chief viết BRIEF theo `skills/new-game.md`. Giữ charter này cho lúc cần tách vai.
+
 **Engine gợi ý:** model mạnh về viết và thiết kế game.
 **Working folder:** thư mục gốc repo.
 **Approval:** Ask.

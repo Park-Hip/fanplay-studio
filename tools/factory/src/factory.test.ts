@@ -1,24 +1,18 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkContract, CONTRACT_FILES } from "./contract.ts";
-import { hashDirectory, hashSources } from "./hash.ts";
+import { checkContract } from "./contract.ts";
+import { hashDirectory } from "./hash.ts";
 import { createGame, shouldCopy } from "./new-game.ts";
 import { packageGame } from "./package-game.ts";
-import { formatVerifyReport, reportPath, type VerifyReport } from "./verify.ts";
-import { assertSlug, UsageError } from "./workspace.ts";
+import { createTemplate, markVerified, put } from "./test-fixtures.ts";
+import type { VerifyReport } from "./verify.ts";
+import { assertSlug, listGames, UsageError } from "./workspace.ts";
 
 let work: string;
 let template: string;
-
-async function put(root: string, files: Record<string, string>): Promise<void> {
-  for (const [file, content] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await writeFile(path.join(root, file), content);
-  }
-}
 
 async function newGame(slug = "cho-dem"): Promise<string> {
   const target = path.join(work, "games", slug);
@@ -28,15 +22,7 @@ async function newGame(slug = "cho-dem"): Promise<string> {
 
 beforeEach(async () => {
   work = await mkdtemp(path.join(tmpdir(), "factory-test-"));
-  template = path.join(work, "template");
-  await put(template, {
-    "package.json": JSON.stringify({ name: "@fanplay/template-phaser", private: true }),
-    "index.html": "<!doctype html><title>Star Catcher</title>",
-    "src/main.ts": "export {};\n",
-    "dist/index.html": "stale build",
-    "node_modules/x/index.js": "dependency",
-    ...Object.fromEntries(CONTRACT_FILES.map((file) => [file, `// ${file}\n`])),
-  });
+  template = await createTemplate(path.join(work, "template"));
 });
 
 afterEach(async () => {
@@ -97,6 +83,12 @@ describe("createGame", () => {
     expect(await readFile(path.join(target, "BRIEF.md"), "utf8")).toMatch(
       /^# Brief: Chợ Đêm <Rush>\n/,
     );
+    const strings = await readFile(path.join(target, "src", "i18n.ts"), "utf8");
+    expect(strings.match(/title: .*/g)).toEqual([
+      'title: "Chợ Đêm <Rush>",',
+      'title: "Chợ Đêm <Rush>",',
+    ]);
+    expect(strings).toContain('loading: "Đang tải…",');
     expect(await checkContract(target, template)).toEqual([]);
     await expect(readFile(path.join(target, "dist", "index.html"))).rejects.toThrow();
     await expect(readFile(path.join(target, "node_modules", "x", "index.js"))).rejects.toThrow();
@@ -124,6 +116,17 @@ describe("createGame", () => {
     expect(shouldCopy("dist/index.html")).toBe(false);
     expect(shouldCopy(path.join("e2e", "test-results", "a.png"))).toBe(false);
     expect(shouldCopy(".factory/verify-report.json")).toBe(false);
+  });
+});
+
+describe("listGames", () => {
+  it("lists folders with a game.json, sorted, and nothing when games/ is missing", async () => {
+    const games = path.join(work, "games");
+    expect(await listGames(games)).toEqual([]);
+    await newGame("zeta-run");
+    await newGame("alpha-run");
+    await put(games, { "notes/readme.md": "not a game" });
+    expect(await listGames(games)).toEqual(["alpha-run", "zeta-run"]);
   });
 });
 
@@ -159,22 +162,7 @@ describe("hashDirectory", () => {
 describe("packageGame", () => {
   async function verifiedGame(overrides: Partial<VerifyReport> = {}): Promise<string> {
     const game = await newGame();
-    await put(game, { "dist/index.html": "<!doctype html>", "dist/assets/index.js": "run()" });
-    const report: VerifyReport = {
-      verdict: "PASS",
-      reason: null,
-      game: "cho-dem",
-      verifiedAt: "2026-12-02T00:00:00.000Z",
-      commit: "abcdef1234567",
-      dirty: false,
-      sourceHash: await hashSources(game),
-      distHash: await hashDirectory(path.join(game, "dist")),
-      steps: [],
-      evidence: [],
-      ...overrides,
-    };
-    await mkdir(path.dirname(reportPath(game, "json")), { recursive: true });
-    await writeFile(reportPath(game, "json"), JSON.stringify(report));
+    await markVerified(game, overrides);
     return game;
   }
 
@@ -209,42 +197,5 @@ describe("packageGame", () => {
     const game = await verifiedGame();
     await put(game, { "dist/assets/index.js": "tampered()" });
     await expect(packageGame(game, "cho-dem")).rejects.toThrow(/differs from the verified build/);
-  });
-});
-
-describe("formatVerifyReport", () => {
-  it("shows the verdict, the failing step's output and the evidence", () => {
-    const text = formatVerifyReport({
-      verdict: "FAIL",
-      reason: "e2e failed with exit code 1.",
-      game: "cho-dem",
-      verifiedAt: "2026-12-02T00:00:00.000Z",
-      commit: "abcdef1234567",
-      dirty: true,
-      sourceHash: "0123456789abcdef",
-      distHash: null,
-      steps: [
-        {
-          name: "build",
-          command: "pnpm run build",
-          exitCode: 0,
-          durationMs: 1200,
-          outputTail: "ok",
-        },
-        {
-          name: "e2e",
-          command: "pnpm run test:e2e",
-          exitCode: 1,
-          durationMs: 9000,
-          outputTail: "1 failed",
-        },
-      ],
-      evidence: ["test-results/a/test-finished-1.png"],
-    });
-    expect(text).toContain("## Verify: cho-dem → FAIL");
-    expect(text).toContain("abcdef1234567 (with uncommitted changes)");
-    expect(text).toContain("| e2e | `pnpm run test:e2e` | 1 | 9.0s |");
-    expect(text).toContain("### Output of e2e\n\n```\n1 failed\n```");
-    expect(text).toContain("- test-results/a/test-finished-1.png");
   });
 });

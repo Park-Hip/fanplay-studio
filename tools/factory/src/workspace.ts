@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,6 +32,19 @@ export interface GameManifest {
   createdAt: string;
   /** The creator's channel, once known. Never store personal data here. */
   channel: string | null;
+}
+
+/** Slugs of every game under `gamesDir`, sorted. */
+export async function listGames(gamesDir: string = GAMES_DIR): Promise<string[]> {
+  // git does not keep empty folders, so games/ is missing until the first game exists.
+  if (!existsSync(gamesDir)) return [];
+  const entries = await readdir(gamesDir, { withFileTypes: true });
+  return entries
+    .filter(
+      (entry) => entry.isDirectory() && existsSync(path.join(gamesDir, entry.name, "game.json")),
+    )
+    .map((entry) => entry.name)
+    .sort();
 }
 
 export async function readManifest(slug: string): Promise<GameManifest> {

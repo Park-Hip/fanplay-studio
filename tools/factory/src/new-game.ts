@@ -47,6 +47,10 @@ export async function createGame(options: NewGameOptions): Promise<string> {
     html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`),
   );
 
+  // The title players see lives in the strings, not in index.html.
+  const stringsFile = path.join(target, "src", "i18n.ts");
+  await writeFile(stringsFile, withTitle(await readFile(stringsFile, "utf8"), title));
+
   await writeFile(path.join(target, "BRIEF.md"), blankBrief(title));
 
   const manifest: GameManifest = {
@@ -59,6 +63,18 @@ export async function createGame(options: NewGameOptions): Promise<string> {
   };
   await writeFile(path.join(target, "game.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   return target;
+}
+
+/**
+ * Sets the `title` string of every language to `title`; the Builder translates it later if the
+ * brief asks for a localized name. Fails loudly if the template's strings change shape.
+ */
+export function withTitle(strings: string, title: string): string {
+  const pattern = /^(\s*title: )"(?:[^"\\]|\\.)*",$/gm;
+  if (!pattern.test(strings)) {
+    throw new Error('The template\'s src/i18n.ts has no `title: "…",` line to set the game title.');
+  }
+  return strings.replace(pattern, (_line, prefix: string) => `${prefix}${JSON.stringify(title)},`);
 }
 
 function escapeHtml(text: string): string {

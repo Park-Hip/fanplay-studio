@@ -39,6 +39,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Bots may not edit the files that define how a game is checked (AGENTS.md rule 3).
+      - run: pnpm factory check-contracts
       - run: pnpm build
       - run: pnpm readiness
 

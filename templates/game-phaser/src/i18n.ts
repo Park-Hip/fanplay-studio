@@ -4,8 +4,8 @@ const STRINGS = {
   en: {
     title: "Star Catcher",
     loading: "Loading…",
-    tapToPlay: "Tap to play",
-    tapToPlayAgain: "Tap to play again",
+    tapToPlay: "Tap or click to play",
+    tapToPlayAgain: "Tap or click to play again",
     best: (score: number) => `Best: ${score}`,
     score: (score: number) => `Score: ${score}`,
     timeLeft: (seconds: number) => `${seconds}s`,
@@ -15,8 +15,8 @@ const STRINGS = {
   vi: {
     title: "Hái Sao",
     loading: "Đang tải…",
-    tapToPlay: "Chạm để chơi",
-    tapToPlayAgain: "Chạm để chơi lại",
+    tapToPlay: "Chạm hoặc bấm để chơi",
+    tapToPlayAgain: "Chạm hoặc bấm để chơi lại",
     best: (score: number) => `Kỷ lục: ${score}`,
     score: (score: number) => `Điểm: ${score}`,
     timeLeft: (seconds: number) => `${seconds}s`,

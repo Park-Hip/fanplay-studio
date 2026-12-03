@@ -1,16 +1,16 @@
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, readdir } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { CONTRACT_FILES } from "./contract.ts";
+import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { createGame } from "./new-game.ts";
 import { packageGame } from "./package-game.ts";
+import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { runStep } from "./run.ts";
-import { formatVerifyReport, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
+import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
 import {
   assertSlug,
   gameDir,
-  GAMES_DIR,
+  listGames,
   readManifest,
   ROOT,
   TEMPLATE_DIR,
@@ -22,7 +22,9 @@ const USAGE = `Fanplay game factory
   pnpm factory new <slug> --title "<title>"   Create games/<slug> from the template
   pnpm factory verify <slug|template>         Typecheck, build, readiness check, e2e → PASS/FAIL/BLOCKED
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
+  pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory sync-contract <slug>           Copy the template's contract files into a game
+  pnpm factory check-contracts                Fail if any game's contract files differ from the template
   pnpm factory list                           Games, status and last verdict
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
@@ -59,7 +61,7 @@ async function main(): Promise<number> {
       const dir = isTemplate ? TEMPLATE_DIR : gameDir(target);
       if (!isTemplate) await readManifest(target);
       const report = await verifyGame(dir, isTemplate ? "template" : target);
-      console.log(`\n${formatVerifyReport(report)}`);
+      console.log(`\n${formatVerifySummary(report)}`);
       console.log(`Report: ${path.relative(ROOT, reportPath(dir, "md"))}`);
       return { PASS: 0, FAIL: 1, BLOCKED: 3 }[report.verdict];
     }
@@ -69,6 +71,15 @@ async function main(): Promise<number> {
       await readManifest(target);
       const zip = await packageGame(gameDir(target), target);
       console.log(`Packaged ${path.relative(ROOT, zip)}`);
+      return 0;
+    }
+    case "preview": {
+      if (target === undefined) throw new UsageError("Usage: pnpm factory preview <slug>");
+      assertSlug(target);
+      await readManifest(target);
+      const preview = await publishPreview(gameDir(target), target, previewSiteFromEnv());
+      console.log(`Published ${target} @ ${preview.version} to ${preview.dir}`);
+      if (preview.url) console.log(`Play: ${preview.url}`);
       return 0;
     }
     case "sync-contract": {
@@ -83,18 +94,21 @@ async function main(): Promise<number> {
       }
       return 0;
     }
+    case "check-contracts": {
+      // CI runs this on every PR: `verify` also checks the contract, but only for one game.
+      let drifted = 0;
+      for (const slug of await listGames()) {
+        const drift = await checkContract(gameDir(slug), TEMPLATE_DIR);
+        if (drift.length === 0) continue;
+        drifted += 1;
+        const files = drift.map((d) => `${d.file} (${d.problem})`).join(", ");
+        console.error(`${slug}: ${files}. Run \`pnpm factory sync-contract ${slug}\`.`);
+      }
+      if (drifted === 0) console.log("Contract files of every game match the template.");
+      return drifted === 0 ? 0 : 1;
+    }
     case "list": {
-      // git does not keep empty folders, so games/ is missing until the first game exists.
-      const entries = existsSync(GAMES_DIR)
-        ? await readdir(GAMES_DIR, { withFileTypes: true })
-        : [];
-      const slugs = entries
-        .filter(
-          (entry) =>
-            entry.isDirectory() && existsSync(path.join(GAMES_DIR, entry.name, "game.json")),
-        )
-        .map((entry) => entry.name)
-        .sort();
+      const slugs = await listGames();
       if (slugs.length === 0)
         console.log('No games yet. Create one with: pnpm factory new <slug> --title "<title>"');
       for (const slug of slugs) {

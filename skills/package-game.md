@@ -11,7 +11,8 @@ Bot chỉ làm skill này khi người giao việc rõ ràng; bản thân việc
 1. Trên nhánh chính, sạch thay đổi:
 
    ```sh
-   git switch master
+   git switch main
+   git pull
    git status --porcelain     # phải rỗng
    ```
 
