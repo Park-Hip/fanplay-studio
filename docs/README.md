@@ -22,8 +22,13 @@
 
 - [Vận hành](factory/van-hanh.md): cách đội bot làm game, theo phương pháp của Lauren Tan.
 - [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
+- [Chạy L0](factory/chay-l0.md): checklist cho lần người tự điều phối một game, kèm mẫu nhật ký can thiệp và báo cáo đo.
 - Charter của bot: [`bots/`](../bots/README.md).
 - Quy trình lặp lại: [`skills/`](../skills/README.md).
+
+## Nghiên cứu
+
+- [Từ tự điều phối agent đến game factory tự động](nghien-cuu/factory-tu-dong/README.md): thang L0-L4, bài học từ software factory, đối thủ, kiểm chứng và công cụ.
 
 ## Khác
 
