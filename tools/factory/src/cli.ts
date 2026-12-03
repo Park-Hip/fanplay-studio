@@ -49,6 +49,14 @@ async function main(): Promise<number> {
       console.log(`Created ${path.relative(ROOT, dir)}. Installing dependencies…`);
       const install = await runStep("install", "pnpm install", ROOT);
       if (install.exitCode !== 0) return 3;
+      // Generated files (BRIEF tables, the title in i18n.ts) must pass the same format check as CI.
+      const relative = JSON.stringify(path.relative(ROOT, dir).split(path.sep).join("/"));
+      const format = await runStep(
+        "format",
+        `pnpm exec prettier --write --log-level warn ${relative}`,
+        ROOT,
+      );
+      if (format.exitCode !== 0) return 1;
       console.log(
         `\nNext: fill in ${path.relative(ROOT, path.join(dir, "BRIEF.md"))}, then build the game.`,
       );

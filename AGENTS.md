@@ -21,7 +21,7 @@ Vai trò cụ thể của từng bot nằm trong `bots/`, quy trình lặp lại
 ```sh
 pnpm install                                   # một lần, ở thư mục gốc
 pnpm factory new <slug> --title "<Tên game>"   # tạo games/<slug> từ template
-pnpm factory verify <slug>                     # typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
+pnpm factory verify <slug>                     # format, lint, typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
 pnpm factory package <slug>                    # ZIP đúng bản build đã PASS
 pnpm factory preview <slug>                    # đăng bản build đã PASS lên trang chơi thử (cần FACTORY_PREVIEW_DIR)
 pnpm factory list                              # danh sách game và kết quả verify gần nhất
@@ -77,4 +77,9 @@ Bước tiếp: <một hành động cụ thể>
 ```
 
 Có commit mới thì verdict cũ hết hiệu lực; phải verify lại.
-Chi tiết (log, ảnh, lỗi) nằm trên GitHub, trong PR và comment; tin nhắn bàn giao chỉ giữ những dòng trên.
+
+Bot chỉ chạy khi được gọi, và GitHub không báo vào group, nên:
+
+- Builder và Reviewer luôn bàn giao cho Chief, và tin kết thúc bằng `@Chief`; không bot nào ghi chính mình là "Owner tiếp theo".
+- Chỉ Chief gọi Builder hay Reviewer, và Chief không kết thúc lượt khi CI đang chạy (`skills/wait-ci.md`).
+  Chi tiết (log, ảnh, lỗi) nằm trên GitHub, trong PR và comment; tin nhắn bàn giao chỉ giữ những dòng trên.

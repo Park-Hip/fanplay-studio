@@ -43,5 +43,5 @@
 5. Không đủ điều kiện:
    - `VERDICT: FAIL`: trả Builder link comment đó.
    - SHA của verdict khác SHA mới nhất: nhờ Reviewer chấm lại.
-   - CI đỏ: trả Builder.
+   - CI đỏ hoặc đang chạy: làm `skills/wait-ci.md`.
    - Cùng một issue FAIL hai lần liên tiếp mà không tiến bộ: báo người, đề xuất chia nhỏ issue hoặc giao issue đó cho model mạnh hơn.

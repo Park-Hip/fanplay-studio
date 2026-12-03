@@ -21,7 +21,8 @@ export function runStep(
 ): Promise<StepResult> {
   const started = Date.now();
   return new Promise((resolve) => {
-    const env = { ...process.env, FORCE_COLOR: "0", ...options.env };
+    // Plain text: bots and reports read this output, and escape codes are noise to both.
+    const env = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", ...options.env };
     const child = spawn(command, { cwd, shell: true, env });
     let output = "";
     const collect = (chunk: Buffer) => {

@@ -2,7 +2,8 @@
 
 **Ai dùng:** Builder.
 **Đầu vào:** số issue và slug Chief giao.
-**Đầu ra:** một PR vào `game/<slug>` có CI xanh trên commit mới nhất, và tin bàn giao cho Chief.
+**Đầu ra:** một PR vào `game/<slug>` có verify PASS trên commit mới nhất, và tin bàn giao cho @Chief ngay sau khi push.
+Chief chờ CI (`skills/wait-ci.md`); Builder không chờ.
 
 ## Các bước
 
@@ -27,10 +28,11 @@ Chạy trong worktree `builder`.
 3. Kiểm trên máy:
 
    ```sh
-   pnpm lint
+   pnpm exec prettier --write games/<slug>
    pnpm factory verify <slug>
    ```
 
+   `verify` chạy đúng các kiểm tra của CI cho game: format, lint, typecheck, build, readiness, e2e.
    Lệnh in mỗi bước một dòng và một bản tóm tắt; log đầy đủ ở `games/<slug>/.factory/verify-report.md`.
    Mở ảnh của test liên quan trong `games/<slug>/test-results/`, ở cả ba khung (`phone-portrait`, `desktop-landscape`, `square`).
    Chữ bị cắt, chồng nhau, lệch tâm, mất dấu tiếng Việt là lỗi dù test qua.
@@ -48,28 +50,18 @@ Chạy trong worktree `builder`.
    EOF
    ```
 
-5. Chờ CI và chỉ bàn giao khi xanh:
+5. Bàn giao ngay cho Chief theo mẫu trong `AGENTS.md`: link PR, SHA mới nhất (`git rev-parse HEAD`), "CI: đang chạy".
+   Tin kết thúc bằng `@Chief`. Không chờ CI: Chief chờ.
 
-   ```sh
-   gh pr checks <pr> --watch --interval 30
-   ```
-
-   CI đỏ: đọc lỗi, sửa, commit, push, rồi chờ lại.
-
-   ```sh
-   gh run list --branch issue/<n>-<slug> --limit 1 --json databaseId --jq '.[0].databaseId'
-   gh run view <run-id> --log-failed | tail -n 80
-   ```
-
-6. Bàn giao cho Chief theo mẫu trong `AGENTS.md`, với link PR, SHA mới nhất (`git rev-parse HEAD`) và "CI: xanh".
-
-Reviewer trả FAIL: sửa trên cùng nhánh, làm lại từ bước 3, bàn giao lại.
+Chief báo CI đỏ hoặc Reviewer trả FAIL: sửa trên cùng nhánh, làm lại từ bước 3, push, bàn giao lại cho @Chief.
 Hai lần sửa liên tiếp không làm verify hay CI tốt lên: dừng và báo Chief.
 
 ## Đọc lỗi verify
 
 | Bước lỗi  | Thường do                                                                                              |
 | --------- | ------------------------------------------------------------------------------------------------------ |
+| format    | Chưa chạy Prettier. `pnpm exec prettier --write games/<slug>` rồi verify lại                           |
+| lint      | Vi phạm luật trong `eslint.config.js`; thông báo lỗi nói cần làm gì thay thế                           |
 | contract  | Đã sửa file contract. Chạy `pnpm factory sync-contract <slug>` rồi viết lại phần game cho khớp         |
 | typecheck | Lỗi kiểu TypeScript; đọc dòng "Output of" trong tóm tắt                                                |
 | readiness | Bản build vi phạm yêu cầu Playables (dung lượng, tên file, gọi mạng, thẻ script SDK). Log nói luật nào |
