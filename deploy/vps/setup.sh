@@ -132,6 +132,6 @@ Done. Previews: https://$PREVIEW_HOST/<slug>/  (user fanplay, password in /root/
 Next, as $FACTORY_USER (sudo -iu $FACTORY_USER), follow deploy/vps/README.md:
   1. claude            sign in to Claude Code
   2. codex login --device-auth
-  3. gh auth login     as the fanplay-bot account
+  3. gh auth login     as the parkhip-bot account
   4. npx openmausbot serve --tunnel, then pair your browser and the mentor's
 EOF

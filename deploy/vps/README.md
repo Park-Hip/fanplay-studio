@@ -10,7 +10,7 @@ Chạy xong lần đầu thì sửa file này theo những gì thực sự xảy
 
 - VPS Ubuntu 24.04 x86-64, 4 vCPU, 8 GB RAM, 20 GB đĩa trở lên, có IP công khai.
 - Tài khoản Claude (cho Chief và Reviewer) và ChatGPT (cho Builder qua Codex).
-- Tài khoản GitHub máy `fanplay-bot`, là collaborator quyền Write trên repo.
+- Tài khoản GitHub máy `parkhip-bot`, là collaborator quyền Write trên repo.
 - Tài khoản MausBot (đăng nhập bằng mã gửi qua email) cho `serve --tunnel`.
 
 ## 1. Cài đặt (khoảng 15 phút)
@@ -30,7 +30,7 @@ Chạy lại an toàn nếu bị ngắt giữa chừng.
 sudo -iu factory
 claude                         # mở link hiện ra trên máy bạn, dán mã lại
 codex login --device-auth      # mở link, nhập mã
-gh auth login                  # chọn GitHub.com, HTTPS, đăng nhập bằng fanplay-bot
+gh auth login                  # chọn GitHub.com, HTTPS, đăng nhập bằng parkhip-bot
 gh auth setup-git
 cd /srv/fanplay/repo && pnpm check   # phải xanh
 ```

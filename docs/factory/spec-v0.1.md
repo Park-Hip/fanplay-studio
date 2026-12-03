@@ -56,7 +56,7 @@ Trình duyệt mentor ──┼── tunnel HTTPS ──▶  MausBot server (se
                      │                        │  └─ Reviewer Sonnet 5.5      → /srv/fanplay/worktrees/review
                      │                        │
                      │                        ├─ Claude Code + Codex CLI, đã đăng nhập
-                     │                        ├─ gh CLI, token của tài khoản máy fanplay-bot
+                     │                        ├─ gh CLI, token của tài khoản máy parkhip-bot
                      │                        └─ Caddy: https://play.<ip>.sslip.io/<slug>/
                      │                             phục vụ /srv/fanplay/previews, có mật khẩu
                      │
@@ -113,8 +113,10 @@ Nguồn: giá OpenAI theo dữ liệu model của MausBot (2026-11-20), giá Ant
 ### Luật tiết kiệm token
 
 1. **Reviewer chỉ vào khi CI xanh.**
-   CI đỏ thì Builder tự đọc lỗi (`gh pr checks`, `gh run view --log-failed`) và sửa; không tốn lượt Reviewer cho PR hỏng.
-2. **Mỗi issue một thread mới cho Builder,** để Builder không mang theo lịch sử các issue trước.
+   Chief chờ CI (`skills/wait-ci.md`); CI đỏ thì Chief trả Builder tên bước và dòng lỗi, không tốn lượt Reviewer cho PR hỏng.
+2. **Mỗi issue bắt đầu lại từ issue và nhánh mới.**
+   MausBot không cho bot mở thread mới cho bot khác, nên trong group Builder giữ một phiên qua các issue.
+   Luật trong charter bù lại: nguồn sự thật là issue, `BRIEF.md` và nhánh vừa tạo, không phải việc của issue trước.
 3. **Chief không đọc code.**
    Chief chỉ đọc trạng thái CI và dòng `VERDICT` của Reviewer.
 4. **Output của công cụ ngắn.**
@@ -122,24 +124,26 @@ Nguồn: giá OpenAI theo dữ liệu model của MausBot (2026-11-20), giá Ant
 5. **Giới hạn số lần thử.**
    Hai lần sửa liên tiếp không làm verify hay CI tốt lên thì báo BLOCKED và đưa cho người, không lặp tiếp.
 
-**Chief** (Chief of Staff của group, chạy `skills/new-game.md`, `plan-issues.md`, `merge-pr.md`, `ship-game.md`):
+**Chief** (Chief of Staff của group, chạy `skills/new-game.md`, `plan-issues.md`, `wait-ci.md`, `merge-pr.md`, `ship-game.md`):
 
 - Nhận ý tưởng, chọn slug, tạo game từ template, viết `BRIEF.md` tối đa 5 tiêu chí nghiệm thu, push nhánh `game/<slug>`.
 - Đưa BRIEF cho người duyệt trong chat; người trả lời "ok" hoặc yêu cầu sửa.
 - Chia BRIEF thành 3-6 issue có nhãn `game:<slug>`, theo mẫu ở mục 6.
-- Giao Builder từng issue theo thứ tự; merge PR khi đủ điều kiện; giao issue tiếp.
+- Giao Builder từng issue theo thứ tự; chờ CI trên PR Builder vừa push; giao Reviewer khi CI xanh; merge PR khi đủ điều kiện; giao issue tiếp.
+- Là bot duy nhất chờ CI và duy nhất gọi bot khác.
+  Bot chỉ chạy khi được gọi và GitHub không báo vào group, nên nếu bot nào kết thúc lượt trong lúc CI đang chạy, cả group đứng im (đã gặp ở lần chạy thử đầu tiên, 2026-12-03).
 - Hết issue: chạy `pnpm factory preview <slug>`, mở PR `game/<slug>` vào `main`, gửi người link chơi thử và link PR.
 
 **Builder** (chạy `skills/build-issue.md`):
 
 - Mỗi lần đúng một issue, trên nhánh `issue/<n>` tạo từ `origin/game/<slug>` mới nhất.
 - Viết test cho tiêu chí của issue, code cho test qua, `pnpm factory verify <slug>` PASS trên máy.
-- Mở PR vào `game/<slug>` có `Closes #<n>`, dán tóm tắt báo cáo verify, bàn giao link PR trong chat.
-- Khi Reviewer FAIL: sửa trên cùng nhánh, push, bàn giao lại.
+- Mở PR vào `game/<slug>` có `Closes #<n>`, dán tóm tắt báo cáo verify, bàn giao ngay cho @Chief với SHA và "CI: đang chạy".
+- Khi CI đỏ hoặc Reviewer FAIL: sửa trên cùng nhánh, push, bàn giao lại cho @Chief.
 
 **Reviewer** (chạy `skills/review-pr.md`):
 
-- Chờ CI xong trên commit mới nhất của PR (`gh pr checks <pr> --watch`); CI đỏ là FAIL, không cần đọc tiếp.
+- Kiểm CI xanh trên commit mới nhất của PR (`gh pr checks <pr>`); chưa xanh là BLOCKED, báo @Chief, không đọc tiếp.
 - Đọc diff theo tiêu chí của issue; diff chỉ được chạm `games/<slug>/` và `pnpm-lock.yaml`.
 - Tải ảnh chụp từ artifact `e2e-evidence` của CI, xem cả ba khung và cả hai ngôn ngữ.
 - Ghi verdict bằng một comment trên PR, dòng đầu là `VERDICT: PASS`, `VERDICT: FAIL` hoặc `VERDICT: BLOCKED`, kèm SHA đã chấm.
@@ -189,11 +193,11 @@ Thời gian dự kiến cho một game nhỏ: 1-2 giờ, phần lớn là Builde
 
 ## 7. GitHub
 
-- **Tài khoản máy `fanplay-bot`:** collaborator quyền Write trên repo, không phải Admin.
+- **Tài khoản máy `parkhip-bot`:** collaborator quyền Write trên repo, không phải Admin.
   Trên VPS đăng nhập bằng `gh auth login` qua trình duyệt; token do `gh` giữ, không bao giờ nằm trong repo hay chat.
   Không dùng token fine-grained: loại token này chỉ truy cập được repo của chính chủ token hoặc của tổ chức, không dùng được với repo cá nhân của người khác dù là collaborator.
 - **Ruleset cho `main`:** bắt buộc PR, một approval, CI `check` xanh; cấm force push và xoá nhánh.
-  Chỉ vai Admin của repo (người) được vượt; `fanplay-bot` có quyền Write nên không vượt được.
+  Chỉ vai Admin của repo (người) được vượt; `parkhip-bot` có quyền Write nên không vượt được.
 - **Ruleset cho `game/**`:** cấm force push và xoá nhánh.
   Không bắt buộc PR, vì Chief push thẳng commit BRIEF; điều kiện merge PR nằm trong `skills/merge-pr.md`.
 - **Nhãn:** `game:<slug>`, Chief tạo khi tạo game.
@@ -281,4 +285,4 @@ Cần chốt:
 
 1. Nhà cung cấp VPS.
 2. Giữ repo public không; game và tài liệu nội bộ đang ai cũng xem được.
-3. Tài khoản máy `fanplay-bot` (người tạo, vì cần email và xác minh).
+3. Tài khoản máy `parkhip-bot` (người tạo, vì cần email và xác minh).

@@ -33,9 +33,10 @@ Chạy trong worktree `chief`.
 
    Bằng chứng: `grep -c TODO games/<slug>/BRIEF.md` in ra `0`.
 
-4. Commit, push, rồi trả nhánh cho người khác dùng:
+4. Format (CI chặn file sai format, kể cả bảng trong BRIEF), commit, push, rồi trả nhánh cho người khác dùng:
 
    ```sh
+   pnpm exec prettier --write games/<slug>
    git add games/<slug> pnpm-lock.yaml
    git commit -m "[<slug>] Brief"
    git push -u origin game/<slug>

@@ -25,12 +25,25 @@ export interface VerifyReport {
   evidence: string[];
 }
 
-const STEPS: readonly [name: string, command: string][] = [
-  ["typecheck", "pnpm run typecheck"],
-  ["build", "pnpm run build"],
-  ["readiness", "pnpm run readiness"],
-  ["e2e", "pnpm run test:e2e"],
-];
+interface Step {
+  name: string;
+  command: string;
+  /** "root" runs at the repository root, with the same Prettier and ESLint config as CI. */
+  cwd: "game" | "root";
+}
+
+/** Cheap checks first, so a formatting slip fails in seconds instead of after the e2e run. */
+function stepsFor(dir: string): Step[] {
+  const target = JSON.stringify(path.relative(ROOT, dir).split(path.sep).join("/"));
+  return [
+    { name: "format", command: `pnpm exec prettier --check ${target}`, cwd: "root" },
+    { name: "lint", command: `pnpm exec eslint --max-warnings 0 ${target}`, cwd: "root" },
+    { name: "typecheck", command: "pnpm run typecheck", cwd: "game" },
+    { name: "build", command: "pnpm run build", cwd: "game" },
+    { name: "readiness", command: "pnpm run readiness", cwd: "game" },
+    { name: "e2e", command: "pnpm run test:e2e", cwd: "game" },
+  ];
+}
 
 /** Output that means the environment, not the game, is broken. */
 const BLOCKED_PATTERNS: readonly [RegExp, string][] = [
@@ -74,11 +87,11 @@ export async function verifyGame(dir: string, label: string): Promise<VerifyRepo
     verdict = "BLOCKED";
     reason = "Dependencies are not installed: run `pnpm install` at the repository root.";
   } else {
-    for (const [name, command] of STEPS) {
+    for (const { name, command, cwd } of stepsFor(dir)) {
       // One line per step: bots read this output on every run, so the full logs stay in the report.
       process.stdout.write(`▶ ${name}: ${command} … `);
       const env = name === "e2e" ? { FANPLAY_E2E_PORT: String(await freePort()) } : {};
-      const step = await runStep(name, command, dir, { quiet: true, env });
+      const step = await runStep(name, command, cwd === "root" ? ROOT : dir, { quiet: true, env });
       console.log(
         `${step.exitCode === 0 ? "ok" : `exit ${step.exitCode}`} (${seconds(step.durationMs)})`,
       );

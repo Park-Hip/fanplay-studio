@@ -12,7 +12,7 @@ Tài liệu chính thức: <https://docs.openmausbot.com/docs>.
 - Node 22.12 trở lên, pnpm (qua `corepack enable`), Git, GitHub CLI `gh`.
 - Claude Code và Codex CLI đã đăng nhập: chạy `claude` và `codex login` một lần trong terminal.
 - `gh auth status` báo đã đăng nhập.
-  Trên VPS dùng tài khoản máy `fanplay-bot`; trên máy cá nhân, bot sẽ tạo issue và PR bằng tài khoản của bạn.
+  Trên VPS dùng tài khoản máy `parkhip-bot`; trên máy cá nhân, bot sẽ tạo issue và PR bằng tài khoản của bạn.
 
 ## 2. Tạo ba worktree
 
