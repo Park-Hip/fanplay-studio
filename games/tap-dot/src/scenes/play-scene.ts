@@ -168,7 +168,7 @@ export class PlayScene extends Phaser.Scene {
           .getChildren()
           .filter((child) => child instanceof Phaser.GameObjects.Arc)
           .filter((star) => star.input?.enabled)
-          .map((star) => ({ x: star.x / ratio, y: star.y / ratio })),
+          .map((star) => ({ x: star.x / ratio, y: star.y / ratio, scale: star.scaleX })),
       };
     };
     publishDebugState({

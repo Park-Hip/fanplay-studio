@@ -7,7 +7,7 @@ interface TapDotState {
   bestScore: number;
   timeLeftMs: number;
   targetLifetimeMs: number;
-  targets: { x: number; y: number }[];
+  targets: { x: number; y: number; scale: number }[];
 }
 
 const state = (game: GameDriver) => game.gameState<TapDotState>();
@@ -110,16 +110,35 @@ test("restores progress saved by an earlier session", async ({ game }) => {
   expect((await state(game)).bestScore).toBe(42);
 });
 
-test("freezes the round timer while paused", async ({ game, page }) => {
+test("freezes the round timer", async ({ game, page }) => {
   await game.open({ hooks: { roundSeconds: 30 } });
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
   await game.sdk("pause");
-  const frozen = (await state(game)).timeLeftMs;
+  const beforePause = await state(game);
+  const targetBeforePause = beforePause.targets[0];
+  if (!targetBeforePause) throw new Error("Expected an active target before pause");
   await page.waitForTimeout(500);
-  expect((await state(game)).timeLeftMs).toBe(frozen);
+  const duringPause = await state(game);
+  expect(duringPause.timeLeftMs).toBe(beforePause.timeLeftMs);
+  expect(duringPause.targets[0]).toEqual(targetBeforePause);
+  await game.evidence("round-paused");
   await game.sdk("resume");
-  await expect.poll(async () => (await state(game)).timeLeftMs).toBeLessThan(frozen);
+  await expect
+    .poll(async () => (await state(game)).timeLeftMs)
+    .toBeLessThan(beforePause.timeLeftMs);
+  await expect
+    .poll(async () => {
+      const target = (await state(game)).targets[0];
+      if (!target) return false;
+
+      return (
+        target.x !== targetBeforePause.x ||
+        target.y !== targetBeforePause.y ||
+        target.scale !== targetBeforePause.scale
+      );
+    })
+    .toBe(true);
 });
 
 test("speeds up over the round", async ({ game }) => {
