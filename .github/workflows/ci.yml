@@ -1,0 +1,59 @@
+# The same checks as `pnpm check`, for every pull request. Bots open PRs; this is the gate they
+# cannot argue with. A game is only mergeable when it passes here on the exact commit.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm --filter @fanplay/template-phaser exec playwright install --with-deps chromium
+
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm readiness
+
+      # Every game, and the template, must keep passing the contract and its own gameplay tests.
+      - run: pnpm test:e2e
+
+      - name: Keep e2e evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-evidence
+          path: |
+            templates/*/playwright-report/
+            templates/*/test-results/
+            games/*/playwright-report/
+            games/*/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

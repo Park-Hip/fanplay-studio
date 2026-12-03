@@ -1,0 +1,77 @@
+# Fanplay Studio: hướng dẫn cho agent
+
+Repo này là một "game factory": các bot (chạy qua MausBot) làm game YouTube Playables cho creator, con người duyệt và phát hành.
+File này là luật chung cho mọi agent làm việc trong repo, bất kể engine (Claude, Codex, Grok...).
+Vai trò cụ thể của từng bot nằm trong `bots/`, quy trình lặp lại nằm trong `skills/`.
+
+## Bản đồ repo
+
+| Đường dẫn                   | Là gì                                                                 | Ai được sửa                         |
+| --------------------------- | --------------------------------------------------------------------- | ----------------------------------- |
+| `games/<slug>/`             | Một game, tự chứa hoàn toàn                                           | Builder được giao game đó           |
+| `templates/game-phaser/`    | Khung mọi game bắt đầu từ đó, kèm các file contract                   | Chỉ khi task nói rõ là sửa template |
+| `packages/playables-kit/`   | Lớp bọc YouTube Playables SDK: vòng đời, lưu game, âm thanh, ngôn ngữ | Chỉ khi task nói rõ                 |
+| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                  | Chỉ khi task nói rõ                 |
+| `tools/factory/`            | CLI `pnpm factory`: tạo, kiểm chứng, đóng gói game                    | Chỉ khi task nói rõ                 |
+| `bots/`, `skills/`          | Mô tả vai trò bot và quy trình                                        | Con người, hoặc bot khi được giao   |
+| `docs/`                     | Đề xuất sản phẩm và tài liệu vận hành                                 | Con người, hoặc bot khi được giao   |
+
+## Lệnh
+
+```sh
+pnpm install                                   # một lần, ở thư mục gốc
+pnpm factory new <slug> --title "<Tên game>"   # tạo games/<slug> từ template
+pnpm factory verify <slug>                     # typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
+pnpm factory package <slug>                    # ZIP đúng bản build đã PASS
+pnpm factory list                              # danh sách game và kết quả verify gần nhất
+pnpm check                                     # toàn bộ kiểm tra của repo, giống CI
+```
+
+Trong thư mục một game: `pnpm dev` để chạy thử, `pnpm test:e2e` để chạy riêng e2e.
+Lần đầu trên máy mới cần `pnpm exec playwright install chromium`.
+
+## Luật cứng
+
+1. **Không có bằng chứng thì chưa xong.** Mọi kết quả phải kèm báo cáo từ `pnpm factory verify` (file `.factory/verify-report.md`), commit SHA và ảnh chụp màn hình.
+   Nói "đã test" mà không có báo cáo thì coi là BLOCKED.
+2. **Một người viết cho mỗi nhánh.** Mỗi game do đúng một Builder sửa, trong git worktree riêng (`skills/new-game.md`).
+   Không sửa game của bot khác.
+3. **Không sửa file contract trong game.** `src/test-hooks.ts`, `e2e/fake-sdk.ts`, `e2e/fixtures.ts`, `e2e/contract.spec.ts`, `playwright.config.ts` phải giống hệt template; `verify` sẽ FAIL nếu khác.
+   Muốn đổi thì đề xuất sửa template.
+4. **Không làm yếu kiểm tra để cho qua.** Không xoá test, không thêm `eslint-disable`, không thêm mục vào `readiness.allow.json`, không nới giới hạn.
+   Nếu một luật sai, dừng lại và báo con người.
+5. **Không làm việc không đảo ngược được.** Không merge, không push lên nhánh chính, không nộp lên Developer Portal, không gửi gì cho creator, không xoá dữ liệu.
+   Những việc đó chờ con người.
+6. **Không bí mật trong repo.** API key nằm trong `.env` (đã gitignore), không bao giờ trong code, log hay tin nhắn.
+
+## Luật cho code game
+
+Lint tự bắt phần lớn những luật này (`eslint.config.js`); thông báo lỗi nói cần làm gì thay thế.
+
+- Mọi lời gọi SDK đi qua `kit` trong `src/kit.ts`, không gọi `ytgame` trực tiếp.
+- Lưu game chỉ qua `kit.save`; dữ liệu có version và migrate được từ bản cũ.
+- Ngôn ngữ từ `kit.language()`; có tiếng Anh và tiếng Việt cho mọi chuỗi hiển thị.
+- Tạm dừng theo `onPause`/`onResume` của YouTube (đã nối sẵn trong `src/playables-bridge.ts`), không dùng Page Visibility API.
+- Không gọi mạng, không `eval`, không Web Worker, không WebAssembly, không dynamic import.
+  Mọi asset đóng gói sẵn trong game.
+- Chạy được ở mọi tỉ lệ màn hình (dọc, ngang, vuông), bằng cả chạm và chuột.
+- Không nút thoát, không lời nhắc chia sẻ, không link ra ngoài, không mã QR.
+- Mỗi file tối đa 250 dòng code; tách theo trách nhiệm.
+- Nội dung phù hợp 13+, không IP bên thứ ba; hình ảnh, giọng, nhạc của creator chỉ dùng khi `BRIEF.md` ghi có giấy phép.
+
+Chi tiết từng game nằm trong `AGENTS.md` của game đó.
+
+## Bàn giao
+
+Mỗi lần chuyển việc giữa các bot (hoặc về con người) phải có đủ:
+
+```
+Game: <slug>                      Owner tiếp theo: <bot hoặc người>
+Nhánh / commit: <branch> @ <sha>
+Verdict: PASS | FAIL | BLOCKED    Báo cáo: games/<slug>/.factory/verify-report.md
+Đã làm: <1-3 dòng>
+Chưa kiểm được: <những gì không có bằng chứng>
+Bước tiếp: <một hành động cụ thể>
+```
+
+Có commit mới thì verdict cũ hết hiệu lực; phải verify lại.
