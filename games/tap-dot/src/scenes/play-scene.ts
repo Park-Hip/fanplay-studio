@@ -100,9 +100,12 @@ export class PlayScene extends Phaser.Scene {
     );
     this.targets.add(dot);
 
+    const baseLifetime =
+      (e2eConfig as (typeof e2eConfig & { targetLifetimeMs?: number }) | undefined)
+        ?.targetLifetimeMs ?? RULES.targetLifetimeMs;
     const elapsed = 1 - this.timeLeftMs / ((e2eConfig?.roundSeconds ?? RULES.roundSeconds) * 1000);
     this.targetLifetimeMs = Math.round(
-      RULES.targetLifetimeMs - (RULES.targetLifetimeMs - RULES.fastestTargetLifetimeMs) * elapsed,
+      baseLifetime - (baseLifetime - RULES.fastestTargetLifetimeMs) * elapsed,
     );
     this.tweens.add({
       targets: dot,
