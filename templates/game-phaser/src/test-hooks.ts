@@ -5,9 +5,15 @@
  * The hooks are inert unless the page defines `window.__FANPLAY_E2E__` before the game loads,
  * which only the e2e harness does.
  */
-export interface E2EConfig {
-  /** Shortens a round so a test can finish one. Games may ignore it if they have no rounds. */
-  roundSeconds?: number;
+export type E2EValue = number | string | boolean;
+
+export interface E2EConfig<
+  TGame extends Record<string, E2EValue | undefined> = Record<string, E2EValue | undefined>,
+> {
+  /** Shortens a round so a test can customize duration. Games may ignore it if they have no rounds. */
+  roundSeconds?: number | undefined;
+  /** Game-specific E2E overrides, read via runtime-checked helpers such as `e2eNumber`. */
+  game?: Readonly<TGame> | undefined;
 }
 
 export interface DebugState {
@@ -21,16 +27,46 @@ export interface DebugState {
   readonly game: Readonly<Record<string, unknown>>;
 }
 
+/** Structural subset of `Phaser.Game` needed to skip WebGL rendering on intermediate fast-forward frames. */
+export interface StepControllableGame {
+  readonly loop: {
+    callback: (time: number, delta: number) => void;
+  };
+  step(time: number, delta: number): void;
+  headlessStep(time: number, delta: number): void;
+}
+
+export interface TestRunnerHooks {
+  setHeadless(headless: boolean): void;
+}
+
 declare global {
   interface Window {
     __FANPLAY_E2E__?: E2EConfig;
     __fanplay?: DebugState;
+    __fanplayRunner?: TestRunnerHooks;
   }
 }
 
 export const e2eConfig: E2EConfig | undefined = window.__FANPLAY_E2E__;
 
-/** Publishes live getters. Call once from the main scene's create(). */
-export function publishDebugState(state: DebugState): void {
-  if (e2eConfig) window.__fanplay = state;
+/** Reads a finite numeric game-specific E2E override, or returns `fallback` when unset. */
+export function e2eNumber(key: string, fallback: number): number {
+  const value = e2eConfig?.game?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+/** Publishes live getters and optional fast-step loop control. Call once from the main scene's create(). */
+export function publishDebugState(state: DebugState, game?: StepControllableGame): void {
+  if (!e2eConfig) return;
+  window.__fanplay = state;
+  if (game) {
+    const renderStep = game.step.bind(game);
+    const fastStep = game.headlessStep.bind(game);
+    window.__fanplayRunner = {
+      setHeadless(headless: boolean) {
+        game.loop.callback = headless ? fastStep : renderStep;
+      },
+    };
+  }
 }
