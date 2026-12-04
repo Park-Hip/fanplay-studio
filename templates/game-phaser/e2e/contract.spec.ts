@@ -27,17 +27,39 @@ test("does not save before the player makes progress", async ({ game }) => {
   expect(await callTypes(game.calls())).not.toContain("saveData");
 });
 
-test("stops all execution while YouTube pauses the game", async ({ game, page }) => {
+test("restores bestScore from saved data", async ({ game }) => {
+  const savedData = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
+  await game.open({ sdk: { savedData } });
+  expect((await game.state()).game.bestScore).toBe(42);
+});
+
+test("stops all execution while YouTube pauses the game", async ({ game }) => {
   await game.open();
   await game.sdk("pause");
   const frozen = (await game.state()).frame;
-  await page.waitForTimeout(500);
+  await game.advance(500);
   expect((await game.state()).paused).toBe(true);
   expect((await game.state()).frame).toBe(frozen);
 
   await game.sdk("resume");
-  await expect.poll(async () => (await game.state()).frame).toBeGreaterThan(frozen);
+  await game.advance(100);
+  expect((await game.state()).frame).toBeGreaterThan(frozen);
   expect((await game.state()).paused).toBe(false);
+});
+
+test("freezes the gameplay timer while YouTube pauses the game", async ({ game }) => {
+  await game.open({ hooks: { roundSeconds: 30 } });
+  await game.tapCenter();
+  await game.sdk("pause");
+  const frozen = (await game.state()).game.timeLeftMs;
+  if (typeof frozen !== "number") return;
+
+  await game.advance(500);
+  expect((await game.state()).game.timeLeftMs).toBe(frozen);
+
+  await game.sdk("resume");
+  await game.advance(100);
+  expect((await game.state()).game.timeLeftMs).toBeLessThan(frozen);
 });
 
 test("ignores the Page Visibility API", async ({ game, page }) => {
@@ -48,7 +70,8 @@ test("ignores the Page Visibility API", async ({ game, page }) => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
   const before = (await game.state()).frame;
-  await expect.poll(async () => (await game.state()).frame).toBeGreaterThan(before);
+  await game.advance(100);
+  expect((await game.state()).frame).toBeGreaterThan(before);
   expect((await game.state()).paused).toBe(false);
 });
 
