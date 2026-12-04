@@ -5,6 +5,7 @@ import tseslint from "typescript-eslint";
 
 /** Game code: every game made by the factory, and the template they start from. */
 const GAME_SOURCES = ["games/*/src/**/*.ts", "templates/*/src/**/*.ts"];
+const E2E_SOURCES = ["games/*/e2e/**/*.ts", "templates/*/e2e/**/*.ts"];
 
 /**
  * Factory rules for game code. Each one encodes a YouTube Playables requirement or a review
@@ -125,6 +126,19 @@ export default tseslint.config(
     files: GAME_SOURCES,
     languageOptions: { globals: globals.browser },
     rules: gameRules,
+  },
+  {
+    files: E2E_SOURCES,
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          property: "waitForTimeout",
+          message:
+            "Do not wait on wall-clock time in E2E tests. Use `await game.advance(ms)` from `./fixtures.ts` to advance deterministic game time.",
+        },
+      ],
+    },
   },
   {
     files: ["**/*.js"],

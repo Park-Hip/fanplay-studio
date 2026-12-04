@@ -3,7 +3,7 @@ import { Background } from "../background.ts";
 import { Hud } from "../hud.ts";
 import { stringsFor } from "../i18n.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
-import { e2eConfig, publishDebugState } from "../test-hooks.ts";
+import { e2eConfig, e2eNumber, publishDebugState } from "../test-hooks.ts";
 import { RULES, THEME } from "../theme.ts";
 import { pixelRatio } from "../viewport.ts";
 
@@ -100,9 +100,7 @@ export class PlayScene extends Phaser.Scene {
     );
     this.targets.add(dot);
 
-    const baseLifetime =
-      (e2eConfig as (typeof e2eConfig & { targetLifetimeMs?: number }) | undefined)
-        ?.targetLifetimeMs ?? RULES.targetLifetimeMs;
+    const baseLifetime = e2eNumber("targetLifetimeMs", RULES.targetLifetimeMs);
     const elapsed = 1 - this.timeLeftMs / ((e2eConfig?.roundSeconds ?? RULES.roundSeconds) * 1000);
     this.targetLifetimeMs = Math.round(
       baseLifetime - (baseLifetime - RULES.fastestTargetLifetimeMs) * elapsed,
@@ -174,21 +172,24 @@ export class PlayScene extends Phaser.Scene {
           .map((star) => ({ x: star.x / ratio, y: star.y / ratio, scale: star.scaleX })),
       };
     };
-    publishDebugState({
-      get frame() {
-        return contract.frame();
+    publishDebugState(
+      {
+        get frame() {
+          return contract.frame();
+        },
+        get paused() {
+          return contract.paused();
+        },
+        get muted() {
+          return contract.muted();
+        },
+        language: this.language,
+        get game() {
+          return gameState();
+        },
       },
-      get paused() {
-        return contract.paused();
-      },
-      get muted() {
-        return contract.muted();
-      },
-      language: this.language,
-      get game() {
-        return gameState();
-      },
-    });
+      this.game,
+    );
   }
 }
 
