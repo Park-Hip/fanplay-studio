@@ -15,21 +15,22 @@
 
 ## Những gì repo đã có
 
-Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [vận hành factory](../factory/van-hanh.md)).
+Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/spec-v0.1.md), [kế hoạch v0.2](../factory/ke-hoach-v0.2.md) và [vận hành factory](../factory/van-hanh.md)).
 Repo là "nhà máy": mọi thứ bot cần để làm ra một game đạt chuẩn, và mọi kiểm tra để biết game đã đạt chưa.
 
 ```
 fanplay-studio/
 ├── AGENTS.md, CLAUDE.md         Luật chung cho mọi agent
 ├── bots/                        Charter từng bot, dán vào MausBot
-├── skills/                      Quy trình lặp lại: tạo, verify, review, đóng gói game
+├── skills/                      Quy trình lặp lại: tạo, chia issue, build, chờ CI, review, merge, ship, đóng gói
 ├── packages/
 │   ├── playables-kit/           Lớp bọc YouTube Playables SDK
 │   └── readiness-check/         CLI playables-check: kiểm bản build theo yêu cầu chứng nhận
 ├── templates/game-phaser/       Khung game Phaser 4 mà mọi game bắt đầu từ đó
-├── games/<slug>/                Mỗi game một thư mục, tự chứa
-├── tools/factory/               CLI pnpm factory: new, verify, package, list, sync-contract
-└── docs/                        Đề xuất sản phẩm, kỹ thuật, vận hành
+├── games/<slug>/                Mỗi game một thư mục, tự chứa (game đầu tiên: games/tap-dot/)
+├── tools/factory/               CLI pnpm factory: new, verify, package, preview, check-contracts, pr-body, pr-check, merge-pr, list
+├── deploy/vps/                  Script cài đặt VPS và Caddy cho trang chơi thử
+└── docs/                        Đề xuất sản phẩm, kỹ thuật, vận hành, case study và kế hoạch factory
 ```
 
 ### Playables Kit (`packages/playables-kit`)
@@ -64,13 +65,18 @@ Mọi game mới là một bản sao của template, nên mọi thứ template l
 
 ### Factory CLI (`tools/factory`)
 
-| Lệnh                                    | Làm gì                                                                                                                                                                                                                               |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm factory new <slug> --title "..."` | Sao chép template sang `games/<slug>` (bỏ build, dependency, bằng chứng cũ), đổi tên package, tạo `BRIEF.md` trống và `game.json`, chạy `pnpm install`                                                                               |
-| `pnpm factory verify <slug>`            | So khớp file contract với template, rồi typecheck, build, readiness, e2e. Ghi `.factory/verify-report.{json,md}` gồm commit, trạng thái chưa commit, hash nguồn, hash bản build, log và ảnh. Trả PASS (0), FAIL (1) hoặc BLOCKED (3) |
-| `pnpm factory package <slug>`           | ZIP đúng bản build đã PASS; từ chối nếu nguồn hay bản build đã đổi sau lần verify                                                                                                                                                    |
-| `pnpm factory sync-contract <slug>`     | Chép file contract mới nhất từ template vào game                                                                                                                                                                                     |
-| `pnpm factory list`                     | Danh sách game, trạng thái, verdict gần nhất                                                                                                                                                                                         |
+| Lệnh                                                                      | Làm gì                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm factory new <slug> --title "..."`                                   | Sao chép template sang `games/<slug>` (bỏ build, dependency, bằng chứng cũ), đổi tên package và tiêu đề trong `src/i18n.ts`, tạo `BRIEF.md` và `game.json`, chạy `pnpm install` và format                                              |
+| `pnpm factory verify <slug\|template>`                                    | Kiểm format, lint, khớp file contract với template, typecheck, build, readiness, e2e. Ghi `.factory/verify-report.{json,md}` gồm commit, trạng thái chưa commit, hash nguồn/build, log và ảnh. Trả PASS (0), FAIL (1) hoặc BLOCKED (3) |
+| `pnpm factory package <slug>`                                             | ZIP đúng bản build đã PASS; từ chối nếu nguồn hay bản build đã đổi sau lần verify                                                                                                                                                      |
+| `pnpm factory preview <slug>`                                             | Đăng đúng bản build đã PASS sang thư mục trang chơi thử (`FACTORY_PREVIEW_DIR`) và in link chơi thử                                                                                                                                    |
+| `pnpm factory sync-contract <slug>`                                       | Chép file contract mới nhất từ template vào game                                                                                                                                                                                       |
+| `pnpm factory check-contracts`                                            | Kiểm tra file contract của mọi game trong `games/` so với template; chạy tự động trong `pnpm check` và CI                                                                                                                              |
+| `pnpm factory pr-body <slug> --issue <n> --summary "..." --output <file>` | Sinh nội dung PR đúng mẫu từ kết quả `verify` PASS trên commit hiện tại                                                                                                                                                                |
+| `pnpm factory pr-check <pr>`                                              | Kiểm tra metadata PR, nhánh issue, phạm vi file và CI xanh trên đúng SHA cho Reviewer                                                                                                                                                  |
+| `pnpm factory merge-pr <pr> [--apply]`                                    | Kiểm tra đủ cổng (mẫu PR, phạm vi, CI xanh, `VERDICT: PASS` của Reviewer trên đúng SHA); với `--apply` thì squash merge vào `game/<slug>` và đóng issue                                                                                |
+| `pnpm factory list`                                                       | Danh sách game, trạng thái, verdict gần nhất                                                                                                                                                                                           |
 
 Mỗi lần verify chạy e2e trên một cổng trống riêng và không dùng lại server có sẵn, nên nhiều bot verify nhiều game cùng lúc không lẫn kết quả của nhau.
 
