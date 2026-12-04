@@ -1,5 +1,10 @@
 import { expect, test, type GameDriver } from "./fixtures.ts";
 import { fakeSdkScript } from "./fake-sdk.ts";
+import type { E2EConfig } from "../src/test-hooks.ts";
+
+type TapDotHooks = E2EConfig & { targetLifetimeMs?: number };
+const longTargetHooks = (roundSeconds: number): E2EConfig =>
+  ({ roundSeconds, targetLifetimeMs: 10_000 }) as TapDotHooks;
 
 interface TapDotState {
   phase: "menu" | "playing" | "over";
@@ -13,20 +18,15 @@ interface TapDotState {
 const state = (game: GameDriver) => game.gameState<TapDotState>();
 
 async function hitTarget(game: GameDriver): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        const target = (await state(game)).targets[0];
-        if (target) await game.tap(target.x, target.y);
-        return (await state(game)).score;
-      },
-      { timeout: 12_000 },
-    )
-    .toBe(1);
+  await expect.poll(async () => (await state(game)).targets.length).toBeGreaterThan(0);
+  const target = (await state(game)).targets[0];
+  if (!target) throw new Error("Expected an active target");
+  await game.tap(target.x, target.y);
+  await expect.poll(async () => (await state(game)).score).toBe(1);
 }
 
 test("scores a hit", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 30 } });
+  await game.open({ hooks: longTargetHooks(30) });
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
 
@@ -52,7 +52,7 @@ test("shows the menu in Vietnamese", async ({ game }) => {
 });
 
 test("plays a round", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 2 } });
+  await game.open({ hooks: longTargetHooks(2) });
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
   await hitTarget(game);
@@ -82,7 +82,7 @@ test("replays after a round ends", async ({ game }) => {
 });
 
 test("restores progress saved by an earlier session", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 2 } });
+  await game.open({ hooks: longTargetHooks(2) });
   await game.tapCenter();
   await expect.poll(async () => (await state(game)).phase).toBe("playing");
   await hitTarget(game);
