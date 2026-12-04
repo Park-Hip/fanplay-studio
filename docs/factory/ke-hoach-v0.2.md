@@ -1,8 +1,8 @@
 # Kế hoạch Factory v0.2 và danh sách issue
 
-> Kế hoạch triển khai · 2026-12-04
+> Kế hoạch triển khai · 2026-12-04 (cập nhật tiến độ 2026-12-04)
 > Cơ sở: [case study Tap Dot](case-study-tap-dot.md), [phân tích Tap Dot](phan-tich-tap-dot.md), [spec v0.1](spec-v0.1.md).
-> Trạng thái: đã tạo 5 issue P0 trên GitHub (#22–#26); các issue P1/P2 chờ chốt hạ tầng VPS và kết quả P0.
+> Trạng thái: đã hoàn thành 8/11 hạng mục và đóng toàn bộ issue công cụ/CI trên `main` (`#22`–`#26`, `#32`–`#34`); còn 3 hạng mục gắn với VPS và game thứ 2 (`V02-6`, `V02-7`, `V02-9`) chờ chốt hạ tầng VPS.
 
 ## 1. Mục tiêu v0.2
 
@@ -24,7 +24,7 @@
 
 Theo luật cứng trong [`AGENTS.md`](../../AGENTS.md), việc sửa `templates/`, `packages/`, `tools/` và `.github/` cần người giao rõ:
 
-1. **Cho phép sửa `templates/game-phaser/` và file contract (`V02-1`, `V02-2`):** chấp nhận đồng bộ lại file contract của `games/tap-dot` và dọn ép kiểu `targetLifetimeMs` trong cùng đợt.
+1. **Cho phép sửa `templates/game-phaser/` và file contract (`V02-1`, `V02-2`):** _đã chốt và hoàn tất_ (`#22` @ `7c5ecd9`, `#24` / PR `#31`).
 2. **Khả năng của MausBot (`V02-7`):** xác nhận (a) MausBot có nhận tin nhắn từ tiến trình ngoài (cho nhịp tim / webhook CI) không, và (b) có đổi model theo từng lượt không (nếu không thì tạo bot riêng `Builder Terra`).
 3. **Hạ tầng VPS (`V02-6`):** chốt nhà cung cấp VPS (Ubuntu 24.04, 4 vCPU, 8 GB RAM), tài khoản Claude/ChatGPT tách riêng cho bot, và việc giữ repo public hay chuyển private.
 4. **Đối chiếu số liệu v0.1:** xác nhận trong log chat ai là người gộp PR #16 (GitHub ghi `parkhip-bot`, [case study Tap Dot](case-study-tap-dot.md) ghi người gộp 5 việc đầu).
@@ -52,19 +52,19 @@ Nhãn đề xuất trên GitHub:
 
 ### Tổng quan
 
-| Mã     | Đợt | GitHub | Hạng mục `phan-tich` | Tiêu đề đề xuất                                                                                                 | Phụ thuộc                   | Phạm vi chính                                                 |
-| ------ | --- | ------ | -------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------- |
-| V02-1  | P0  | #22    | A (spike)            | `[v0.2] 1. Spike Playwright Clock với Phaser 4 trên template và tap-dot`                                        | Chốt câu 1                  | Nhánh spike + báo cáo kỹ thuật                                |
-| V02-2  | P0  | #24    | A, C                 | `[v0.2] 2. Thời gian tất định, mở rộng E2EConfig và chuyển test chung vào contract`                             | #22                         | `templates/game-phaser/`, `eslint.config.js`, `games/tap-dot` |
-| V02-3  | P0  | #23    | B                    | `[v0.2] 3. Cổng chống xoá và làm yếu test trong pr-check và merge-pr`                                           | Không                       | `tools/factory/src/`                                          |
-| V02-4  | P0  | #25    | D                    | `[v0.2] 4. Thêm lệnh pnpm factory next <slug> tự động chờ CI và sinh tin bàn giao`                              | #23                         | `tools/factory/src/`                                          |
-| V02-5  | P0  | #26    | E, F, K              | `[v0.2] 5. Cập nhật charter và skill cho luồng v0.2 (next, chẩn đoán qua Reviewer, mẫu flaky, checklist BRIEF)` | #23, #25                    | `bots/`, `skills/`, `AGENTS.md`, `docs/factory/`              |
-| V02-6  | P1  | —      | I                    | `[v0.2] 6. Triển khai đội bot trên VPS, tách tài khoản và bật trang chơi thử có mật khẩu`                       | Chốt câu 3                  | `deploy/vps/`, `docs/factory/mausbot-setup.md`                |
-| V02-7  | P1  | —      | G, J                 | `[v0.2] 7. Tích hợp MausBot trên VPS: nhịp tim (heartbeat) và phân tuyến model theo độ khó`                     | V02-6, chốt câu 2           | `deploy/vps/`, `bots/`, `docs/factory/mausbot-setup.md`       |
-| V02-8  | P1  | —      | H                    | `[v0.2] 8. Thêm lệnh pnpm factory report <slug> tự sinh bảng số liệu và chi phí`                                | V02-6                       | `tools/factory/src/`                                          |
-| V02-9  | P1  | —      | Nghiệm thu           | `[v0.2] 9. Chạy game thứ 2 trên VPS và đối chiếu bảng chỉ số v0.2`                                              | #24, #25, #26, V02-6, V02-8 | `games/<game-2>/`, báo cáo đối chiếu trong `docs/factory/`    |
-| V02-10 | P2  | —      | P2                   | `[v0.2] 10. Lọc CI e2e chỉ chạy game có thay đổi`                                                               | Trước game thứ 3            | `.github/workflows/ci.yml`                                    |
-| V02-11 | P2  | —      | P2                   | `[v0.2] 11. Chính sách @quarantine cho test chập chờn và bộ eval hồi quy cho cổng kiểm tra`                     | #24, #23 (trước game thứ 3) | `tools/factory/`, `.github/workflows/`, `docs/factory/`       |
+| Mã     | Đợt | GitHub | Trạng thái                | Hạng mục `phan-tich` | Tiêu đề đề xuất                                                                                                 | Phụ thuộc                   | Phạm vi chính                                                 |
+| ------ | --- | ------ | ------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------- |
+| V02-1  | P0  | #22    | Đã đóng (spike `7c5ecd9`) | A (spike)            | `[v0.2] 1. Spike Playwright Clock với Phaser 4 trên template và tap-dot`                                        | Chốt câu 1                  | Nhánh spike + báo cáo kỹ thuật                                |
+| V02-2  | P0  | #24    | Đã merge (PR #31)         | A, C                 | `[v0.2] 2. Thời gian tất định, mở rộng E2EConfig và chuyển test chung vào contract`                             | #22                         | `templates/game-phaser/`, `eslint.config.js`, `games/tap-dot` |
+| V02-3  | P0  | #23    | Đã merge (PR #28)         | B                    | `[v0.2] 3. Cổng chống xoá và làm yếu test trong pr-check và merge-pr`                                           | Không                       | `tools/factory/src/`                                          |
+| V02-4  | P0  | #25    | Đã merge (PR #29, #35)    | D                    | `[v0.2] 4. Thêm lệnh pnpm factory next <slug> tự động chờ CI và sinh tin bàn giao`                              | #23                         | `tools/factory/src/`                                          |
+| V02-5  | P0  | #26    | Đã merge (PR #30, #35)    | E, F, K              | `[v0.2] 5. Cập nhật charter và skill cho luồng v0.2 (next, chẩn đoán qua Reviewer, mẫu flaky, checklist BRIEF)` | #23, #25                    | `bots/`, `skills/`, `AGENTS.md`, `docs/factory/`              |
+| V02-6  | P1  | —      | Chưa mở (chờ VPS)         | I                    | `[v0.2] 6. Triển khai đội bot trên VPS, tách tài khoản và bật trang chơi thử có mật khẩu`                       | Chốt câu 3                  | `deploy/vps/`, `docs/factory/mausbot-setup.md`                |
+| V02-7  | P1  | —      | Chưa mở (chờ VPS/MausBot) | G, J                 | `[v0.2] 7. Tích hợp MausBot trên VPS: nhịp tim (heartbeat) và phân tuyến model theo độ khó`                     | V02-6, chốt câu 2           | `deploy/vps/`, `bots/`, `docs/factory/mausbot-setup.md`       |
+| V02-8  | P1  | #32    | Đã merge (PR #37)         | H                    | `[v0.2] 8. Thêm lệnh pnpm factory report <slug> tự sinh bảng số liệu và chi phí`                                | V02-6                       | `tools/factory/src/`                                          |
+| V02-9  | P1  | —      | Chưa mở (chờ V02-6)       | Nghiệm thu           | `[v0.2] 9. Chạy game thứ 2 trên VPS và đối chiếu bảng chỉ số v0.2`                                              | #24, #25, #26, V02-6, #32   | `games/<game-2>/`, báo cáo đối chiếu trong `docs/factory/`    |
+| V02-10 | P2  | #33    | Đã merge (PR #36)         | P2                   | `[v0.2] 10. Lọc CI e2e chỉ chạy game có thay đổi`                                                               | Trước game thứ 3            | `.github/workflows/ci.yml`                                    |
+| V02-11 | P2  | #34    | Đã merge (PR #38)         | P2                   | `[v0.2] 11. Chính sách @quarantine cho test chập chờn và bộ eval hồi quy cho cổng kiểm tra`                     | #24, #23 (trước game thứ 3) | `tools/factory/`, `.github/workflows/`, `docs/factory/`       |
 
 ### Thứ tự chạy song song gợi ý
 
