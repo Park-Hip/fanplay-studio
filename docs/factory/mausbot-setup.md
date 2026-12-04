@@ -11,8 +11,9 @@ Tài liệu chính thức: <https://docs.openmausbot.com/docs>.
 
 - Node 22.12 trở lên, pnpm (qua `corepack enable`), Git, GitHub CLI `gh`.
 - Claude Code và Codex CLI đã đăng nhập: chạy `claude` và `codex login` một lần trong terminal.
-- `gh auth status` báo đã đăng nhập.
-  Trên VPS dùng tài khoản máy `parkhip-bot`; trên máy cá nhân, bot sẽ tạo issue và PR bằng tài khoản của bạn.
+- Chạy `gh api user --jq .login` trong môi trường của từng bot để kiểm danh tính GitHub.
+  Builder và Chief có thể dùng `parkhip-bot` với quyền Write.
+  Reviewer dùng tài khoản GitHub riêng có quyền comment PR.
 
 ## 2. Tạo ba worktree
 
@@ -29,6 +30,23 @@ for w in chief builder review; do
 done
 git worktree list
 ```
+
+Đặt tên tác giả commit cho từng worktree.
+Email là email noreply của tài khoản `gh` đang đăng nhập, để GitHub gắn commit với đúng tài khoản đã push; tên cho biết bot nào viết.
+Không dùng danh tính của tài khoản khác như `github-actions[bot]`: lý do ở [spec v0.1](spec-v0.1.md) mục 7.
+
+```sh
+git config extensions.worktreeConfig true
+email="$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+git -C ../fanplay-worktrees/chief config --worktree user.name "Fanplay Chief"
+git -C ../fanplay-worktrees/builder config --worktree user.name "Fanplay Builder"
+git -C ../fanplay-worktrees/review config --worktree user.name "Fanplay Reviewer"
+for w in chief builder review; do
+  git -C "../fanplay-worktrees/$w" config --worktree user.email "$email"
+done
+```
+
+Bằng chứng: trong mỗi worktree, `git config user.name` ra đúng tên bot và `git config user.email` ra email noreply của tài khoản `gh`.
 
 Bằng chứng: `git worktree list` có ba dòng `fanplay-worktrees/chief`, `builder`, `review`.
 
@@ -69,11 +87,41 @@ Theo skills/new-game.md, gửi tôi BRIEF để duyệt trước khi chia issue.
 
 Sau khi trả lời "ok", Chief tự chạy tiếp: chia issue, giao Builder, giao Reviewer, merge, và cuối cùng gửi link chơi thử cùng PR vào `main`.
 
-## 6. Khi bot làm sai
+## 6. Bật merge nhánh game cho Chief
+
+Đặt `FACTORY_CHIEF_LOGIN` và `FACTORY_REVIEWER_LOGIN` trong môi trường của Chief bằng hai login GitHub thực tế.
+Chạy Reviewer với thông tin đăng nhập riêng, chẳng hạn bằng secret của môi trường chạy Reviewer hoặc tài khoản hệ điều hành riêng.
+Worktree tách code giữa các bot, còn cấu hình đăng nhập `gh` mặc định dùng chung trong cùng tài khoản hệ điều hành.
+GitHub phải ghi đúng tên Reviewer trên comment `VERDICT:` và tên Chief khi gọi `gh api user`.
+
+Kiểm ruleset `game/*` yêu cầu check `check` từ GitHub Actions và yêu cầu cập nhật theo base mới nhất.
+Cho phép tạo nhánh game mới trước khi có CI để Chief khởi tạo game.
+Giữ ruleset `main` bắt buộc PR, CI và một approval, cùng ruleset riêng giới hạn quyền merge PR vào `main` cho người bảo trì.
+Người bảo trì có thể tự duyệt PR do tài khoản máy mở, còn PR do người bảo trì mở cần một tài khoản GitHub khác duyệt.
+
+Sau khi triển khai phiên bản CLI mới vào các worktree, chạy `pnpm factory merge-pr <pr>` trên PR thử đã có verdict.
+Chạy thêm với `--apply` từ Chief để hoàn tất squash merge và đóng issue.
+
+## 7. Khi bot làm sai
 
 1. Ghi lại: bot nào, ở bước nào, bằng chứng gì.
 2. Hỏi: luật nào lẽ ra phải bắt lỗi này?
    - Lỗi kỹ thuật tự phát hiện được: thêm luật lint, test contract hoặc luật readiness.
    - Hiểu sai vai: sửa charter trong `bots/` rồi dán lại vào Bot settings.
    - Làm sai quy trình: sửa skill trong `skills/`, hoặc thêm kiểm tra vào `pnpm factory`.
-3. Rồi mới sửa game.
+3. Đưa bản sửa tới bot đang làm:
+   - Merge PR sửa luật vào `main`.
+   - Mở PR cập nhật mỗi nhánh `game/*` đang làm.
+     Bot đọc luật và chạy `pnpm factory` từ nhánh game, nên người bảo trì dùng merge commit để đưa lịch sử `main` vào nhánh game sau khi CI xanh.
+
+     ```sh
+     git fetch origin
+     git switch -c sync/<slug>-main origin/game/<slug>
+     git merge --no-ff origin/main -m "[<slug>] Merge main: <luật vừa sửa>"
+     git push -u origin sync/<slug>-main
+     gh pr create --base game/<slug> --head sync/<slug>-main --title "[<slug>] Cập nhật công cụ và luật factory" --body "Đồng bộ nhánh main vào nhánh game."
+     ```
+
+   - Worktree `chief` và `review` đang rảnh: `git switch --detach origin/main` rồi `pnpm install`.
+   - Sửa charter thì dán lại khối Instructions vào Bot settings.
+4. Rồi mới sửa game.

@@ -138,7 +138,7 @@ Nguồn: giá OpenAI theo dữ liệu model của MausBot (2026-11-20), giá Ant
 
 - Mỗi lần đúng một issue, trên nhánh `issue/<n>` tạo từ `origin/game/<slug>` mới nhất.
 - Viết test cho tiêu chí của issue, code cho test qua, `pnpm factory verify <slug>` PASS trên máy.
-- Mở PR vào `game/<slug>` có `Closes #<n>`, dán tóm tắt báo cáo verify, bàn giao ngay cho @Chief với SHA và "CI: đang chạy".
+- Mở PR vào `game/<slug>` bằng body do `pnpm factory pr-body` tạo, rồi bàn giao cho @Chief với SHA và trạng thái CI.
 - Khi CI đỏ hoặc Reviewer FAIL: sửa trên cùng nhánh, push, bàn giao lại cho @Chief.
 
 **Reviewer** (chạy `skills/review-pr.md`):
@@ -147,7 +147,7 @@ Nguồn: giá OpenAI theo dữ liệu model của MausBot (2026-11-20), giá Ant
 - Đọc diff theo tiêu chí của issue; diff chỉ được chạm `games/<slug>/` và `pnpm-lock.yaml`.
 - Tải ảnh chụp từ artifact `e2e-evidence` của CI, xem cả ba khung và cả hai ngôn ngữ.
 - Ghi verdict bằng một comment trên PR, dòng đầu là `VERDICT: PASS`, `VERDICT: FAIL` hoặc `VERDICT: BLOCKED`, kèm SHA đã chấm.
-  Reviewer không bấm Approve, vì mọi bot dùng chung một tài khoản và GitHub không cho tự approve PR của mình.
+  Reviewer dùng tài khoản GitHub riêng để đăng verdict theo SHA.
 
 Mọi bàn giao trong chat vẫn theo mẫu trong `AGENTS.md`, với trường "Báo cáo" là link PR.
 
@@ -196,10 +196,24 @@ Thời gian dự kiến cho một game nhỏ: 1-2 giờ, phần lớn là Builde
 - **Tài khoản máy `parkhip-bot`:** collaborator quyền Write trên repo, không phải Admin.
   Trên VPS đăng nhập bằng `gh auth login` qua trình duyệt; token do `gh` giữ, không bao giờ nằm trong repo hay chat.
   Không dùng token fine-grained: loại token này chỉ truy cập được repo của chính chủ token hoặc của tổ chức, không dùng được với repo cá nhân của người khác dù là collaborator.
-- **Ruleset cho `main`:** bắt buộc PR, một approval, CI `check` xanh; cấm force push và xoá nhánh.
-  Chỉ vai Admin của repo (người) được vượt; `parkhip-bot` có quyền Write nên không vượt được.
-- **Ruleset cho `game/**`:** cấm force push và xoá nhánh.
+- **Ruleset cho `main`:** ba ruleset, vì quyền vượt (bypass) áp cho mọi luật trong cùng một ruleset.
+
+  | Ruleset                         | Luật                                                                                          | Ai được vượt                 |
+  | ------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------- |
+  | `Fanplay main pull requests`    | Bắt buộc PR, CI `check` xanh và nhánh PR đã cập nhật theo `main`; cấm force push và xoá nhánh | Không ai                     |
+  | `Fanplay main review`           | Một approval, thêm một approval nếu PR có commit không gắn được với tài khoản GitHub          | `Park-Hip`, khi merge qua PR |
+  | `Fanplay main maintainer merge` | Chặn mọi cập nhật vào `main`                                                                  | `Park-Hip`, khi merge qua PR |
+
+  Người là thành viên duy nhất không phải bot, và GitHub không cho tự approve PR của mình, nên PR do người mở chỉ merge được bằng quyền vượt.
+  Quyền vượt chỉ bỏ qua bước approval; CI đỏ thì không ai merge được.
+  `parkhip-bot` không có trong danh sách vượt, nên kể cả khi được approve vẫn không cập nhật được `main`.
+
+- **Ruleset cho `game/*`:** yêu cầu check `check` từ GitHub Actions, cấm force push và xoá nhánh, cho phép khởi tạo nhánh game trước khi có CI.
   Không bắt buộc PR, vì Chief push thẳng commit BRIEF; điều kiện merge PR nằm trong `skills/merge-pr.md`.
+- **Tên tác giả commit:** mỗi commit phải mang email noreply của tài khoản đã push nó, theo dạng `<id>+<login>@users.noreply.github.com`.
+  Không bao giờ dùng danh tính của tài khoản khác, ví dụ `github-actions[bot]`.
+  Commit như vậy không gắn được với ai, lịch sử mất dấu ai viết gì, và ruleset `Fanplay main review` đòi thêm một approval.
+  Mỗi worktree bot đặt tên riêng (`Fanplay Chief`, `Fanplay Builder`, `Fanplay Reviewer`) để biết commit nào của bot nào; cách đặt ở `mausbot-setup.md` mục 2.
 - **Nhãn:** `game:<slug>`, Chief tạo khi tạo game.
 - **Mentor:** repo đang public (kiểm ngày 2026-12-03), nên mentor xem được issue và PR mà không cần quyền gì.
 
@@ -268,15 +282,16 @@ Nếu `serve --tunnel` không chạy được, đổi sang Docker cộng Caddy t
 
 ## 12. Rủi ro và câu hỏi mở
 
-| Rủi ro                                                                        | Xử lý                                                                          |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Quy trình chưa từng ra game nào                                               | Bước 0 trước mọi thứ                                                           |
-| Chief chia issue quá to hoặc chồng nhau, Luna làm sai hàng loạt               | Mẫu issue cố định, giới hạn 300 dòng; sửa skill `new-game` sau mỗi lần sai     |
-| Các issue cùng sửa một file nên phải làm tuần tự                              | Chấp nhận ở v0.1; song song chỉ khi có hai game cùng lúc                       |
-| Tài liệu MausBot không nói cách đăng nhập Claude Code trên máy không màn hình | Kiểm ở bước 1; Claude Code in link đăng nhập để mở ở máy khác                  |
-| Phiên bản 0.1.151 và 0.1.152 của MausBot có lỗi chọn VPS                      | Không dùng tính năng Computers; ghi lại phiên bản đã chạy được                 |
-| CI chậm làm vòng lặp dài                                                      | Builder chạy `verify` trên VPS trước khi mở PR, để CI hiếm khi đỏ              |
-| Game lấy cơ chế từ Blackgems bị coi là sao chép                               | Chỉ lấy luật chơi; tên, hình, màu, level là của mình (Trust & Safety 2.2, 2.3) |
+| Rủi ro                                                                                                                       | Xử lý                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Quy trình chưa từng ra game nào                                                                                              | Bước 0 trước mọi thứ                                                                              |
+| Chief chia issue quá to hoặc chồng nhau, Luna làm sai hàng loạt                                                              | Mẫu issue cố định, giới hạn 300 dòng; sửa skill `new-game` sau mỗi lần sai                        |
+| Các issue cùng sửa một file nên phải làm tuần tự                                                                             | Chấp nhận ở v0.1; song song chỉ khi có hai game cùng lúc                                          |
+| Tài liệu MausBot không nói cách đăng nhập Claude Code trên máy không màn hình                                                | Kiểm ở bước 1; Claude Code in link đăng nhập để mở ở máy khác                                     |
+| Phiên bản 0.1.151 và 0.1.152 của MausBot có lỗi chọn VPS                                                                     | Không dùng tính năng Computers; ghi lại phiên bản đã chạy được                                    |
+| CI chậm làm vòng lặp dài                                                                                                     | Builder chạy `verify` trên VPS trước khi mở PR, để CI hiếm khi đỏ                                 |
+| Nhánh `game/<slug>` giữ bản `AGENTS.md`, `skills/` và `tools/` của lúc tạo game, nên bot làm game đó không thấy luật sửa sau | Sửa luật xong thì merge `main` vào mọi nhánh `game/*` đang làm (đã làm với `tap-dot`, 2026-12-03) |
+| Game lấy cơ chế từ Blackgems bị coi là sao chép                                                                              | Chỉ lấy luật chơi; tên, hình, màu, level là của mình (Trust & Safety 2.2, 2.3)                    |
 
 Ngày demo: sớm nhất tối thứ Sáu 2026-12-04 nếu có VPS sáng hôm đó; an toàn hơn là thứ Hai 2026-12-07.
 Nếu VPS trục trặc, demo bằng đội bot chạy trên máy dev qua chia sẻ màn hình (Bước 0b).
@@ -285,4 +300,4 @@ Cần chốt:
 
 1. Nhà cung cấp VPS.
 2. Giữ repo public không; game và tài liệu nội bộ đang ai cũng xem được.
-3. Tài khoản máy `parkhip-bot` (người tạo, vì cần email và xác minh).
+3. Tài khoản máy: đã tạo `parkhip-bot` và mời làm collaborator quyền Write (2026-12-03).

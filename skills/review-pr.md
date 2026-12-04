@@ -11,13 +11,11 @@ Chạy trong worktree `review`.
 1. Lấy thông tin PR và kiểm CI:
 
    ```sh
-   gh pr view <pr> --json number,headRefOid,baseRefName,closingIssuesReferences --jq '{sha: .headRefOid, base: .baseRefName, issues: [.closingIssuesReferences[].number]}'
-   gh pr checks <pr>
+   pnpm factory pr-check <pr>
    ```
 
-   `gh pr checks` thoát với mã khác 0 (CI đỏ hoặc đang chạy) thì dừng, không đọc tiếp: trả `VERDICT: BLOCKED` kèm lý do và báo @Chief.
-   Chief giao PR sau khi CI xanh (`skills/wait-ci.md`), nên trường hợp này là lỗi điều phối.
-   Base phải là `game/<slug>`.
+   Lệnh trả số issue, base và SHA khi mẫu PR, phạm vi và CI đều hợp lệ.
+   Nếu lệnh báo lỗi, trả `VERDICT: BLOCKED` kèm lý do và báo @Chief.
 
 2. Đọc issue và phạm vi diff:
 
@@ -53,7 +51,7 @@ Chạy trong worktree `review`.
 5. Xem ảnh của test mà issue nêu ở mục "Bằng chứng", ở cả ba khung, trong `games/<slug>/test-results/`.
    Tên thư mục ảnh có dạng `gameplay-<tên test>-<khung>`.
 
-6. Ghi verdict:
+6. Ghi verdict bằng tài khoản GitHub riêng của Reviewer đã cấu hình trong `FACTORY_REVIEWER_LOGIN` của Chief.
 
    ```sh
    gh pr comment <pr> --body-file - <<'EOF'

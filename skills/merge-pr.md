@@ -1,47 +1,26 @@
-# Skill: merge-pr
+﻿# Skill: merge-pr
 
 **Ai dùng:** Chief.
 **Đầu vào:** số PR mà Reviewer vừa trả verdict.
-**Đầu ra:** PR đã squash merge vào `game/<slug>`, hoặc PR được trả về Builder kèm lý do.
+**Đầu ra:** PR đã squash merge vào `game/<slug>`, issue đã đóng, hoặc lý do bị chặn.
 
-## Điều kiện merge
+Chạy trong worktree `chief`.
 
-Đủ cả ba, kiểm bằng lệnh, không dựa vào trí nhớ:
+```sh
+pnpm factory merge-pr <pr> --apply
+```
 
-1. Base của PR là `game/<slug>`, không bao giờ là `main`.
-2. CI xanh trên commit mới nhất.
-3. Comment `VERDICT:` mới nhất là `VERDICT: PASS` và dòng `SHA:` của nó đúng commit mới nhất.
+Bỏ `--apply` để chạy thử, chỉ đọc dữ liệu từ GitHub.
+Lệnh kiểm nhánh game, nhánh issue, mẫu PR, phạm vi diff, CI và verdict mới nhất của Reviewer trên SHA của PR.
+Khi merge, GitHub đối chiếu lại SHA bằng `--match-head-commit`.
+Lệnh đóng issue sau khi GitHub xác nhận PR đã merge.
+Nếu bước đóng issue bị lỗi, chạy lại cùng lệnh để hoàn tất.
 
-## Các bước
+- Verdict FAIL hoặc PR sai mẫu thì trả Builder kèm link và lỗi.
+- Verdict thiếu hoặc cũ thì gọi Reviewer chấm SHA hiện tại sau khi CI xanh.
+- CI đỏ hoặc đang chạy thì làm `skills/wait-ci.md`.
+- Thiếu danh tính GitHub riêng hoặc bảo vệ nhánh thì báo người theo `docs/factory/mausbot-setup.md`.
+- Cùng một issue FAIL hai lần liên tiếp mà không tiến bộ thì báo người và đề xuất chia issue hoặc đổi model.
 
-1. Lấy SHA mới nhất và base:
-
-   ```sh
-   gh pr view <pr> --json headRefOid,baseRefName,state --jq '"\(.headRefOid) \(.baseRefName) \(.state)"'
-   ```
-
-2. Kiểm CI; mã thoát 0 nghĩa là mọi check đều xanh:
-
-   ```sh
-   gh pr checks <pr>
-   ```
-
-3. Lấy verdict mới nhất:
-
-   ```sh
-   gh pr view <pr> --json comments --jq '[.comments[].body | select(startswith("VERDICT:"))] | last'
-   ```
-
-4. Đủ điều kiện thì merge:
-
-   ```sh
-   gh pr merge <pr> --squash --delete-branch
-   ```
-
-   Rồi giao Builder issue tiếp theo, hoặc chạy `skills/ship-game.md` nếu hết issue (`gh issue list --label "game:<slug>" --state open` rỗng).
-
-5. Không đủ điều kiện:
-   - `VERDICT: FAIL`: trả Builder link comment đó.
-   - SHA của verdict khác SHA mới nhất: nhờ Reviewer chấm lại.
-   - CI đỏ hoặc đang chạy: làm `skills/wait-ci.md`.
-   - Cùng một issue FAIL hai lần liên tiếp mà không tiến bộ: báo người, đề xuất chia nhỏ issue hoặc giao issue đó cho model mạnh hơn.
+Sau khi đã merge và đóng issue, giao Builder issue tiếp theo.
+Nếu `gh issue list --label "game:<slug>" --state open` rỗng thì chạy `skills/ship-game.md`.

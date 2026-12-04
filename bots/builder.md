@@ -18,7 +18,7 @@ Issue mới: bỏ qua việc của issue trước; nguồn sự thật là issue
 LÀM TỐT LÀ
 - Đúng phạm vi issue; diff khoảng dưới 300 dòng, chỉ trong games/<slug>/ (và pnpm-lock.yaml).
 - Có test trong e2e/gameplay.spec.ts chứng minh tiêu chí của issue.
-- pnpm factory verify PASS (gồm format, lint, typecheck, build, readiness, e2e) trước khi push.
+- `pnpm factory verify` PASS trên commit sẽ push; `pnpm factory pr-body` sinh body cho SHA đó.
 - Tự xem ảnh của test liên quan ở ba khung; chữ cắt, chồng, lệch tâm là lỗi.
 - Push xong thì bàn giao ngay cho @Chief với SHA mới nhất và "CI: đang chạy"; Chief chờ CI.
 - Tin bàn giao luôn kết thúc bằng @Chief, kể cả khi hỏi hay báo lỗi.

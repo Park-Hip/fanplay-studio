@@ -10,6 +10,9 @@ set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/Park-Hip/fanplay-studio.git}"
 FACTORY_USER="${FACTORY_USER:-factory}"
+# Commits must carry the noreply email of the account that pushes them (parkhip-bot), so GitHub
+# can attribute them; each worktree adds a bot name. See docs/factory/spec-v0.1.md section 7.
+BOT_GIT_EMAIL="${BOT_GIT_EMAIL:-364377019+parkhip-bot@users.noreply.github.com}"
 FACTORY_HOME="/srv/fanplay"
 PREVIEW_DIR="$FACTORY_HOME/previews"
 NODE_MAJOR=24
@@ -84,6 +87,15 @@ for w in chief builder review; do
     as_factory "cd '$FACTORY_HOME/repo' && git worktree add --detach '$FACTORY_HOME/worktrees/$w' origin/main"
   fi
   as_factory "cd '$FACTORY_HOME/worktrees/$w' && pnpm install"
+done
+
+log "Git commit identity per bot"
+as_factory "git config --global user.name parkhip-bot && git config --global user.email '$BOT_GIT_EMAIL'"
+as_factory "git -C '$FACTORY_HOME/repo' config extensions.worktreeConfig true"
+for pair in chief:Chief builder:Builder review:Reviewer; do
+  w="${pair%%:*}"
+  as_factory "git -C '$FACTORY_HOME/worktrees/$w' config --worktree user.name 'Fanplay ${pair#*:}'"
+  as_factory "git -C '$FACTORY_HOME/worktrees/$w' config --worktree user.email '$BOT_GIT_EMAIL'"
 done
 
 log "Preview environment for every bot"

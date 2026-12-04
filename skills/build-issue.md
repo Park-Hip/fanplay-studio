@@ -25,10 +25,12 @@ Chạy trong worktree `builder`.
    Rồi viết code cho test qua.
    Chỉ sửa trong `games/<slug>/`, không sửa file contract.
 
-3. Kiểm trên máy:
+3. Format, commit và kiểm trên đúng commit sẽ push.
 
    ```sh
    pnpm exec prettier --write games/<slug>
+   git add games/<slug> pnpm-lock.yaml
+   git commit -m "[<slug>] #<n>: <một câu>"
    pnpm factory verify <slug>
    ```
 
@@ -37,23 +39,22 @@ Chạy trong worktree `builder`.
    Mở ảnh của test liên quan trong `games/<slug>/test-results/`, ở cả ba khung (`phone-portrait`, `desktop-landscape`, `square`).
    Chữ bị cắt, chồng nhau, lệch tâm, mất dấu tiếng Việt là lỗi dù test qua.
 
-4. Commit và mở PR:
+4. Sinh body từ kết quả PASS rồi mở PR.
+   Dùng một câu mô tả thay đổi cho `--summary`.
 
    ```sh
-   git add games/<slug> pnpm-lock.yaml
-   git commit -m "[<slug>] #<n>: <một câu>"
+   body_file=$(mktemp)
+   pnpm factory pr-body <slug> --issue <n> --summary "<một câu>" --output "$body_file"
    git push -u origin issue/<n>-<slug>
-   gh pr create --base game/<slug> --title "[<slug>] #<n>: <một câu>" --body-file - <<'EOF'
-   Closes #<n>
-
-   <bản tóm tắt mà pnpm factory verify in ra, nguyên văn>
-   EOF
+   gh pr create --base game/<slug> --title "[<slug>] #<n>: <một câu>" --body-file "$body_file"
    ```
 
 5. Bàn giao ngay cho Chief theo mẫu trong `AGENTS.md`: link PR, SHA mới nhất (`git rev-parse HEAD`), "CI: đang chạy".
    Tin kết thúc bằng `@Chief`. Không chờ CI: Chief chờ.
 
-Chief báo CI đỏ hoặc Reviewer trả FAIL: sửa trên cùng nhánh, làm lại từ bước 3, push, bàn giao lại cho @Chief.
+Khi Chief báo CI đỏ hoặc Reviewer trả FAIL, sửa trên cùng nhánh và làm lại từ bước 3.
+Sau khi push, cập nhật PR hiện tại bằng `gh pr edit <pr> --body-file "$body_file"` để SHA và link bằng chứng trỏ đến commit mới.
+Bàn giao lại cho @Chief.
 Hai lần sửa liên tiếp không làm verify hay CI tốt lên: dừng và báo Chief.
 
 ## Đọc lỗi verify
