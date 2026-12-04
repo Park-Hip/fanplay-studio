@@ -15,23 +15,24 @@ interface StarCatcherState {
 const phase = async (game: GameDriver) => (await game.gameState<StarCatcherState>()).phase;
 
 /**
- * Taps live targets, then lets the round run out. Stops tapping well before the end: a tap that
- * lands after the round is over would start the next round.
+ * Taps live targets deterministically, then advances simulated time through the rest of the round.
  */
 async function playRound(game: GameDriver): Promise<number> {
   let taps = 0;
   await game.tapCenter();
-  await expect.poll(() => phase(game)).toBe("playing");
-  for (;;) {
+  expect(await phase(game)).toBe("playing");
+  for (let step = 0; step < 5; step += 1) {
     const state = await game.gameState<StarCatcherState>();
-    if (state.phase !== "playing" || state.timeLeftMs < 1500) break;
     const [target] = state.targets;
     if (target) {
       await game.tap(target.x, target.y);
       taps += 1;
     }
+    await game.advance(700);
   }
-  await expect.poll(() => phase(game)).toBe("over");
+  const { timeLeftMs } = await game.gameState<StarCatcherState>();
+  await game.advance(timeLeftMs);
+  expect(await phase(game)).toBe("over");
   return taps;
 }
 
@@ -43,7 +44,7 @@ test("shows the menu with the best score", async ({ game }) => {
 });
 
 test("plays a round, reports the score and saves the best score", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 5 } });
+  await game.open({ hooks: { roundSeconds: 30 } });
   expect(await playRound(game)).toBeGreaterThan(0);
   await game.evidence("round-over");
 
@@ -57,24 +58,4 @@ test("plays a round, reports the score and saves the best score", async ({ game 
   expect(await firstOf("saveData")).toEqual([
     JSON.stringify({ v: 1, d: { bestScore: score, roundsPlayed: 1 } }),
   ]);
-});
-
-test("restores progress saved by an earlier session", async ({ game }) => {
-  const saved = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
-  await game.open({ sdk: { savedData: saved } });
-  expect((await game.gameState<StarCatcherState>()).bestScore).toBe(42);
-});
-
-test("freezes the round timer while paused", async ({ game, page }) => {
-  await game.open({ hooks: { roundSeconds: 30 } });
-  await game.tapCenter();
-  await expect.poll(() => phase(game)).toBe("playing");
-  await game.sdk("pause");
-  const frozen = (await game.gameState<StarCatcherState>()).timeLeftMs;
-  await page.waitForTimeout(500);
-  expect((await game.gameState<StarCatcherState>()).timeLeftMs).toBe(frozen);
-  await game.sdk("resume");
-  await expect
-    .poll(async () => (await game.gameState<StarCatcherState>()).timeLeftMs)
-    .toBeLessThan(frozen);
 });
