@@ -1,10 +1,8 @@
 import { expect, test, type GameDriver } from "./fixtures.ts";
-import { fakeSdkScript } from "./fake-sdk.ts";
-import type { E2EConfig } from "../src/test-hooks.ts";
 
-type TapDotHooks = E2EConfig & { targetLifetimeMs?: number };
-const longTargetHooks = (roundSeconds: number): E2EConfig =>
-  ({ roundSeconds, targetLifetimeMs: 10_000 }) as TapDotHooks;
+interface TapDotHooks {
+  targetLifetimeMs?: number;
+}
 
 interface TapDotState {
   phase: "menu" | "playing" | "over";
@@ -18,17 +16,16 @@ interface TapDotState {
 const state = (game: GameDriver) => game.gameState<TapDotState>();
 
 async function hitTarget(game: GameDriver): Promise<void> {
-  await expect.poll(async () => (await state(game)).targets.length).toBeGreaterThan(0);
   const target = (await state(game)).targets[0];
   if (!target) throw new Error("Expected an active target");
   await game.tap(target.x, target.y);
-  await expect.poll(async () => (await state(game)).score).toBe(1);
+  expect((await state(game)).score).toBe(1);
 }
 
 test("scores a hit", async ({ game }) => {
-  await game.open({ hooks: longTargetHooks(30) });
+  await game.open<TapDotHooks>({ hooks: { roundSeconds: 30, game: { targetLifetimeMs: 2_000 } } });
   await game.tapCenter();
-  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  expect((await state(game)).phase).toBe("playing");
 
   await game.tap(1, 1);
   expect((await state(game)).score).toBe(0);
@@ -52,11 +49,12 @@ test("shows the menu in Vietnamese", async ({ game }) => {
 });
 
 test("plays a round", async ({ game }) => {
-  await game.open({ hooks: longTargetHooks(2) });
+  await game.open();
   await game.tapCenter();
-  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  expect((await state(game)).phase).toBe("playing");
   await hitTarget(game);
-  await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
+  await game.advance((await state(game)).timeLeftMs);
+  expect((await state(game)).phase).toBe("over");
   await game.evidence("round-over");
 
   const result = await state(game);
@@ -69,24 +67,24 @@ test("plays a round", async ({ game }) => {
 });
 
 test("replays after a round ends", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 2 } });
+  await game.open();
   await game.tapCenter();
-  await expect.poll(async () => (await state(game)).phase).toBe("playing");
-  await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
-  await expect
-    .poll(async () => {
-      await game.tapCenter();
-      return (await state(game)).phase;
-    })
-    .toBe("playing");
+  expect((await state(game)).phase).toBe("playing");
+  await game.advance((await state(game)).timeLeftMs);
+  expect((await state(game)).phase).toBe("over");
+
+  await game.advance(700);
+  await game.tapCenter();
+  expect((await state(game)).phase).toBe("playing");
 });
 
 test("restores progress saved by an earlier session", async ({ game }) => {
-  await game.open({ hooks: longTargetHooks(2) });
+  await game.open();
   await game.tapCenter();
-  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  expect((await state(game)).phase).toBe("playing");
   await hitTarget(game);
-  await expect.poll(async () => (await state(game)).phase, { timeout: 30_000 }).toBe("over");
+  await game.advance((await state(game)).timeLeftMs);
+  expect((await state(game)).phase).toBe("over");
   await expect
     .poll(() =>
       game.calls().then((calls) => calls.filter((call) => call.type === "saveData").length),
@@ -94,61 +92,48 @@ test("restores progress saved by an earlier session", async ({ game }) => {
     .toBe(1);
 
   const saved = await game.savedData();
-  await game.page.route("https://www.youtube.com/game_api/v1", (route) =>
-    route.fulfill({ contentType: "text/javascript", body: fakeSdkScript({ savedData: saved }) }),
-  );
-  await game.page.reload();
-  await game.page.waitForFunction(() => window.__fanplay !== undefined);
-  await expect.poll(async () => (await state(game)).phase).toBe("menu");
+  await game.open({ sdk: { savedData: saved } });
+  expect((await state(game)).phase).toBe("menu");
   expect((await state(game)).bestScore).toBe(1);
 
   const legacy = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
-  await game.page.route("https://www.youtube.com/game_api/v1", (route) =>
-    route.fulfill({ contentType: "text/javascript", body: fakeSdkScript({ savedData: legacy }) }),
-  );
-  await game.page.reload();
-  await game.page.waitForFunction(() => window.__fanplay !== undefined);
-  await expect.poll(async () => (await state(game)).phase).toBe("menu");
+  await game.open({ sdk: { savedData: legacy } });
+  expect((await state(game)).phase).toBe("menu");
   expect((await state(game)).bestScore).toBe(42);
 });
 
-test("freezes the round timer", async ({ game, page }) => {
-  await game.open({ hooks: { roundSeconds: 30 } });
+test("freezes the round timer", async ({ game }) => {
+  await game.open();
   await game.tapCenter();
-  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  expect((await state(game)).phase).toBe("playing");
   await game.sdk("pause");
   const beforePause = await state(game);
   const targetBeforePause = beforePause.targets[0];
   if (!targetBeforePause) throw new Error("Expected an active target before pause");
-  await page.waitForTimeout(500);
+  await game.advance(500);
   const duringPause = await state(game);
   expect(duringPause.timeLeftMs).toBe(beforePause.timeLeftMs);
   expect(duringPause.targets[0]).toEqual(targetBeforePause);
   await game.evidence("round-paused");
   await game.sdk("resume");
-  await expect
-    .poll(async () => (await state(game)).timeLeftMs)
-    .toBeLessThan(beforePause.timeLeftMs);
-  await expect
-    .poll(async () => {
-      const target = (await state(game)).targets[0];
-      if (!target) return false;
-
-      return (
-        target.x !== targetBeforePause.x ||
-        target.y !== targetBeforePause.y ||
-        target.scale !== targetBeforePause.scale
-      );
-    })
-    .toBe(true);
+  await game.advance(100);
+  const afterResume = await state(game);
+  expect(afterResume.timeLeftMs).toBeLessThan(beforePause.timeLeftMs);
+  const targetAfterResume = afterResume.targets[0];
+  expect(targetAfterResume).toBeDefined();
+  expect(
+    targetAfterResume !== undefined &&
+      (targetAfterResume.x !== targetBeforePause.x ||
+        targetAfterResume.y !== targetBeforePause.y ||
+        targetAfterResume.scale !== targetBeforePause.scale),
+  ).toBe(true);
 });
 
 test("speeds up over the round", async ({ game }) => {
-  await game.open({ hooks: { roundSeconds: 6 } });
+  await game.open();
   await game.tapCenter();
-  await expect.poll(async () => (await state(game)).phase).toBe("playing");
+  expect((await state(game)).phase).toBe("playing");
   const initialLifetime = (await state(game)).targetLifetimeMs;
-  await expect
-    .poll(async () => (await state(game)).targetLifetimeMs, { timeout: 25_000 })
-    .toBeLessThan(initialLifetime);
+  await game.advance(15_000);
+  expect((await state(game)).targetLifetimeMs).toBeLessThan(initialLifetime);
 });

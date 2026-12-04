@@ -1,7 +1,7 @@
 # Spec: Factory v0.1 trên MausBot
 
-Ngày: 2026-12-03.
-Trạng thái: bản nháp để duyệt.
+Ngày: 2026-12-03 (cập nhật trạng thái 2026-12-04).
+Trạng thái: đã hoàn thành chạy thử trên máy dev với game `tap-dot` (PR #20 vào `main`, xem [case study Tap Dot](case-study-tap-dot.md)); phần VPS và đợt nâng cấp tiếp theo chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md).
 Thay cho: kế hoạch chạy L0 trong [chay-l0.md](chay-l0.md) và lộ trình bốn tuần trong [van-hanh.md](van-hanh.md); hai file đó giữ làm tham khảo.
 
 ## 1. Mục tiêu
@@ -222,18 +222,18 @@ Vì repo public, ruleset bật được ở gói Free và GitHub Actions không 
 
 ## 8. Thay đổi trong repo
 
-Đã xong trên máy dev ngày 2026-12-03, trừ phần đánh dấu "chờ VPS":
+Đã xong trên máy dev ngày 2026-12-03 và cập nhật thêm trong lần chạy Tap Dot (PR #9, #10, #13, #18), trừ phần đánh dấu "chờ VPS":
 
-| File                                                      | Thay đổi                                                                                                        |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `tools/factory/`                                          | `preview`, `check-contracts`; `verify` in gọn; `new --title` đặt tên game trong `src/i18n.ts`                   |
-| `package.json`, `.github/workflows/ci.yml`                | `pnpm check` và CI chạy `pnpm factory check-contracts`, nên CI bắt được game sửa file contract                  |
-| `templates/game-phaser/`                                  | "Tap or click to play" / "Chạm hoặc bấm để chơi"; BRIEF do Chief điền                                           |
-| `AGENTS.md`                                               | Luật 1, 2, 5 theo luồng PR (Chief chỉ merge vào `game/<slug>`); mẫu bàn giao dùng link PR; lệnh `preview`       |
-| `bots/chief.md`, `builder.md`, `reviewer.md`, `README.md` | Đội 3 bot, model và effort, worktree cố định, luật tiết kiệm token; `producer.md` ghi là chưa dùng              |
-| `skills/`                                                 | `new-game`, `plan-issues`, `build-issue`, `review-pr`, `merge-pr`, `ship-game`; bỏ `verify-game`, `review-game` |
-| `docs/factory/mausbot-setup.md`                           | Dựng worktree, bot, group trên máy bất kỳ                                                                       |
-| `deploy/vps/setup.sh`, `Caddyfile`, `README.md` (chờ VPS) | Viết sẵn, chưa chạy thử trên VPS thật                                                                           |
+| File                                                      | Thay đổi                                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/factory/`                                          | `preview`, `check-contracts`, `pr-body`, `pr-check`, `merge-pr`; `verify` chạy thêm format/lint và in gọn; `new --title` đặt tên game |
+| `package.json`, `.github/workflows/ci.yml`                | `pnpm check` và CI chạy `pnpm factory check-contracts`, nên CI bắt được game sửa file contract                                        |
+| `templates/game-phaser/`                                  | "Tap or click to play" / "Chạm hoặc bấm để chơi"; BRIEF do Chief điền                                                                 |
+| `AGENTS.md`                                               | Luật 1, 2, 5 theo luồng PR (Chief chỉ merge vào `game/<slug>`); mẫu bàn giao dùng link PR; lệnh `preview`                             |
+| `bots/chief.md`, `builder.md`, `reviewer.md`, `README.md` | Đội 3 bot, model và effort, worktree cố định, luật tiết kiệm token, Chief giữ nhịp chờ CI; `producer.md` ghi là chưa dùng             |
+| `skills/`                                                 | `new-game`, `plan-issues`, `build-issue`, `wait-ci`, `review-pr`, `merge-pr`, `ship-game`; bỏ `verify-game`, `review-game`            |
+| `docs/factory/mausbot-setup.md`                           | Dựng worktree, danh tính commit từng bot, ruleset, cổng `merge-pr`, nhóm chat trên máy bất kỳ                                         |
+| `deploy/vps/setup.sh`, `Caddyfile`, `README.md` (chờ VPS) | Viết sẵn (đã thêm đặt danh tính commit bot), chưa chạy thử trên VPS thật                                                              |
 
 `bots/producer.md` giữ nguyên.
 Nhãn `charter-viet-truoc` giữ làm mốc so sánh.
@@ -244,17 +244,17 @@ Mọi bot làm trong worktree tách từ `origin/main`, nên các thay đổi n�
 
 Mỗi bước có điều kiện xong; chưa xong thì không sang bước sau.
 
-| #   | Việc                                                                                                                                                       | Xong khi                                                                                                                      | Ước lượng |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- |
-| 0   | Trên máy dev: `pnpm check` xanh; tự chạy `new → verify → package` trên một game nhỏ                                                                        | Đã xong 2026-12-03: PASS, và `verify`, `package` chặn đúng khi sửa contract hoặc sửa code sau verify                          | 2 giờ     |
-| 0b  | Chạy thử đội bot trên MausBot của máy dev (theo `docs/factory/mausbot-setup.md`), chế độ Ask, một game rất nhỏ                                             | Ít nhất một issue đi trọn: PR, CI xanh, `VERDICT`, merge vào `game/<slug>`; mọi lần bot làm sai đã sửa vào charter hoặc skill | 2-3 giờ   |
-| 1   | Spike VPS: cài tay MausBot `serve --tunnel`, đăng nhập Claude Code và Codex (`codex login --device-auth`), `pnpm check` xanh, ghép nối trình duyệt thứ hai | Một bot Luna và một bot Sonnet trả lời từ trình duyệt thứ hai; `pnpm factory verify template` PASS trên VPS                   | 2 giờ     |
-| 2   | GitHub: tài khoản máy, token, ruleset (bước kiểm contract trong CI đã xong)                                                                                | Một PR thử từ VPS chạy CI xanh; bot không merge được vào `main`                                                               | 1-2 giờ   |
-| 3   | Caddy và sslip.io trên VPS (lệnh `factory preview` đã xong và đã thử chạy game từ đường dẫn con)                                                           | Mở link chơi thử trên điện thoại, game chạy                                                                                   | 1 giờ     |
-| 4   | Sửa `deploy/vps/` (đã viết sẵn) theo những gì chạy thật; dựng lại VPS bằng script                                                                          | VPS mới tới bước tạo bot trong 30 phút                                                                                        | 2 giờ     |
-| 5   | Tạo 3 bot và group trên VPS (charter, skill, `AGENTS.md` đã xong)                                                                                          | Chief trả lời trong group, đọc được `AGENTS.md`, tạo được một issue thử                                                       | 1-2 giờ   |
-| 6   | Chạy 2 game thật: một game tự nghĩ, một game puzzle trượt màu lấy cơ chế từ Blackgems; bot sai thì sửa charter, skill hoặc CLI trước                       | Cả hai game có PR vào `main` với mọi issue đã merge và link chơi thử, người không viết dòng code nào                          | 1 ngày    |
-| 7   | Thử như mentor: ghép nối một trình duyệt chưa dùng bao giờ, làm theo một trang hướng dẫn ngắn                                                              | Từ lúc mở link tới lúc giao việc cho Chief dưới 5 phút, không phải hỏi ai                                                     | 30 phút   |
+| #   | Việc                                                                                                                                                       | Xong khi                                                                                                                                                             | Ước lượng |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 0   | Trên máy dev: `pnpm check` xanh; tự chạy `new → verify → package` trên một game nhỏ                                                                        | Đã xong 2026-12-03: PASS, và `verify`, `package` chặn đúng khi sửa contract hoặc sửa code sau verify                                                                 | 2 giờ     |
+| 0b  | Chạy thử đội bot trên MausBot của máy dev (theo `docs/factory/mausbot-setup.md`), chế độ Ask, một game rất nhỏ                                             | Đã xong 2026-12-04: `tap-dot` đi trọn 6 issue (#4-#7, #15, #17) vào `main` (PR #20); đã sửa luật chờ CI (PR #9), cổng `merge-pr` (PR #13), danh tính commit (PR #18) | 2-3 giờ   |
+| 1   | Spike VPS: cài tay MausBot `serve --tunnel`, đăng nhập Claude Code và Codex (`codex login --device-auth`), `pnpm check` xanh, ghép nối trình duyệt thứ hai | Chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md) (Issue V02-6)                                                                                                          | 2 giờ     |
+| 2   | GitHub: tài khoản máy, token, ruleset (bước kiểm contract trong CI đã xong)                                                                                | Đã xong phần cấu hình GitHub (2026-12-03): `parkhip-bot`, ba ruleset `main`, ruleset `game/*`; kiểm thử PR từ VPS gộp vào V02-6                                      | 1-2 giờ   |
+| 3   | Caddy và sslip.io trên VPS (lệnh `factory preview` đã xong và đã thử chạy game từ đường dẫn con)                                                           | Chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md) (Issue V02-6)                                                                                                          | 1 giờ     |
+| 4   | Sửa `deploy/vps/` (đã viết sẵn) theo những gì chạy thật; dựng lại VPS bằng script                                                                          | Chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md) (Issue V02-6)                                                                                                          | 2 giờ     |
+| 5   | Tạo 3 bot và group trên VPS (charter, skill, `AGENTS.md` đã xong)                                                                                          | Chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md) (Issue V02-6)                                                                                                          | 1-2 giờ   |
+| 6   | Chạy 2 game thật: một game tự nghĩ, một game puzzle trượt màu lấy cơ chế từ Blackgems; bot sai thì sửa charter, skill hoặc CLI trước                       | Game 1 (`tap-dot`) đã vào `main` trên máy dev; game 2 trên VPS chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md) (Issue V02-9)                                           | 1 ngày    |
+| 7   | Thử như mentor: ghép nối một trình duyệt chưa dùng bao giờ, làm theo một trang hướng dẫn ngắn                                                              | Chuyển sang [kế hoạch v0.2](ke-hoach-v0.2.md) (Issue V02-6)                                                                                                          | 30 phút   |
 
 Bước 1 quyết định cả kiến trúc.
 Nếu `serve --tunnel` không chạy được, đổi sang Docker cộng Caddy trên domain sslip.io và cài Node, pnpm, Chromium vào image; các bước sau giữ nguyên.

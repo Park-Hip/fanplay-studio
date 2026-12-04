@@ -174,21 +174,24 @@ export class PlayScene extends Phaser.Scene {
           .map((star) => ({ x: star.x / ratio, y: star.y / ratio })),
       };
     };
-    publishDebugState({
-      get frame() {
-        return contract.frame();
+    publishDebugState(
+      {
+        get frame() {
+          return contract.frame();
+        },
+        get paused() {
+          return contract.paused();
+        },
+        get muted() {
+          return contract.muted();
+        },
+        language: this.language,
+        get game() {
+          return gameState();
+        },
       },
-      get paused() {
-        return contract.paused();
-      },
-      get muted() {
-        return contract.muted();
-      },
-      language: this.language,
-      get game() {
-        return gameState();
-      },
-    });
+      this.game,
+    );
   }
 }
 
