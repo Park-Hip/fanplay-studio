@@ -19,13 +19,19 @@ Vai trò cụ thể của từng bot nằm trong `bots/`, quy trình lặp lại
 ## Lệnh
 
 ```sh
-pnpm install                                   # một lần, ở thư mục gốc
-pnpm factory new <slug> --title "<Tên game>"   # tạo games/<slug> từ template
-pnpm factory verify <slug>                     # format, lint, typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
-pnpm factory package <slug>                    # ZIP đúng bản build đã PASS
-pnpm factory preview <slug>                    # đăng bản build đã PASS lên trang chơi thử (cần FACTORY_PREVIEW_DIR)
-pnpm factory list                              # danh sách game và kết quả verify gần nhất
-pnpm check                                     # toàn bộ kiểm tra của repo, giống CI
+pnpm install                                                                 # một lần, ở thư mục gốc
+pnpm factory new <slug> --title "<Tên game>"                                 # tạo games/<slug> từ template
+pnpm factory verify <slug|template>                                          # format, lint, typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
+pnpm factory pr-body <slug> --issue <n> --summary "<câu>" --output <file>    # sinh body PR từ bản verify PASS (thêm --replaced-test "<cũ>=><mới>" nếu đổi test)
+pnpm factory pr-check <pr>                                                   # kiểm mẫu PR, phạm vi diff, cổng bảo vệ test và CI cho Reviewer
+pnpm factory merge-pr <pr> [--apply]                                         # kiểm đủ cổng + VERDICT: PASS rồi squash merge vào game/<slug>, đóng issue
+pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]       # chờ CI nếu đang chạy và in bước tiếp theo kèm tin bàn giao
+pnpm factory sync-contract <slug>                                            # chép lại các file contract từ template vào game
+pnpm factory check-contracts                                                 # kiểm file contract của mọi game khớp với template
+pnpm factory package <slug>                                                  # ZIP đúng bản build đã PASS
+pnpm factory preview <slug>                                                  # đăng bản build đã PASS lên trang chơi thử (cần FACTORY_PREVIEW_DIR)
+pnpm factory list                                                            # danh sách game và kết quả verify gần nhất
+pnpm check                                                                   # toàn bộ kiểm tra của repo, giống CI
 ```
 
 Trong thư mục một game: `pnpm dev` để chạy thử, `pnpm test:e2e` để chạy riêng e2e.
@@ -82,6 +88,6 @@ Có commit mới thì verdict cũ hết hiệu lực; phải verify lại.
 
 Bot chỉ chạy khi được gọi, và GitHub không báo vào group, nên:
 
-- Builder và Reviewer luôn bàn giao cho Chief, và tin kết thúc bằng `@Chief`; không bot nào ghi chính mình là "Owner tiếp theo".
-- Chỉ Chief gọi Builder hay Reviewer, và Chief không kết thúc lượt khi CI đang chạy (`skills/wait-ci.md`).
-  Chi tiết (log, ảnh, lỗi) nằm trên GitHub, trong PR và comment; tin nhắn bàn giao chỉ giữ những dòng trên.
+- Builder và Reviewer luôn bàn giao cho Chief, và tin kết thúc bằng `@Chief` (hoặc giá trị `FACTORY_CHIEF_MENTION` của group); không bot nào ghi chính mình là "Owner tiếp theo" khi gửi tin vào group.
+- Chỉ Chief gọi Builder hay Reviewer. Sau mỗi tin bàn giao, Chief chạy `pnpm factory next <slug>` để tự chờ CI hoàn tất (`skills/wait-ci.md`) và dán nguyên văn khối tin bàn giao do lệnh sinh ra — không kết thúc lượt khi CI đang chạy, không tự viết lại trạng thái CI hay gõ tay tên mention.
+- Chi tiết (log, ảnh, lỗi, comment `VERDICT:` và `DIAGNOSIS:`) nằm trên GitHub, trong issue, PR và comment; tin nhắn bàn giao chỉ giữ những dòng trên.
