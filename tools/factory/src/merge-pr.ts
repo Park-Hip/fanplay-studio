@@ -4,10 +4,11 @@ import {
   checkGameIssue,
   checkGameTests,
   checkReviewerVerdict,
+  defaultGitHub,
   loadGamePr,
   type GamePr,
+  type GitHubTransport,
 } from "./game-pr.ts";
-import { api, gh } from "./github.ts";
 import { UsageError } from "./workspace.ts";
 
 function loginVariable(name: string): string {
@@ -17,15 +18,19 @@ function loginVariable(name: string): string {
   return login;
 }
 
-async function requireChief(game: GamePr, reviewer: string): Promise<void> {
+async function requireChief(
+  game: GamePr,
+  reviewer: string,
+  client: GitHubTransport,
+): Promise<void> {
   const chief = loginVariable("FACTORY_CHIEF_LOGIN");
   const [user, repo, gameRules, defaultRules] = await Promise.all([
-    api<{ login: string }>("user"),
-    api<{ default_branch: string; permissions: { admin: boolean; push: boolean } }>(
+    client.api<{ login: string }>("user"),
+    client.api<{ default_branch: string; permissions: { admin: boolean; push: boolean } }>(
       `repos/${game.repo}`,
     ),
-    rulesFor(game.repo, game.pr.base.ref),
-    rulesFor(game.repo, "main"),
+    rulesFor(game.repo, game.pr.base.ref, client),
+    rulesFor(game.repo, "main", client),
   ]);
   if (
     user.login.toLowerCase() !== chief ||
@@ -55,27 +60,31 @@ async function requireChief(game: GamePr, reviewer: string): Promise<void> {
   }
 }
 
-function rulesFor(repo: string, branch: string) {
+function rulesFor(repo: string, branch: string, client: GitHubTransport) {
   interface Rule {
     type: string;
     parameters?: { required_status_checks?: { context: string; integration_id?: number }[] };
   }
-  return api<Rule[]>(`repos/${repo}/rules/branches/${encodeURIComponent(branch)}`);
+  return client.api<Rule[]>(`repos/${repo}/rules/branches/${encodeURIComponent(branch)}`);
 }
 
-export async function mergeGamePr(number: number, apply: boolean): Promise<void> {
-  const game = await loadGamePr(number);
+export async function mergeGamePr(
+  number: number,
+  apply: boolean,
+  client: GitHubTransport = defaultGitHub(),
+): Promise<void> {
+  const game = await loadGamePr(number, client);
   const reviewer = loginVariable("FACTORY_REVIEWER_LOGIN");
   if (reviewer === game.pr.user.login.toLowerCase()) {
     throw new UsageError(
       "The configured Reviewer must use a different GitHub login from the PR author.",
     );
   }
-  const issue = await checkGameIssue(game);
-  const files = await checkGameFiles(game);
-  await checkGameTests(game, files);
-  await checkReviewerVerdict(game, reviewer);
-  if (!game.pr.merged) await checkGameCi(game);
+  const issue = await checkGameIssue(game, client);
+  const files = await checkGameFiles(game, client);
+  await checkGameTests(game, files, client);
+  await checkReviewerVerdict(game, reviewer, client);
+  if (!game.pr.merged) await checkGameCi(game, client);
   const sha = game.pr.head.sha;
   const description = `PR #${number} @ ${sha} into ${game.pr.base.ref}, issue #${game.issue}`;
   if (!apply) {
@@ -83,9 +92,9 @@ export async function mergeGamePr(number: number, apply: boolean): Promise<void>
     return;
   }
 
-  await requireChief(game, reviewer);
+  await requireChief(game, reviewer, client);
   if (!game.pr.merged) {
-    const current = await loadGamePr(number);
+    const current = await loadGamePr(number, client);
     if (
       current.pr.head.sha !== sha ||
       current.pr.base.ref !== game.pr.base.ref ||
@@ -95,7 +104,7 @@ export async function mergeGamePr(number: number, apply: boolean): Promise<void>
       throw new UsageError("PR changed during verification. Run the merge command again.");
     }
     if (!current.pr.merged) {
-      await gh(
+      await client.gh(
         "pr",
         "merge",
         String(number),
@@ -107,7 +116,7 @@ export async function mergeGamePr(number: number, apply: boolean): Promise<void>
       );
     }
   }
-  const merged = await loadGamePr(number);
+  const merged = await loadGamePr(number, client);
   if (
     !merged.pr.merged ||
     merged.pr.head.sha !== sha ||
@@ -119,7 +128,7 @@ export async function mergeGamePr(number: number, apply: boolean): Promise<void>
     );
   }
   if (issue.state === "open") {
-    await gh("issue", "close", String(game.issue), "--repo", game.repo);
+    await client.gh("issue", "close", String(game.issue), "--repo", game.repo);
   }
   console.log(`Merged: ${description}. Issue closed.`);
 }

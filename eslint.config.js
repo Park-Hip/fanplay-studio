@@ -7,6 +7,24 @@ import tseslint from "typescript-eslint";
 const GAME_SOURCES = ["games/*/src/**/*.ts", "templates/*/src/**/*.ts"];
 const E2E_SOURCES = ["games/*/e2e/**/*.ts", "templates/*/e2e/**/*.ts"];
 
+const E2E_CAST_SELECTORS = [
+  {
+    selector: "TSAsExpression:has(Identifier[name=/^(e2eConfig|__FANPLAY_E2E__|E2EConfig)$/])",
+    message:
+      "Do not type-cast e2eConfig or E2EConfig. Pass typed game hooks via `game.open<MyHooks>({ hooks: { game: { ... } } })` and read them with `e2eNumber` / `e2eBoolean` / `e2eString` from `src/test-hooks.ts`.",
+  },
+  {
+    selector: "TSTypeAssertion:has(Identifier[name=/^(e2eConfig|__FANPLAY_E2E__|E2EConfig)$/])",
+    message:
+      "Do not type-cast e2eConfig or E2EConfig. Pass typed game hooks via `game.open<MyHooks>({ hooks: { game: { ... } } })` and read them with `e2eNumber` / `e2eBoolean` / `e2eString` from `src/test-hooks.ts`.",
+  },
+  {
+    selector: "TSIntersectionType:has(TSTypeReference > Identifier[name='E2EConfig'])",
+    message:
+      "Do not intersect E2EConfig with ad-hoc fields. Declare a plain hooks interface and pass it as `E2EConfig<MyHooks>` / `game.open<MyHooks>({ hooks: { game: { ... } } })`.",
+  },
+];
+
 /**
  * Factory rules for game code. Each one encodes a YouTube Playables requirement or a review
  * comment that kept coming back, so bots get the feedback from lint instead of from a person.
@@ -75,6 +93,7 @@ const gameRules = {
       selector: "ImportExpression",
       message: "Dynamic import splits the bundle unpredictably. Import statically.",
     },
+    ...E2E_CAST_SELECTORS,
   ],
   "no-restricted-imports": [
     "error",
@@ -138,6 +157,7 @@ export default tseslint.config(
             "Do not wait on wall-clock time in E2E tests. Use `await game.advance(ms)` from `./fixtures.ts` to advance deterministic game time.",
         },
       ],
+      "no-restricted-syntax": ["error", ...E2E_CAST_SELECTORS],
     },
   },
   {

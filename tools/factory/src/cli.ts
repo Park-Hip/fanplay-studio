@@ -4,12 +4,14 @@ import { parseArgs } from "node:util";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { checkGamePr } from "./game-pr.ts";
+import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
 import { mergeGamePr } from "./merge-pr.ts";
 import { createGame } from "./new-game.ts";
 import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { issueRef, writePrBody } from "./pr-body.ts";
+import { checkQuarantine, formatQuarantineReport, runQuarantineSuites } from "./quarantine.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
 import {
@@ -30,6 +32,9 @@ const USAGE = `Fanplay game factory
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory sync-contract <slug>           Copy the template's contract files into a game
   pnpm factory check-contracts                Fail if any game's contract files differ from the template
+  pnpm factory check-quarantine               Validate @quarantine metadata and 7-day expiry across e2e suites
+  pnpm factory run-quarantine                 Run active @quarantine Playwright suites and report results
+  pnpm factory eval-gates                     Run the 4-case anti-cheating gate regression eval suite
   pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
                                               Resolve (or --run) E2E scope for a PR diff
   pnpm factory list                           Games, status and last verdict
@@ -141,6 +146,23 @@ async function main(): Promise<number> {
       }
       if (drifted === 0) console.log("Contract files of every game match the template.");
       return drifted === 0 ? 0 : 1;
+    }
+    case "check-quarantine": {
+      const report = await checkQuarantine();
+      const text = formatQuarantineReport(report);
+      if (report.violations.length > 0) console.error(text);
+      else console.log(text);
+      return report.violations.length === 0 ? 0 : 1;
+    }
+    case "run-quarantine": {
+      return await runQuarantineSuites();
+    }
+    case "eval-gates": {
+      const report = await runGateEval();
+      const text = formatGateEvalReport(report);
+      if (report.passed) console.log(text);
+      else console.error(text);
+      return report.passed ? 0 : 1;
     }
     case "ci-scope": {
       if (target !== undefined) {

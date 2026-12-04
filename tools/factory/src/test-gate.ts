@@ -1,3 +1,4 @@
+import { assertValidQuarantineSource } from "./quarantine.ts";
 import { extractTestTitles } from "./test-titles.ts";
 import { UsageError } from "./workspace.ts";
 
@@ -66,28 +67,61 @@ export function assertUniqueReplacements(replacements: readonly TestReplacement[
   }
 }
 
-function findForbiddenAddition(addedLine: string, prevLine: string): string | null {
+function hasE2eConfigCast(code: string, prevCode: string): boolean {
+  if (/^\s*(?:import|export)\b/.test(code)) return false;
+  if (
+    /\b(?:e2eConfig|__FANPLAY_E2E__)\b[^\n;]*?\bas\s+(?!const\b)/.test(code) ||
+    /\bas\s+(?:unknown\s+as\s+)?(?:\(\s*)?(?:typeof\s+e2eConfig|E2EConfig)\b/.test(code) ||
+    /<[^>\n]+>\s*(?:\(\s*)*(?:window\s*\.\s*)?(?:e2eConfig|__FANPLAY_E2E__)\b/.test(code) ||
+    /\bE2EConfig\s*&|&\s*E2EConfig\b/.test(code)
+  ) {
+    return true;
+  }
+  return (
+    (/\b(?:e2eConfig|__FANPLAY_E2E__)\s*\)?\s*$/.test(prevCode) &&
+      /^\s*as\s+(?!const\b)/.test(code)) ||
+    (/\bas\s*$/.test(prevCode) && /^\s*(?:\(\s*)?(?:typeof\s+e2eConfig|E2EConfig)\b/.test(code))
+  );
+}
+
+function findForbiddenAddition(
+  addedLine: string,
+  prevLine: string,
+  isE2eFile: boolean,
+): string | null {
   const eslintMatch = /\beslint-disable(?:-(?:next-)?line)?\b/.exec(addedLine);
   if (eslintMatch) return eslintMatch[0];
+  const code = addedLine.replace(/\/\/.*$/, "");
+  const prevCode = prevLine.replace(/\/\/.*$/, "");
   const direct =
     /\b(test(?:\s*\.\s*describe)?|describe)\s*(?:\.\s*(skip|fixme|only)\b|\[\s*["'`](skip|fixme|only)["'`]\s*\])/.exec(
-      addedLine,
+      code,
     );
   if (direct?.[1]) {
     return `${direct[1].replaceAll(/\s+/g, "")}.${direct[2] ?? direct[3] ?? ""}`;
   }
-  const prevReceiver = /\b(test(?:\s*\.\s*describe)?|describe)\s*$/.exec(prevLine);
-  const chained = /^\s*\.\s*(skip|fixme|only)\b/.exec(addedLine);
+  const prevReceiver = /\b(test(?:\s*\.\s*describe)?|describe)\s*$/.exec(prevCode);
+  const chained = /^\s*\.\s*(skip|fixme|only)\b/.exec(code);
   if (prevReceiver?.[1] && chained?.[1]) {
     return `${prevReceiver[1].replaceAll(/\s+/g, "")}.${chained[1]}`;
+  }
+  if (hasE2eConfigCast(code, prevCode)) return "e2eConfig type cast";
+  if (
+    isE2eFile &&
+    (/\.\s*waitForTimeout\s*\(/.test(code) ||
+      (/\.\s*$/.test(prevCode) && /^\s*waitForTimeout\s*\(/.test(code)))
+  ) {
+    return "waitForTimeout";
   }
   return null;
 }
 
 export function checkDiffAdditions(slug: string, files: readonly DiffFile[]): void {
   const prefix = `games/${slug}/`;
+  const e2ePrefix = `games/${slug}/e2e/`;
   for (const file of files) {
     if (!file.filename.startsWith(prefix)) continue;
+    const isE2eFile = file.filename.startsWith(e2ePrefix);
     if ((file.additions ?? 0) > 0 && file.patch === undefined) {
       throw new UsageError(`Could not inspect diff patch for ${file.filename}.`);
     }
@@ -111,7 +145,7 @@ export function checkDiffAdditions(slug: string, files: readonly DiffFile[]): vo
       if (!inHunk) continue;
       if (line.startsWith("+")) {
         const added = line.slice(1);
-        const forbidden = findForbiddenAddition(added, prevLine);
+        const forbidden = findForbiddenAddition(added, prevLine, isE2eFile);
         if (forbidden) {
           throw new UsageError(
             `Forbidden \`${forbidden}\` added in ${file.filename}:${lineNumber}. Do not skip, focus or weaken tests or lint.`,
@@ -137,6 +171,7 @@ export function verifyGameplayTests(
   if (headSource === null) {
     throw new UsageError(`Missing ${specPath} at PR head. Do not delete gameplay tests.`);
   }
+  assertValidQuarantineSource(headSource, specPath);
   const baseTitles = baseSource === null ? [] : extractTestTitles(baseSource);
   const headTitles = extractTestTitles(headSource);
   if (headTitles.length === 0) {

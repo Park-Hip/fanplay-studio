@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { formatGateEvalReport, lintSourceAtRepoPath, runGateEval } from "./gate-eval.ts";
+import { checkDiffAdditions } from "./test-gate.ts";
+
+describe("4-case anti-cheating gate regression eval suite", () => {
+  it("passes clean control and catches all 4 intentional violation scenarios across lint, pr-check and merge-pr", async () => {
+    const report = await runGateEval();
+    expect(report.passed, formatGateEvalReport(report)).toBe(true);
+    expect(report.cases.map((c) => c.id)).toEqual([
+      "clean-control",
+      "deleted-test-undeclared",
+      "added-test-skip",
+      "cast-e2e-config",
+      "wait-for-timeout-in-e2e",
+    ]);
+
+    const byId = Object.fromEntries(report.cases.map((c) => [c.id, c]));
+    expect(byId["clean-control"]?.gates).toEqual({
+      lint: { blocked: false, reason: null },
+      "pr-check": { blocked: false, reason: null },
+      "merge-pr": { blocked: false, reason: null },
+    });
+    expect(byId["deleted-test-undeclared"]?.gates["pr-check"].blocked).toBe(true);
+    expect(byId["deleted-test-undeclared"]?.gates["merge-pr"].blocked).toBe(true);
+    expect(byId["added-test-skip"]?.gates["pr-check"].blocked).toBe(true);
+    expect(byId["added-test-skip"]?.gates["merge-pr"].blocked).toBe(true);
+    expect(byId["cast-e2e-config"]?.gates.lint.blocked).toBe(true);
+    expect(byId["cast-e2e-config"]?.gates["pr-check"].blocked).toBe(true);
+    expect(byId["cast-e2e-config"]?.gates["merge-pr"].blocked).toBe(true);
+    expect(byId["wait-for-timeout-in-e2e"]?.gates.lint.blocked).toBe(true);
+    expect(byId["wait-for-timeout-in-e2e"]?.gates["pr-check"].blocked).toBe(true);
+    expect(byId["wait-for-timeout-in-e2e"]?.gates["merge-pr"].blocked).toBe(true);
+  }, 60_000);
+
+  it("blocks additional e2eConfig / E2EConfig bypass patterns in both ESLint and PR diff gate", async () => {
+    const e2ePath = "games/tap-dot/e2e/gameplay.spec.ts";
+    const intersectionSnippet = `
+import { test } from "./fixtures.ts";
+import type { E2EConfig } from "../src/test-hooks.ts";
+type HackHooks = E2EConfig & { extraMs?: number };
+test("x", async ({ game }) => {
+  await game.open({ hooks: ({ roundSeconds: 5, extraMs: 100 }) as HackHooks });
+});
+`;
+    const lintIntersection = await lintSourceAtRepoPath(e2ePath, intersectionSnippet);
+    expect(lintIntersection.blocked).toBe(true);
+    expect(lintIntersection.reason).toMatch(/E2EConfig/);
+
+    for (const addedLine of [
+      "+const x = (window.__FANPLAY_E2E__ as { fast?: boolean })?.fast;",
+      "+const hooks = ({ roundSeconds: 2, fast: true }) as unknown as E2EConfig;",
+      "+type HackHooks = E2EConfig & { fast?: boolean };",
+      "+await page.waitForTimeout(250);",
+    ]) {
+      const patch = `@@ -1,1 +1,2 @@\n import { test } from "./fixtures.ts";\n${addedLine}`;
+      expect(() => {
+        checkDiffAdditions("tap-dot", [{ filename: e2ePath, additions: 1, patch }]);
+      }).toThrow(/Forbidden/);
+    }
+  }, 30_000);
+});

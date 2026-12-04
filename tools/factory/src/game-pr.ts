@@ -8,6 +8,16 @@ import {
 } from "./test-gate.ts";
 import { assertSlug, UsageError } from "./workspace.ts";
 
+export interface GitHubTransport {
+  api: typeof api;
+  apiPages: typeof apiPages;
+  gh: typeof gh;
+  repoName: typeof repoName;
+}
+
+export const defaultGitHub = (): GitHubTransport => ({ api, apiPages, gh, repoName });
+type Gh = GitHubTransport;
+
 interface PullRequest {
   body: string | null;
   state: "open" | "closed";
@@ -39,9 +49,9 @@ export interface GamePr {
   pr: PullRequest;
 }
 
-export async function loadGamePr(number: number): Promise<GamePr> {
-  const repo = await repoName();
-  const pr = await api<PullRequest>(`repos/${repo}/pulls/${number}`);
+export async function loadGamePr(number: number, client: Gh = defaultGitHub()): Promise<GamePr> {
+  const repo = await client.repoName();
+  const pr = await client.api<PullRequest>(`repos/${repo}/pulls/${number}`);
   if (!pr.base.ref.startsWith("game/")) {
     throw new UsageError("Only PRs into game/<slug> can use the game merge flow.");
   }
@@ -60,8 +70,11 @@ export async function loadGamePr(number: number): Promise<GamePr> {
   return { repo, number, slug, issue, replacedTests, pr };
 }
 
-export async function checkGameIssue(game: GamePr): Promise<GameIssue> {
-  const issue = await api<GameIssue>(`repos/${game.repo}/issues/${game.issue}`);
+export async function checkGameIssue(
+  game: GamePr,
+  client: Gh = defaultGitHub(),
+): Promise<GameIssue> {
+  const issue = await client.api<GameIssue>(`repos/${game.repo}/issues/${game.issue}`);
   if (issue.pull_request || !issue.labels.some(({ name }) => name === `game:${game.slug}`)) {
     throw new UsageError(`Issue #${game.issue} must have the label game:${game.slug}.`);
   }
@@ -71,8 +84,13 @@ export async function checkGameIssue(game: GamePr): Promise<GameIssue> {
   return issue;
 }
 
-export async function checkGameFiles(game: GamePr): Promise<PullRequestFile[]> {
-  const files = await apiPages<PullRequestFile>(`repos/${game.repo}/pulls/${game.number}/files`);
+export async function checkGameFiles(
+  game: GamePr,
+  client: Gh = defaultGitHub(),
+): Promise<PullRequestFile[]> {
+  const files = await client.apiPages<PullRequestFile>(
+    `repos/${game.repo}/pulls/${game.number}/files`,
+  );
   const paths = files.flatMap(({ filename, previous_filename }) =>
     previous_filename ? [filename, previous_filename] : [filename],
   );
@@ -99,14 +117,19 @@ function isNotFound(error: unknown): boolean {
   return /\bHTTP 404\b|"status":\s*"404"/.test(details);
 }
 
-async function readRepoFile(repo: string, filePath: string, ref: string): Promise<string | null> {
+async function readRepoFile(
+  repo: string,
+  filePath: string,
+  ref: string,
+  client: GitHubTransport,
+): Promise<string | null> {
   interface RepoContent {
     type?: string;
     encoding?: string;
     content?: string;
   }
   try {
-    const data = await api<RepoContent>(
+    const data = await client.api<RepoContent>(
       `repos/${repo}/contents/${filePath}?ref=${encodeURIComponent(ref)}`,
     );
     if (data.type !== "file" || data.encoding !== "base64" || typeof data.content !== "string") {
@@ -122,31 +145,34 @@ async function readRepoFile(repo: string, filePath: string, ref: string): Promis
 export async function checkGameTests(
   game: GamePr,
   files?: readonly PullRequestFile[],
+  client: GitHubTransport = defaultGitHub(),
 ): Promise<void> {
   const prFiles =
-    files ?? (await apiPages<PullRequestFile>(`repos/${game.repo}/pulls/${game.number}/files`));
+    files ??
+    (await client.apiPages<PullRequestFile>(`repos/${game.repo}/pulls/${game.number}/files`));
   checkDiffAdditions(game.slug, prFiles);
   const specPath = `games/${game.slug}/e2e/gameplay.spec.ts`;
   const [baseSpec, headSpec] = await Promise.all([
-    readRepoFile(game.repo, specPath, game.pr.base.sha),
-    readRepoFile(game.repo, specPath, game.pr.head.sha),
+    readRepoFile(game.repo, specPath, game.pr.base.sha, client),
+    readRepoFile(game.repo, specPath, game.pr.head.sha, client),
   ]);
   verifyGameplayTests(specPath, baseSpec, headSpec, game.replacedTests);
 }
 
 export async function checkGamePr(
   number: number,
+  client: Gh = defaultGitHub(),
 ): Promise<{ issue: number; base: string; sha: string }> {
-  const game = await loadGamePr(number);
+  const game = await loadGamePr(number, client);
   if (game.pr.merged) throw new UsageError("The PR is already merged.");
-  await checkGameIssue(game);
-  const files = await checkGameFiles(game);
-  await checkGameTests(game, files);
-  await checkGameCi(game);
+  await checkGameIssue(game, client);
+  const files = await checkGameFiles(game, client);
+  await checkGameTests(game, files, client);
+  await checkGameCi(game, client);
   return { issue: game.issue, base: game.pr.base.ref, sha: game.pr.head.sha };
 }
 
-export async function checkGameCi(game: GamePr): Promise<void> {
+export async function checkGameCi(game: GamePr, client: Gh = defaultGitHub()): Promise<void> {
   interface Run {
     conclusion: string | null;
     head_sha: string;
@@ -163,7 +189,7 @@ export async function checkGameCi(game: GamePr): Promise<void> {
   const branch = encodeURIComponent(game.pr.head.ref);
   const {
     workflow_runs: [run],
-  } = await api<{ workflow_runs: Run[] }>(
+  } = await client.api<{ workflow_runs: Run[] }>(
     `repos/${game.repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sha}&branch=${branch}&per_page=1`,
   );
   if (
@@ -174,16 +200,17 @@ export async function checkGameCi(game: GamePr): Promise<void> {
     throw new UsageError(`CI workflow must succeed on PR #${game.number} at ${sha}.`);
   }
   // GitHub may leave a run's pull_requests list empty. Match its job in the PR's own checks.
-  const output = await gh(
-    "pr",
-    "checks",
-    String(game.number),
-    "--repo",
-    game.repo,
-    "--json",
-    "name,state,link,bucket",
-  );
-  const checks = JSON.parse(output) as Check[];
+  const checks = JSON.parse(
+    await client.gh(
+      "pr",
+      "checks",
+      String(game.number),
+      "--repo",
+      game.repo,
+      "--json",
+      "name,state,link,bucket",
+    ),
+  ) as Check[];
   const blocked = checks.find(({ bucket }) => bucket !== "pass" && bucket !== "skipping");
   if (blocked)
     throw new UsageError(`Check ${blocked.name} is ${blocked.state} on PR #${game.number}.`);
@@ -199,13 +226,14 @@ export async function checkGameCi(game: GamePr): Promise<void> {
   }
 }
 
-export async function checkReviewerVerdict(game: GamePr, reviewer: string): Promise<void> {
-  interface Comment {
-    id: number;
-    body: string;
-    user: { login: string };
-  }
-  const comments = await apiPages<Comment>(`repos/${game.repo}/issues/${game.number}/comments`);
+export async function checkReviewerVerdict(
+  game: GamePr,
+  reviewer: string,
+  client: Gh = defaultGitHub(),
+): Promise<void> {
+  const comments = await client.apiPages<{ id: number; body: string; user: { login: string } }>(
+    `repos/${game.repo}/issues/${game.number}/comments`,
+  );
   const latest = comments
     .filter(
       ({ body, user }) =>
