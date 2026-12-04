@@ -2,7 +2,7 @@
 
 **Ai dùng:** Chief.
 **Đầu vào:** ý tưởng của người, một slug (chữ thường, số, gạch nối; ví dụ `cho-dem-rush`) và tên game.
-**Đầu ra:** nhánh `game/<slug>` trên GitHub có `games/<slug>/BRIEF.md` đã điền, và bản tóm tắt BRIEF gửi người duyệt.
+**Đầu ra:** nhánh `game/<slug>` trên GitHub có `games/<slug>/BRIEF.md` đã điền đủ (bảng tiêu chí có cột `Kiểm được thế nào`), cùng bản tóm tắt BRIEF và checklist duyệt gửi người.
 
 ## Các bước
 
@@ -25,8 +25,20 @@ Chạy trong worktree `chief`.
    Bằng chứng: lệnh in `Created games/<slug>` và thoát với mã 0.
    Game mới là bản sao game mẫu Star Catcher; issue đầu tiên sẽ thay vòng chơi.
 
-3. Điền `games/<slug>/BRIEF.md`; ví dụ đã điền ở `templates/game-phaser/BRIEF.md`.
-   - Tối đa 5 tiêu chí nghiệm thu, đánh số 1-5; mỗi tiêu chí kiểm được bằng một test hoặc một ảnh chụp.
+3. Điền `games/<slug>/BRIEF.md` (xem ví dụ bố cục ở `templates/game-phaser/BRIEF.md`):
+   - Tối đa 5 tiêu chí nghiệm thu riêng của game, đánh số 1–5; hành vi chung của mọi game (khôi phục `bestScore`, tạm dừng đồng hồ khi YouTube `pause`) đã thuộc `e2e/contract.spec.ts`.
+   - Mở rộng bảng `## Tiêu chí nghiệm thu` thành **5 cột**, bổ sung cột `Kiểm được thế nào` để chỉ rõ trạng thái và hook cần có trước khi chia issue:
+
+     ```markdown
+     | #   | Hành động | Kết quả mong đợi | Kiểm bằng | Kiểm được thế nào |
+     | --- | --------- | ---------------- | --------- | ----------------- |
+     ```
+
+     Trong cột `Kiểm được thế nào`, ghi cụ thể cho từng dòng:
+     - Trường đọc qua `DebugState.game` (ví dụ `phase`, `score`, `bestScore`, `timeLeftMs`, toạ độ mục tiêu theo CSS pixel);
+     - Bước tiến thời gian tất định `game.advance(ms)` nếu tiêu chí phụ thuộc thời gian (không chờ đồng hồ thật);
+     - Tham số test có kiểu đọc qua `E2EConfig` / `e2eNumber` nếu test cần rút ngắn hay cố định thông số (để Builder không phải ép kiểu `as ...`).
+
    - Vòng chơi cốt lõi dưới 30 giây, vừa một màn hình, điều khiển bằng chạm và chuột.
    - Lấy ý tưởng từ game có sẵn thì thêm mục "Nguồn cảm hứng": chỉ lấy luật chơi; tên, hình, màu, level là của mình.
    - Asset nào cũng có nguồn và giấy phép; mặc định là vẽ bằng code.
@@ -43,8 +55,19 @@ Chạy trong worktree `chief`.
    git switch --detach
    ```
 
-5. Gửi người trong chat: logline, core loop, bảng tiêu chí nghiệm thu, link nhánh.
-   Chờ người trả lời "ok" hoặc yêu cầu sửa; sửa thì quay lại bước 3 trên cùng nhánh (`git switch game/<slug>`).
+5. Gửi người trong chat: logline, core loop, bảng tiêu chí nghiệm thu 5 cột, link nhánh `game/<slug>`, kèm nguyên văn **Checklist duyệt BRIEF** dưới đây để người rà trước khi trả lời `"ok"`:
+
+   ```markdown
+   Checklist duyệt BRIEF (rà trước khi trả lời "ok"):
+
+   1. Vòng chơi ≤ 30 giây, chơi được bằng chạm + chuột ở dọc/ngang/vuông, và khác rõ cơ chế/bố cục với các game đã có trong `games/`?
+   2. Mọi tiêu chí có yếu tố thời gian/chuyển động đều kiểm được bằng `game.advance(ms)` và các trường `DebugState.game` ở cột `Kiểm được thế nào` (không chờ đồng hồ thật)?
+   3. Tham số test riêng (nếu cần) đều đọc được qua `E2EConfig` / `e2eNumber` có kiểu, không đòi sửa file contract hay ép kiểu `as ...`?
+   4. Phạm vi vừa khung Phaser 2D hiện tại (không gọi mạng, không 3D, không multiplayer) và tách được thành 3–6 issue dưới ~300 dòng mỗi issue?
+   5. Nội dung phù hợp 13+, không IP bên thứ ba, mọi asset và yếu tố gắn với kênh đều đã ghi rõ nguồn và giấy phép?
+   ```
+
+   Chờ người trả lời `"ok"` hoặc yêu cầu sửa; sửa thì quay lại bước 3 trên cùng nhánh (`git switch game/<slug>`).
 
 ## Lỗi thường gặp
 
