@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # Version comes from "packageManager" in package.json.
       - uses: pnpm/action-setup@v6
@@ -44,8 +46,13 @@ jobs:
       - run: pnpm build
       - run: pnpm readiness
 
-      # Every game, and the template, must keep passing the contract and its own gameplay tests.
-      - run: pnpm test:e2e
+      # Game-only PRs run E2E only for the touched game(s); shared changes and main run everything.
+      - name: Run E2E tests
+        env:
+          CI_EVENT_NAME: ${{ github.event_name }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm factory ci-scope --event "$CI_EVENT_NAME" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" --run
 
       - name: Keep e2e evidence
         if: ${{ !cancelled() }}

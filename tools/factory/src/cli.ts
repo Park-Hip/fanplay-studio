@@ -1,13 +1,18 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { resolveCiScope, runCiScope } from "./ci-scope.ts";
+import { USAGE } from "./cli-usage.ts";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { checkGamePr } from "./game-pr.ts";
+import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
 import { mergeGamePr } from "./merge-pr.ts";
 import { createGame } from "./new-game.ts";
+import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { issueRef, writePrBody } from "./pr-body.ts";
+import { checkQuarantine, formatQuarantineReport, runQuarantineSuites } from "./quarantine.ts";
 import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
@@ -21,35 +26,24 @@ import {
   UsageError,
 } from "./workspace.ts";
 
-const USAGE = `Fanplay game factory
-
-  pnpm factory new <slug> --title "<title>"   Create games/<slug> from the template
-  pnpm factory verify <slug|template>         Typecheck, build, readiness check, e2e → PASS/FAIL/BLOCKED
-  pnpm factory package <slug>                 Zip the verified build for the Developer Portal
-  pnpm factory preview <slug>                 Publish the verified build to the preview site
-  pnpm factory sync-contract <slug>           Copy the template's contract files into a game
-  pnpm factory check-contracts                Fail if any game's contract files differ from the template
-  pnpm factory list                           Games, status and last verdict
-  pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
-  pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
-  pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
-  pnpm factory report <slug> [--mausbot-log <path>] [--json]
-                                               Generate metrics and cost Markdown tables for a game
-
-Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
-
 async function main(): Promise<number> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
       title: { type: "string" },
       help: { type: "boolean", short: "h" },
+      event: { type: "string" },
+      base: { type: "string" },
+      head: { type: "string" },
+      run: { type: "boolean" },
       issue: { type: "string" },
       summary: { type: "string" },
       output: { type: "string" },
       "replaced-test": { type: "string", multiple: true },
       apply: { type: "boolean" },
       "mausbot-log": { type: "string" },
+      timeout: { type: "string" },
+      interval: { type: "string" },
       json: { type: "boolean" },
     },
   });
@@ -134,6 +128,37 @@ async function main(): Promise<number> {
       if (drifted === 0) console.log("Contract files of every game match the template.");
       return drifted === 0 ? 0 : 1;
     }
+    case "check-quarantine": {
+      const report = await checkQuarantine();
+      const text = formatQuarantineReport(report);
+      if (report.violations.length > 0) console.error(text);
+      else console.log(text);
+      return report.violations.length === 0 ? 0 : 1;
+    }
+    case "run-quarantine": {
+      return await runQuarantineSuites();
+    }
+    case "eval-gates": {
+      const report = await runGateEval();
+      const text = formatGateEvalReport(report);
+      if (report.passed) console.log(text);
+      else console.error(text);
+      return report.passed ? 0 : 1;
+    }
+    case "ci-scope": {
+      if (target !== undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]",
+        );
+      }
+      const options = { eventName: values.event, base: values.base, head: values.head };
+      if (values.run === true) {
+        const { exitCode } = await runCiScope(options);
+        return exitCode === 0 ? 0 : 1;
+      }
+      console.log(JSON.stringify(await resolveCiScope(options)));
+      return 0;
+    }
     case "list": {
       const slugs = await listGames();
       if (slugs.length === 0)
@@ -177,6 +202,27 @@ async function main(): Promise<number> {
       }
       const result = await runReport(target, { mausbotLogPath: values["mausbot-log"] });
       console.log(values.json === true ? JSON.stringify(result.report, null, 2) : result.markdown);
+      return 0;
+    }
+    case "next": {
+      if (target === undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]",
+        );
+      }
+      const parseSeconds = (flag: string, raw: string | undefined): number | undefined => {
+        if (raw === undefined) return undefined;
+        const parsed = Number(raw);
+        if (raw.trim() === "" || !Number.isFinite(parsed)) {
+          throw new UsageError(`${flag} requires a numeric value in seconds.`);
+        }
+        return parsed;
+      };
+      const result = await runNext(target, {
+        timeoutSeconds: parseSeconds("--timeout", values.timeout),
+        intervalSeconds: parseSeconds("--interval", values.interval),
+      });
+      console.log(values.json === true ? JSON.stringify(result, null, 2) : result.output);
       return 0;
     }
     default:
