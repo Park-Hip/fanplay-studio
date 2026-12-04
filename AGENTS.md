@@ -43,7 +43,9 @@ Lần đầu trên máy mới cần `pnpm exec playwright install chromium`.
    Nếu một luật sai, dừng lại và báo con người.
 5. **Không làm việc không đảo ngược được.** Không merge hay push vào `main`, không nộp lên Developer Portal, không gửi gì cho creator, không xoá dữ liệu.
    Những việc đó chờ con người.
-   Ngoại lệ duy nhất: Chief được squash merge PR vào nhánh `game/<slug>` khi đủ điều kiện trong `skills/merge-pr.md`.
+   Ngoại lệ:
+   - Chief được squash merge PR vào nhánh `game/<slug>` khi đủ điều kiện trong `skills/merge-pr.md`.
+   - Trong phiên làm việc tương tác trực tiếp tại máy người vận hành (không phải bot tự trị trên MausBot), agent được chạy `gh pr merge` vào `main` (không dùng `--admin` vượt ruleset) khi và chỉ khi người yêu cầu rõ ràng trong lượt chat đó và CI trên PR đã xanh.
 6. **Không bí mật trong repo.** API key nằm trong `.env` (đã gitignore), không bao giờ trong code, log hay tin nhắn.
 
 ## Luật cho code game
