@@ -1,11 +1,13 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
 import { mergeGamePr } from "./merge-pr.ts";
 import { createGame } from "./new-game.ts";
+import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { issueRef, writePrBody } from "./pr-body.ts";
@@ -33,10 +35,14 @@ const USAGE = `Fanplay game factory
   pnpm factory check-quarantine               Validate @quarantine metadata and 7-day expiry across e2e suites
   pnpm factory run-quarantine                 Run active @quarantine Playwright suites and report results
   pnpm factory eval-gates                     Run the 4-case anti-cheating gate regression eval suite
+  pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
+                                              Resolve (or --run) E2E scope for a PR diff
   pnpm factory list                           Games, status and last verdict
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
   pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
   pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
+  pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]
+                                               Wait for CI if running and print the next handoff message
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
 
@@ -46,11 +52,18 @@ async function main(): Promise<number> {
     options: {
       title: { type: "string" },
       help: { type: "boolean", short: "h" },
+      event: { type: "string" },
+      base: { type: "string" },
+      head: { type: "string" },
+      run: { type: "boolean" },
       issue: { type: "string" },
       summary: { type: "string" },
       output: { type: "string" },
       "replaced-test": { type: "string", multiple: true },
       apply: { type: "boolean" },
+      timeout: { type: "string" },
+      interval: { type: "string" },
+      json: { type: "boolean" },
     },
   });
   const [command, target] = positionals;
@@ -151,6 +164,20 @@ async function main(): Promise<number> {
       else console.error(text);
       return report.passed ? 0 : 1;
     }
+    case "ci-scope": {
+      if (target !== undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]",
+        );
+      }
+      const options = { eventName: values.event, base: values.base, head: values.head };
+      if (values.run === true) {
+        const { exitCode } = await runCiScope(options);
+        return exitCode === 0 ? 0 : 1;
+      }
+      console.log(JSON.stringify(await resolveCiScope(options)));
+      return 0;
+    }
     case "list": {
       const slugs = await listGames();
       if (slugs.length === 0)
@@ -186,6 +213,27 @@ async function main(): Promise<number> {
     }
     case "merge-pr": {
       await mergeGamePr(issueRef(target ?? ""), values.apply === true);
+      return 0;
+    }
+    case "next": {
+      if (target === undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]",
+        );
+      }
+      const parseSeconds = (flag: string, raw: string | undefined): number | undefined => {
+        if (raw === undefined) return undefined;
+        const parsed = Number(raw);
+        if (raw.trim() === "" || !Number.isFinite(parsed)) {
+          throw new UsageError(`${flag} requires a numeric value in seconds.`);
+        }
+        return parsed;
+      };
+      const result = await runNext(target, {
+        timeoutSeconds: parseSeconds("--timeout", values.timeout),
+        intervalSeconds: parseSeconds("--interval", values.interval),
+      });
+      console.log(values.json === true ? JSON.stringify(result, null, 2) : result.output);
       return 0;
     }
     default:
