@@ -8,6 +8,7 @@ import { createGame } from "./new-game.ts";
 import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { issueRef, writePrBody } from "./pr-body.ts";
+import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
 import {
@@ -32,6 +33,8 @@ const USAGE = `Fanplay game factory
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
   pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
   pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
+  pnpm factory report <slug> [--mausbot-log <path>] [--json]
+                                               Generate metrics and cost Markdown tables for a game
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
 
@@ -46,6 +49,8 @@ async function main(): Promise<number> {
       output: { type: "string" },
       "replaced-test": { type: "string", multiple: true },
       apply: { type: "boolean" },
+      "mausbot-log": { type: "string" },
+      json: { type: "boolean" },
     },
   });
   const [command, target] = positionals;
@@ -164,6 +169,14 @@ async function main(): Promise<number> {
     }
     case "merge-pr": {
       await mergeGamePr(issueRef(target ?? ""), values.apply === true);
+      return 0;
+    }
+    case "report": {
+      if (target === undefined) {
+        throw new UsageError("Usage: pnpm factory report <slug> [--mausbot-log <path>] [--json]");
+      }
+      const result = await runReport(target, { mausbotLogPath: values["mausbot-log"] });
+      console.log(values.json === true ? JSON.stringify(result.report, null, 2) : result.markdown);
       return 0;
     }
     default:
