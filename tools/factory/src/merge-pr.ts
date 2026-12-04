@@ -2,6 +2,7 @@ import {
   checkGameCi,
   checkGameFiles,
   checkGameIssue,
+  checkGameTests,
   checkReviewerVerdict,
   loadGamePr,
   type GamePr,
@@ -71,7 +72,8 @@ export async function mergeGamePr(number: number, apply: boolean): Promise<void>
     );
   }
   const issue = await checkGameIssue(game);
-  await checkGameFiles(game);
+  const files = await checkGameFiles(game);
+  await checkGameTests(game, files);
   await checkReviewerVerdict(game, reviewer);
   if (!game.pr.merged) await checkGameCi(game);
   const sha = game.pr.head.sha;

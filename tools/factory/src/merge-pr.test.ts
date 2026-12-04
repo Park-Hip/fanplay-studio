@@ -2,9 +2,10 @@ import { readFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { checkGamePr } from "./game-pr.ts";
 import { api, apiPages, gh, git, repoName } from "./github.ts";
 import { mergeGamePr } from "./merge-pr.ts";
-import { readPrBody, writePrBody } from "./pr-body.ts";
+import { parsePrBody, readPrBody, writePrBody } from "./pr-body.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import type { VerifyReport } from "./verify.ts";
 
@@ -33,11 +34,25 @@ Verify tap-dot: PASS
 
 [Ảnh và báo cáo E2E (\`e2e-evidence\`)](https://github.com/${repo}/commit/${head}/checks)`;
 
+const defaultBaseSpec = 'test("shows the menu", async () => {});\n';
+const defaultHeadSpec = `${defaultBaseSpec}test("plays a round", async () => {});\n`;
+const defaultPatch =
+  '@@ -1 +1,2 @@\n test("shows the menu", async () => {});\n+test("plays a round", async () => {});';
+
 const verdict = (login: string, result: string, sha: string, id = 1) => ({
   id,
   user: { login },
   body: `VERDICT: ${result}\nSHA: ${sha}\nTiêu chí đã kiểm.`,
 });
+
+const encodeSpec = (text: string | null) => {
+  if (text === null) throw new Error("gh: Not Found (HTTP 404)");
+  return {
+    type: "file",
+    encoding: "base64",
+    content: Buffer.from(text, "utf8").toString("base64"),
+  };
+};
 
 function fixture(
   options: {
@@ -47,6 +62,9 @@ function fixture(
     checkUrl?: string;
     comments?: ReturnType<typeof verdict>[];
     confirmMerge?: boolean;
+    baseSpec?: string | null;
+    headSpec?: string | null;
+    patch?: string;
   } = {},
 ) {
   let merged = false;
@@ -62,6 +80,10 @@ function fixture(
         head: { ref: "issue/5-tap-dot", sha: head, repo: { full_name: repo } },
       };
     }
+    if (endpoint.endsWith(`/contents/games/tap-dot/e2e/gameplay.spec.ts?ref=${base}`))
+      return encodeSpec(options.baseSpec === undefined ? defaultBaseSpec : options.baseSpec);
+    if (endpoint.endsWith(`/contents/games/tap-dot/e2e/gameplay.spec.ts?ref=${head}`))
+      return encodeSpec(options.headSpec === undefined ? defaultHeadSpec : options.headSpec);
     if (endpoint.endsWith("/issues/5"))
       return { state: "open", labels: [{ name: "game:tap-dot" }] };
     if (endpoint.includes("/actions/workflows/ci.yml/runs?")) {
@@ -91,7 +113,15 @@ function fixture(
     throw new Error(`Unexpected GitHub API request: ${endpoint}`);
   }
   function pageResponse(endpoint: string) {
-    if (endpoint.endsWith("/files")) return [{ filename: "games/tap-dot/e2e/gameplay.spec.ts" }];
+    if (endpoint.endsWith("/files")) {
+      return [
+        {
+          filename: "games/tap-dot/e2e/gameplay.spec.ts",
+          additions: 1,
+          patch: options.patch ?? defaultPatch,
+        },
+      ];
+    }
     if (endpoint.endsWith("/comments"))
       return options.comments ?? [verdict("reviewer", "PASS", head)];
     throw new Error(`Unexpected paginated GitHub API request: ${endpoint}`);
@@ -126,22 +156,40 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("game PR gate", () => {
-  it("generates the GitHub template from a clean verified head", async () => {
-    vi.mocked(git)
-      .mockResolvedValueOnce("issue/5-tap-dot")
-      .mockResolvedValueOnce(head)
-      .mockResolvedValueOnce("");
+  it("generates the GitHub template from a clean verified head and supports --replaced-test", async () => {
+    vi.mocked(git).mockImplementation((...args) =>
+      Promise.resolve(
+        args[0] === "branch" ? "issue/5-tap-dot" : args[0] === "rev-parse" ? head : "",
+      ),
+    );
     vi.mocked(assertVerifiedBuild).mockResolvedValue({
       game: "tap-dot",
       commit: head,
       dirty: false,
     } as VerifyReport);
-    const file = path.join(await mkdtemp(path.join(tmpdir(), "fanplay-pr-")), "body.md");
-    await writePrBody("tap-dot", 5, "Kiểm tra menu.", file);
-    const body = await readFile(file, "utf8");
+    const dir = await mkdtemp(path.join(tmpdir(), "fanplay-pr-"));
+    const plainFile = path.join(dir, "body.md");
+    await writePrBody("tap-dot", 5, "Kiểm tra menu.", plainFile);
+    const body = await readFile(plainFile, "utf8");
     expect(body.trim()).toBe(validBody);
     expect(readPrBody(body, repo, "tap-dot", head)).toBe(5);
     expect(() => readPrBody(body, repo, "tap-dot", base)).toThrow(/current head|at head/);
+
+    const replacedFile = path.join(dir, "replaced.md");
+    await writePrBody("tap-dot", 5, "Đổi tên test mẫu.", replacedFile, [
+      "shows the menu with the best score=>shows the menu",
+      "freezes the round timer while paused=>freezes the round timer",
+    ]);
+    expect(parsePrBody(await readFile(replacedFile, "utf8"), repo, "tap-dot", head)).toEqual({
+      issue: 5,
+      replacedTests: [
+        { from: "shows the menu with the best score", to: "shows the menu" },
+        { from: "freezes the round timer while paused", to: "freezes the round timer" },
+      ],
+    });
+    await expect(
+      writePrBody("tap-dot", 5, "Sai tên đích.", replacedFile, ["old test=>missing target"]),
+    ).rejects.toThrow(/does not exist/);
   });
 
   it.each([
@@ -160,6 +208,46 @@ describe("game PR gate", () => {
     fixture(options);
     await expect(mergeGamePr(11, true)).rejects.toThrow(error);
     expect(gh).not.toHaveBeenCalled();
+  });
+
+  it("enforces the test gate in both pr-check and merge-pr", async () => {
+    for (const [opts, pattern] of [
+      [
+        {
+          baseSpec: 'test("shows the menu", fn);\ntest("plays a round", fn);\n',
+          headSpec: 'test("shows the menu", fn);\n',
+        },
+        /Deleted test\(s\).*"plays a round"/,
+      ],
+      [
+        { patch: "@@ -1 +1 @@\n+test.describe.skip('suite', () => {});" },
+        /Forbidden `test\.describe\.skip`/,
+      ],
+      [
+        { patch: "@@ -1 +1 @@\n+// eslint-disable-next-line" },
+        /Forbidden `eslint-disable-next-line`/,
+      ],
+      [
+        {
+          body: `${validBody}\n\nTest thay thế: shows the menu -> wrong target`,
+          baseSpec: 'test("shows the menu", fn);\n',
+          headSpec: 'test("menu v2", fn);\n',
+        },
+        /does not exist .* at head/,
+      ],
+    ] as const) {
+      fixture(opts);
+      await expect(checkGamePr(11)).rejects.toThrow(pattern);
+      await expect(mergeGamePr(11, true)).rejects.toThrow(pattern);
+    }
+
+    fixture({
+      body: `${validBody}\n\nTest thay thế: shows the menu with the best score -> shows the menu`,
+      baseSpec: 'test("shows the menu with the best score", fn);\n',
+      headSpec: 'test("shows the menu", fn);\n',
+    });
+    await expect(checkGamePr(11)).resolves.toEqual({ issue: 5, base: "game/tap-dot", sha: head });
+    await expect(mergeGamePr(11, false)).resolves.toBeUndefined();
   });
 
   it("checks a passing PR without making changes by default", async () => {

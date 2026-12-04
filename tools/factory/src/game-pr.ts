@@ -1,5 +1,11 @@
 import { api, apiPages, gh, repoName } from "./github.ts";
-import { readPrBody } from "./pr-body.ts";
+import { parsePrBody } from "./pr-body.ts";
+import {
+  checkDiffAdditions,
+  verifyGameplayTests,
+  type DiffFile,
+  type TestReplacement,
+} from "./test-gate.ts";
 import { assertSlug, UsageError } from "./workspace.ts";
 
 interface PullRequest {
@@ -19,11 +25,17 @@ interface GameIssue {
   pull_request?: object;
 }
 
+export interface PullRequestFile extends DiffFile {
+  previous_filename?: string;
+  status?: string;
+}
+
 export interface GamePr {
   repo: string;
   number: number;
   slug: string;
   issue: number;
+  replacedTests: TestReplacement[];
   pr: PullRequest;
 }
 
@@ -41,11 +53,11 @@ export async function loadGamePr(number: number): Promise<GamePr> {
   if (pr.draft || (pr.state !== "open" && !pr.merged)) {
     throw new UsageError("PR must be ready for review or already merged.");
   }
-  const issue = readPrBody(pr.body ?? "", repo, slug, pr.head.sha);
+  const { issue, replacedTests } = parsePrBody(pr.body ?? "", repo, slug, pr.head.sha);
   if (pr.head.ref !== `issue/${issue}-${slug}`) {
     throw new UsageError(`PR body must reference the issue in its branch name (${pr.head.ref}).`);
   }
-  return { repo, number, slug, issue, pr };
+  return { repo, number, slug, issue, replacedTests, pr };
 }
 
 export async function checkGameIssue(game: GamePr): Promise<GameIssue> {
@@ -59,12 +71,8 @@ export async function checkGameIssue(game: GamePr): Promise<GameIssue> {
   return issue;
 }
 
-export async function checkGameFiles(game: GamePr): Promise<void> {
-  interface File {
-    filename: string;
-    previous_filename?: string;
-  }
-  const files = await apiPages<File>(`repos/${game.repo}/pulls/${game.number}/files`);
+export async function checkGameFiles(game: GamePr): Promise<PullRequestFile[]> {
+  const files = await apiPages<PullRequestFile>(`repos/${game.repo}/pulls/${game.number}/files`);
   const paths = files.flatMap(({ filename, previous_filename }) =>
     previous_filename ? [filename, previous_filename] : [filename],
   );
@@ -78,6 +86,64 @@ export async function checkGameFiles(game: GamePr): Promise<void> {
         : "Could not verify the complete PR file list.",
     );
   }
+  return files;
+}
+
+function isNotFound(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const details = [
+    error.message,
+    "stderr" in error && typeof error.stderr === "string" ? error.stderr : "",
+    "stdout" in error && typeof error.stdout === "string" ? error.stdout : "",
+  ].join("\n");
+  return /\bHTTP 404\b|"status":\s*"404"/.test(details);
+}
+
+async function readRepoFile(repo: string, filePath: string, ref: string): Promise<string | null> {
+  interface RepoContent {
+    type?: string;
+    encoding?: string;
+    content?: string;
+  }
+  try {
+    const data = await api<RepoContent>(
+      `repos/${repo}/contents/${filePath}?ref=${encodeURIComponent(ref)}`,
+    );
+    if (data.type !== "file" || data.encoding !== "base64" || typeof data.content !== "string") {
+      throw new UsageError(`Could not read ${filePath} at ${ref}.`);
+    }
+    return Buffer.from(data.content, "base64").toString("utf8");
+  } catch (error: unknown) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+}
+
+export async function checkGameTests(
+  game: GamePr,
+  files?: readonly PullRequestFile[],
+): Promise<void> {
+  const prFiles =
+    files ?? (await apiPages<PullRequestFile>(`repos/${game.repo}/pulls/${game.number}/files`));
+  checkDiffAdditions(game.slug, prFiles);
+  const specPath = `games/${game.slug}/e2e/gameplay.spec.ts`;
+  const [baseSpec, headSpec] = await Promise.all([
+    readRepoFile(game.repo, specPath, game.pr.base.sha),
+    readRepoFile(game.repo, specPath, game.pr.head.sha),
+  ]);
+  verifyGameplayTests(specPath, baseSpec, headSpec, game.replacedTests);
+}
+
+export async function checkGamePr(
+  number: number,
+): Promise<{ issue: number; base: string; sha: string }> {
+  const game = await loadGamePr(number);
+  if (game.pr.merged) throw new UsageError("The PR is already merged.");
+  await checkGameIssue(game);
+  const files = await checkGameFiles(game);
+  await checkGameTests(game, files);
+  await checkGameCi(game);
+  return { issue: game.issue, base: game.pr.base.ref, sha: game.pr.head.sha };
 }
 
 export async function checkGameCi(game: GamePr): Promise<void> {
