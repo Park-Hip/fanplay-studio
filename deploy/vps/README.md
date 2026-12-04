@@ -59,13 +59,14 @@ Phiên kéo dài 30 ngày và tự gia hạn khi dùng.
 ## 5. Tạo đội bot
 
 Làm theo [mausbot-setup.md](../../docs/factory/mausbot-setup.md) từ mục 3, với working folder là `/srv/fanplay/worktrees/chief`, `builder`, `review`.
-Bỏ qua mục 2 (worktree đã có).
+Bỏ qua mục 2 (worktree và tên tác giả commit đã có).
 
 ## Kiểm tra nhanh
 
-| Kiểm                    | Lệnh                                                                      |
-| ----------------------- | ------------------------------------------------------------------------- |
-| Trang chơi thử chạy     | Mở `https://play.<ip-gạch-nối>.sslip.io/`, đăng nhập `fanplay` + mật khẩu |
-| Mật khẩu trang chơi thử | `sudo cat /root/preview-password.txt`                                     |
-| Bot thấy biến preview   | `sudo -iu factory bash -lc 'echo $FACTORY_PREVIEW_DIR'`                   |
-| Worktree                | `sudo -iu factory git -C /srv/fanplay/repo worktree list`                 |
+| Kiểm                    | Lệnh                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| Trang chơi thử chạy     | Mở `https://play.<ip-gạch-nối>.sslip.io/`, đăng nhập `fanplay` + mật khẩu                      |
+| Mật khẩu trang chơi thử | `sudo cat /root/preview-password.txt`                                                          |
+| Bot thấy biến preview   | `sudo -iu factory bash -lc 'echo $FACTORY_PREVIEW_DIR'`                                        |
+| Worktree                | `sudo -iu factory git -C /srv/fanplay/repo worktree list`                                      |
+| Tên tác giả commit      | `sudo -iu factory git -C /srv/fanplay/worktrees/builder config user.name` ra `Fanplay Builder` |

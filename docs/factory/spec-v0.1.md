@@ -196,10 +196,24 @@ Thời gian dự kiến cho một game nhỏ: 1-2 giờ, phần lớn là Builde
 - **Tài khoản máy `parkhip-bot`:** collaborator quyền Write trên repo, không phải Admin.
   Trên VPS đăng nhập bằng `gh auth login` qua trình duyệt; token do `gh` giữ, không bao giờ nằm trong repo hay chat.
   Không dùng token fine-grained: loại token này chỉ truy cập được repo của chính chủ token hoặc của tổ chức, không dùng được với repo cá nhân của người khác dù là collaborator.
-- **Ruleset cho `main`:** bắt buộc PR, một approval, CI `check` xanh; cấm force push và xoá nhánh.
-  Chỉ vai Admin của repo (người) được vượt; `parkhip-bot` có quyền Write nên không vượt được.
+- **Ruleset cho `main`:** ba ruleset, vì quyền vượt (bypass) áp cho mọi luật trong cùng một ruleset.
+
+  | Ruleset                         | Luật                                                                                          | Ai được vượt                 |
+  | ------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------- |
+  | `Fanplay main pull requests`    | Bắt buộc PR, CI `check` xanh và nhánh PR đã cập nhật theo `main`; cấm force push và xoá nhánh | Không ai                     |
+  | `Fanplay main review`           | Một approval, thêm một approval nếu PR có commit không gắn được với tài khoản GitHub          | `Park-Hip`, khi merge qua PR |
+  | `Fanplay main maintainer merge` | Chặn mọi cập nhật vào `main`                                                                  | `Park-Hip`, khi merge qua PR |
+
+  Người là thành viên duy nhất không phải bot, và GitHub không cho tự approve PR của mình, nên PR do người mở chỉ merge được bằng quyền vượt.
+  Quyền vượt chỉ bỏ qua bước approval; CI đỏ thì không ai merge được.
+  `parkhip-bot` không có trong danh sách vượt, nên kể cả khi được approve vẫn không cập nhật được `main`.
+
 - **Ruleset cho `game/*`:** yêu cầu check `check` từ GitHub Actions, cấm force push và xoá nhánh, cho phép khởi tạo nhánh game trước khi có CI.
   Không bắt buộc PR, vì Chief push thẳng commit BRIEF; điều kiện merge PR nằm trong `skills/merge-pr.md`.
+- **Tên tác giả commit:** mỗi commit phải mang email noreply của tài khoản đã push nó, theo dạng `<id>+<login>@users.noreply.github.com`.
+  Không bao giờ dùng danh tính của tài khoản khác, ví dụ `github-actions[bot]`.
+  Commit như vậy không gắn được với ai, lịch sử mất dấu ai viết gì, và ruleset `Fanplay main review` đòi thêm một approval.
+  Mỗi worktree bot đặt tên riêng (`Fanplay Chief`, `Fanplay Builder`, `Fanplay Reviewer`) để biết commit nào của bot nào; cách đặt ở `mausbot-setup.md` mục 2.
 - **Nhãn:** `game:<slug>`, Chief tạo khi tạo game.
 - **Mentor:** repo đang public (kiểm ngày 2026-12-03), nên mentor xem được issue và PR mà không cần quyền gì.
 
