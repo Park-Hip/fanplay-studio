@@ -22,7 +22,8 @@ export async function api<T>(endpoint: string, ...args: string[]): Promise<T> {
 }
 
 export async function apiPages<T>(endpoint: string): Promise<T[]> {
-  const pages = await api<T[][]>(`${endpoint}?per_page=100`, "--paginate", "--slurp");
+  const separator = endpoint.includes("?") ? "&" : "?";
+  const pages = await api<T[][]>(`${endpoint}${separator}per_page=100`, "--paginate", "--slurp");
   return pages.flat();
 }
 
