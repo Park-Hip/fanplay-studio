@@ -1,8 +1,20 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { git, repoName } from "./github.ts";
+import {
+  assertUniqueReplacements,
+  extractTestTitles,
+  parseReplacedTestFlag,
+  parseReplacementLine,
+  type TestReplacement,
+} from "./test-gate.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import { assertSlug, gameDir, ROOT, UsageError } from "./workspace.ts";
+
+export interface ParsedPrBody {
+  issue: number;
+  replacedTests: TestReplacement[];
+}
 
 function evidenceUrl(repo: string, sha: string): string {
   return `https://github.com/${repo}/commit/${sha}/checks`;
@@ -16,7 +28,7 @@ export function issueRef(value: string): number {
   return number;
 }
 
-export function readPrBody(body: string, repo: string, slug: string, sha: string): number {
+export function parsePrBody(body: string, repo: string, slug: string, sha: string): ParsedPrBody {
   const sections = body.replaceAll("\r\n", "\n").trim().split(/^## /m);
   const [intro, issue, change, verification] = sections;
   const ref = /^Issue\n\s*Refs #([1-9]\d*)$/.exec(issue?.trim() ?? "")?.[1];
@@ -40,15 +52,26 @@ export function readPrBody(body: string, repo: string, slug: string, sha: string
       `PR body must record Verify ${slug}: PASS at head ${sha}. Regenerate the body.`,
     );
   }
-  if (
-    lines[3] !== `[Ảnh và báo cáo E2E (\`e2e-evidence\`)](${evidenceUrl(repo, sha)})` ||
-    lines.length !== 4
-  ) {
+  if (lines[3] !== `[Ảnh và báo cáo E2E (\`e2e-evidence\`)](${evidenceUrl(repo, sha)})`) {
     throw new UsageError(
       "PR body must link to the E2E checks for the current head. Regenerate the body.",
     );
   }
-  return issueRef(ref);
+  const replacedTests = lines.slice(4).map((line) => {
+    const parsed = parseReplacementLine(line);
+    if (!parsed) {
+      throw new UsageError(
+        "PR body must follow .github/pull_request_template.md. Run `pnpm factory pr-body` and update the PR.",
+      );
+    }
+    return parsed;
+  });
+  assertUniqueReplacements(replacedTests);
+  return { issue: issueRef(ref), replacedTests };
+}
+
+export function readPrBody(body: string, repo: string, slug: string, sha: string): number {
+  return parsePrBody(body, repo, slug, sha).issue;
 }
 
 export async function writePrBody(
@@ -56,8 +79,11 @@ export async function writePrBody(
   issue: number,
   summary: string,
   output: string,
+  replacedSpecs: readonly string[] = [],
 ): Promise<void> {
   assertSlug(slug);
+  const replacedTests = replacedSpecs.map((spec) => parseReplacedTestFlag(spec));
+  assertUniqueReplacements(replacedTests);
   if ((await git("branch", "--show-current")) !== `issue/${issue}-${slug}`) {
     throw new UsageError(`Check out issue/${issue}-${slug} before generating its PR body.`);
   }
@@ -73,6 +99,22 @@ export async function writePrBody(
       `Commit your changes and run \`pnpm factory verify ${slug}\` on ${sha} first.`,
     );
   }
+  if (replacedTests.length > 0) {
+    const specPath = path.join(gameDir(slug), "e2e/gameplay.spec.ts");
+    const headTitles = extractTestTitles(await readFile(specPath, "utf8"));
+    for (const { from, to } of replacedTests) {
+      if (headTitles.includes(from)) {
+        throw new UsageError(
+          `Replaced test "${from}" still exists in games/${slug}/e2e/gameplay.spec.ts.`,
+        );
+      }
+      if (!headTitles.includes(to)) {
+        throw new UsageError(
+          `Replacement test "${to}" does not exist in games/${slug}/e2e/gameplay.spec.ts.`,
+        );
+      }
+    }
+  }
   const fields = {
     issue: String(issue),
     summary: summary.trim(),
@@ -80,10 +122,16 @@ export async function writePrBody(
     slug,
     checks: evidenceUrl(repo, sha),
   };
-  const body = template.replace(
+  let body = template.replace(
     /\{\{(issue|summary|sha|slug|checks)\}\}/g,
     (_, field: keyof typeof fields) => fields[field],
   );
-  readPrBody(body, repo, slug, sha);
+  if (replacedTests.length > 0) {
+    const declarations = replacedTests
+      .map(({ from, to }) => `Test thay thế: ${from} -> ${to}`)
+      .join("\n\n");
+    body = `${body.trimEnd()}\n\n${declarations}\n`;
+  }
+  parsePrBody(body, repo, slug, sha);
   await writeFile(output, body, "utf8");
 }

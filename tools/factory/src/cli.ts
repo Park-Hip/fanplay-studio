@@ -2,7 +2,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
-import { checkGameCi, checkGameFiles, checkGameIssue, loadGamePr } from "./game-pr.ts";
+import { checkGamePr } from "./game-pr.ts";
 import { mergeGamePr } from "./merge-pr.ts";
 import { createGame } from "./new-game.ts";
 import { packageGame } from "./package-game.ts";
@@ -29,8 +29,8 @@ const USAGE = `Fanplay game factory
   pnpm factory sync-contract <slug>           Copy the template's contract files into a game
   pnpm factory check-contracts                Fail if any game's contract files differ from the template
   pnpm factory list                           Games, status and last verdict
-  pnpm factory pr-body <slug> --issue <n> --summary "<change>" --output <file>
-  pnpm factory pr-check <pr>                   Check game PR metadata, scope and CI for Reviewer
+  pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
+  pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
   pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
@@ -44,6 +44,7 @@ async function main(): Promise<number> {
       issue: { type: "string" },
       summary: { type: "string" },
       output: { type: "string" },
+      "replaced-test": { type: "string", multiple: true },
       apply: { type: "boolean" },
     },
   });
@@ -145,21 +146,20 @@ async function main(): Promise<number> {
     case "pr-body": {
       if (!target || !values.issue || !values.summary || !values.output) {
         throw new UsageError(
-          'Usage: pnpm factory pr-body <slug> --issue <n> --summary "<change>" --output <file>',
+          'Usage: pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>',
         );
       }
-      await writePrBody(target, issueRef(values.issue), values.summary, values.output);
+      await writePrBody(
+        target,
+        issueRef(values.issue),
+        values.summary,
+        values.output,
+        values["replaced-test"] ?? [],
+      );
       return 0;
     }
     case "pr-check": {
-      const game = await loadGamePr(issueRef(target ?? ""));
-      if (game.pr.merged) throw new UsageError("The PR is already merged.");
-      await checkGameIssue(game);
-      await checkGameFiles(game);
-      await checkGameCi(game);
-      console.log(
-        JSON.stringify({ issue: game.issue, base: game.pr.base.ref, sha: game.pr.head.sha }),
-      );
+      console.log(JSON.stringify(await checkGamePr(issueRef(target ?? ""))));
       return 0;
     }
     case "merge-pr": {
