@@ -1,6 +1,7 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { mergeGamePr } from "./merge-pr.ts";
@@ -28,6 +29,8 @@ const USAGE = `Fanplay game factory
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory sync-contract <slug>           Copy the template's contract files into a game
   pnpm factory check-contracts                Fail if any game's contract files differ from the template
+  pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
+                                              Resolve (or --run) E2E scope for a PR diff
   pnpm factory list                           Games, status and last verdict
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
   pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
@@ -41,6 +44,10 @@ async function main(): Promise<number> {
     options: {
       title: { type: "string" },
       help: { type: "boolean", short: "h" },
+      event: { type: "string" },
+      base: { type: "string" },
+      head: { type: "string" },
+      run: { type: "boolean" },
       issue: { type: "string" },
       summary: { type: "string" },
       output: { type: "string" },
@@ -128,6 +135,20 @@ async function main(): Promise<number> {
       }
       if (drifted === 0) console.log("Contract files of every game match the template.");
       return drifted === 0 ? 0 : 1;
+    }
+    case "ci-scope": {
+      if (target !== undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]",
+        );
+      }
+      const options = { eventName: values.event, base: values.base, head: values.head };
+      if (values.run === true) {
+        const { exitCode } = await runCiScope(options);
+        return exitCode === 0 ? 0 : 1;
+      }
+      console.log(JSON.stringify(await resolveCiScope(options)));
+      return 0;
     }
     case "list": {
       const slugs = await listGames();
