@@ -2,6 +2,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
+import { USAGE } from "./cli-usage.ts";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
@@ -12,6 +13,7 @@ import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { issueRef, writePrBody } from "./pr-body.ts";
 import { checkQuarantine, formatQuarantineReport, runQuarantineSuites } from "./quarantine.ts";
+import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
 import {
@@ -23,28 +25,6 @@ import {
   TEMPLATE_DIR,
   UsageError,
 } from "./workspace.ts";
-
-const USAGE = `Fanplay game factory
-
-  pnpm factory new <slug> --title "<title>"   Create games/<slug> from the template
-  pnpm factory verify <slug|template>         Typecheck, build, readiness check, e2e → PASS/FAIL/BLOCKED
-  pnpm factory package <slug>                 Zip the verified build for the Developer Portal
-  pnpm factory preview <slug>                 Publish the verified build to the preview site
-  pnpm factory sync-contract <slug>           Copy the template's contract files into a game
-  pnpm factory check-contracts                Fail if any game's contract files differ from the template
-  pnpm factory check-quarantine               Validate @quarantine metadata and 7-day expiry across e2e suites
-  pnpm factory run-quarantine                 Run active @quarantine Playwright suites and report results
-  pnpm factory eval-gates                     Run the 4-case anti-cheating gate regression eval suite
-  pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
-                                              Resolve (or --run) E2E scope for a PR diff
-  pnpm factory list                           Games, status and last verdict
-  pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
-  pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
-  pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
-  pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]
-                                               Wait for CI if running and print the next handoff message
-
-Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
 
 async function main(): Promise<number> {
   const { positionals, values } = parseArgs({
@@ -61,6 +41,7 @@ async function main(): Promise<number> {
       output: { type: "string" },
       "replaced-test": { type: "string", multiple: true },
       apply: { type: "boolean" },
+      "mausbot-log": { type: "string" },
       timeout: { type: "string" },
       interval: { type: "string" },
       json: { type: "boolean" },
@@ -213,6 +194,14 @@ async function main(): Promise<number> {
     }
     case "merge-pr": {
       await mergeGamePr(issueRef(target ?? ""), values.apply === true);
+      return 0;
+    }
+    case "report": {
+      if (target === undefined) {
+        throw new UsageError("Usage: pnpm factory report <slug> [--mausbot-log <path>] [--json]");
+      }
+      const result = await runReport(target, { mausbotLogPath: values["mausbot-log"] });
+      console.log(values.json === true ? JSON.stringify(result.report, null, 2) : result.markdown);
       return 0;
     }
     case "next": {
