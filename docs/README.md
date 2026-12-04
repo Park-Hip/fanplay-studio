@@ -27,6 +27,7 @@
 - [Case study Tap Dot](factory/case-study-tap-dot.md): lần đầu đội bot đưa một game từ lời đặt hàng tới bản chính, kèm số liệu, chỗ người phải gỡ kẹt và bài học.
 - [Phân tích Tap Dot](factory/phan-tich-tap-dot.md): điểm nghẽn, so với best practice, bài học và đợt cập nhật v0.2.
 - [Kế hoạch v0.2](factory/ke-hoach-v0.2.md): phạm vi, đối chiếu luật sau v0.1, và kế hoạch 11 issue sẵn sàng mở trên GitHub.
+- [Chính sách `@quarantine` và bộ eval cổng kiểm tra](factory/quarantine.md): quy tắc cách ly test chập chờn tối đa 7 ngày và bộ kiểm thử hồi quy 4 ca cho `lint`, `pr-check`, `merge-pr`.
 - [Luật viết trước](factory/luat-viet-truoc.md): 100 luật của charter và skill, đánh số làm mốc trước khi làm tay game đầu tiên.
 - Charter của bot: [`bots/`](../bots/README.md).
 - Quy trình lặp lại: [`skills/`](../skills/README.md).
