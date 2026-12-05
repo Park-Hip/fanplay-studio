@@ -285,7 +285,7 @@ Giao chẩn đoán cho Reviewer tận dụng một bot đã đọc code, đã kh
 
 ## Nguồn
 
-- [Case study Tap Dot](case-study-tap-dot.md), [spec v0.1](spec-v0.1.md), `bots/`, `skills/`, `templates/game-phaser/e2e/`.
+- [Case study Tap Dot](case-study-tap-dot.md), [spec v0.1](ke-hoach.md), `bots/`, `skills/`, `templates/game-phaser/e2e/`.
 - GitHub `Park-Hip/fanplay-studio`: issue #4, #5, #6, #7, #15, #17; PR #8, #11, #12, #14, #16, #19, #20 cùng comment VERDICT, tác giả và người gộp; lịch sử chạy workflow `CI` ngày 03-04/12/2026.
 - Playwright, [Clock](https://playwright.dev/docs/clock): danh sách hàm thời gian được thay, gồm `requestAnimationFrame` và `performance`.
 - Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): workflow và agent, định tuyến theo độ khó, poka-yoke cho công cụ.

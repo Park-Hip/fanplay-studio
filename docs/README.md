@@ -20,13 +20,14 @@
 
 ## Game factory
 
-- [Spec v0.1](factory/spec-v0.1.md): prototype factory trên MausBot server ở VPS, chia việc bằng GitHub issue và PR, mentor dùng qua trình duyệt.
+- [Vòng lặp phiên bản](factory/phien-ban/README.md): mỗi phiên bản ghi gì, lúc nào, theo mẫu nào; danh sách các phiên bản.
+  - [Bảng chỉ số](factory/phien-ban/chi-so.md): chỉ số chính của mọi phiên bản đặt cạnh nhau, kèm định nghĩa và nguồn.
+  - [Sổ luật](factory/phien-ban/so-luat.md): luật nào đã có công cụ chặn, luật nào bị vượt ở lần chạy nào.
+  - v0.1: [spec](factory/phien-ban/v0.1/ke-hoach.md), [case study Tap Dot](factory/phien-ban/v0.1/case-study-tap-dot.md), [phân tích Tap Dot](factory/phien-ban/v0.1/hoi-cuu.md), [báo cáo số liệu](factory/phien-ban/v0.1/bao-cao-tap-dot.md).
+  - v0.2: [kế hoạch](factory/phien-ban/v0.2/ke-hoach.md), [nhật ký Color Slide](factory/phien-ban/v0.2/nhat-ky.md).
 - [Vận hành](factory/van-hanh.md): cách đội bot làm game, theo phương pháp của Lauren Tan.
 - [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
 - [Chạy L0](factory/chay-l0.md): checklist cho lần người tự điều phối một game, kèm mẫu nhật ký can thiệp và báo cáo đo.
-- [Case study Tap Dot](factory/case-study-tap-dot.md): lần đầu đội bot đưa một game từ lời đặt hàng tới bản chính, kèm số liệu, chỗ người phải gỡ kẹt và bài học.
-- [Phân tích Tap Dot](factory/phan-tich-tap-dot.md): điểm nghẽn, so với best practice, bài học và đợt cập nhật v0.2.
-- [Kế hoạch v0.2](factory/ke-hoach-v0.2.md): phạm vi, đối chiếu luật sau v0.1, và kế hoạch 11 issue sẵn sàng mở trên GitHub.
 - [Chính sách `@quarantine` và bộ eval cổng kiểm tra](factory/quarantine.md): quy tắc cách ly test chập chờn tối đa 7 ngày và bộ kiểm thử hồi quy 4 ca cho `lint`, `pr-check`, `merge-pr`.
 - [Luật viết trước](factory/luat-viet-truoc.md): 100 luật của charter và skill, đánh số làm mốc trước khi làm tay game đầu tiên.
 - Charter của bot: [`bots/`](../bots/README.md).

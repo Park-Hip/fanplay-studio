@@ -1,7 +1,7 @@
 # Kế hoạch Factory v0.2 và danh sách issue
 
 > Kế hoạch triển khai · 2026-12-04
-> Cơ sở: [case study Tap Dot](case-study-tap-dot.md), [phân tích Tap Dot](phan-tich-tap-dot.md), [spec v0.1](spec-v0.1.md).
+> Cơ sở: [case study Tap Dot](../v0.1/case-study-tap-dot.md), [phân tích Tap Dot](../v0.1/hoi-cuu.md), [spec v0.1](../v0.1/ke-hoach.md).
 > Trạng thái: đã tạo 5 issue P0 trên GitHub (#22–#26); các issue P1/P2 chờ chốt hạ tầng VPS và kết quả P0.
 
 ## 1. Mục tiêu v0.2
@@ -22,16 +22,16 @@
 
 ## 2. Quyết định cần người chốt trước khi mở issue
 
-Theo luật cứng trong [`AGENTS.md`](../../AGENTS.md), việc sửa `templates/`, `packages/`, `tools/` và `.github/` cần người giao rõ:
+Theo luật cứng trong [`AGENTS.md`](../../../../AGENTS.md), việc sửa `templates/`, `packages/`, `tools/` và `.github/` cần người giao rõ:
 
 1. **Cho phép sửa `templates/game-phaser/` và file contract (`V02-1`, `V02-2`):** chấp nhận đồng bộ lại file contract của `games/tap-dot` và dọn ép kiểu `targetLifetimeMs` trong cùng đợt.
 2. **Khả năng của MausBot (`V02-7`):** xác nhận (a) MausBot có nhận tin nhắn từ tiến trình ngoài (cho nhịp tim / webhook CI) không, và (b) có đổi model theo từng lượt không (nếu không thì tạo bot riêng `Builder Terra`).
 3. **Hạ tầng VPS (`V02-6`):** chốt nhà cung cấp VPS (Ubuntu 24.04, 4 vCPU, 8 GB RAM), tài khoản Claude/ChatGPT tách riêng cho bot, và việc giữ repo public hay chuyển private.
-4. **Đối chiếu số liệu v0.1:** xác nhận trong log chat ai là người gộp PR #16 (GitHub ghi `parkhip-bot`, [case study Tap Dot](case-study-tap-dot.md) ghi người gộp 5 việc đầu).
+4. **Đối chiếu số liệu v0.1:** xác nhận trong log chat ai là người gộp PR #16 (GitHub ghi `parkhip-bot`, [case study Tap Dot](../v0.1/case-study-tap-dot.md) ghi người gộp 5 việc đầu).
 
 ## 3. Đối chiếu mốc `luat-viet-truoc.md` sau v0.1
 
-[Luật viết trước](luat-viet-truoc.md) giữ nguyên làm mốc bất biến tại nhãn `charter-viet-truoc`. Dưới đây là những thay đổi quan trọng nhất lộ ra sau Tap Dot:
+[Luật viết trước](../../luat-viet-truoc.md) giữ nguyên làm mốc bất biến tại nhãn `charter-viet-truoc`. Dưới đây là những thay đổi quan trọng nhất lộ ra sau Tap Dot:
 
 | Nhóm luật                                 | Trạng thái ở mốc cũ (`charter-viet-truoc`) | Sau v0.1 (`tap-dot`)                                                                    | Khoá tiếp ở v0.2                                           |
 | ----------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -247,7 +247,7 @@ Chốt 4 câu hỏi mở
 - **Mục tiêu:** Kiểm chứng toàn bộ nâng cấp v0.2 bằng một game thật trên VPS và đo đủ 9 chỉ số so với Tap Dot.
 - **Phạm vi:** `games/<game-2>/`, báo cáo so sánh trong `docs/factory/`.
 - **Tiêu chí nghiệm thu:**
-  1. Giao ý tưởng cho Chief qua trình duyệt trên VPS (có thể dùng cơ chế game puzzle trượt màu như dự kiến ở `spec-v0.1.md`, hoặc game cỡ Tap Dot để so trực tiếp trước).
+  1. Giao ý tưởng cho Chief qua trình duyệt trên VPS (có thể dùng cơ chế game puzzle trượt màu như dự kiến ở [spec v0.1](../v0.1/ke-hoach.md), hoặc game cỡ Tap Dot để so trực tiếp trước).
   2. Mọi issue đi qua PR có CI xanh, cổng `pr-check`/`merge-pr` và `VERDICT: PASS` trên đúng SHA, đúng danh tính bot.
   3. Xuất báo cáo bằng `pnpm factory report <slug>`, ghi lại phần trăm hạn mức gói Claude/ChatGPT trước và sau game trên tài khoản riêng của bot.
   4. Đối chiếu cả 9 chỉ số ở mục 1; nếu chỉ số "lần người tự chẩn đoán" > 1, phân tích nguyên nhân công cụ trước khi thêm luật vào charter.
@@ -282,3 +282,38 @@ Chốt 4 câu hỏi mở
   2. Tạo bộ fixture eval (tối thiểu 4 ca: xoá test, thêm `test.skip`, ép kiểu `e2eConfig`, dùng `waitForTimeout` trong `e2e/`) chạy tự động trong CI để đảm bảo `lint`, `pr-check` và `merge-pr` luôn bắt được.
 - **Bằng chứng:** `pnpm check` xanh; CI chứng minh cả 4 ca eval cố ý đều bị chặn đúng luật.
 - **Ngoài phạm vi:** Chưa xây giám khảo LLM chấm thiết kế (để cho giai đoạn sau khi có nhiều game).
+
+## 6. Giả thuyết và cấu hình lần chạy
+
+Mục này viết bổ sung ngày 05/12/2026, khi game đo của v0.2 đã chạy, theo khuôn trong [vòng lặp phiên bản](../README.md).
+Giả thuyết rút từ mục 1 và mục 6 của [phân tích Tap Dot](../v0.1/hoi-cuu.md); không thêm giả thuyết mới sau khi đã thấy kết quả.
+
+### Giả thuyết
+
+| #   | Thay đổi                                                     | Issue       | Chỉ số bị tác động                      | v0.1             | Dự kiến      |
+| --- | ------------------------------------------------------------ | ----------- | --------------------------------------- | ---------------- | ------------ |
+| H1  | Thời gian tất định trong template, lint cấm `waitForTimeout` | #22, #24    | Việc phát sinh vì test chập chờn        | 2                | 0            |
+| H2  | Cổng chống xoá và làm yếu test                               | #23         | Test bị xoá hay làm yếu lọt qua công cụ | 1 (Reviewer bắt) | 0 (cổng bắt) |
+| H3  | `pnpm factory next` chờ CI và sinh tin bàn giao              | #25         | Tỉ lệ chi phí của Chief                 | 74%              | ≤ 40%        |
+| H4  | `next` và `coordinate_bots` thay cho gọi tên bằng chữ        | #25, PR #47 | Phút đứng im, không tính đêm            | 57               | ≤ 10         |
+| H5  | Reviewer chẩn đoán (`DIAGNOSIS:`) trước khi gọi người        | #26         | Lần người tự chẩn đoán                  | 5                | ≤ 1          |
+| H6  | H1 tới H5 cộng lại                                           | -           | Tin nhắn của người ngoài kế hoạch       | 13               | ≤ 3          |
+| H7  | H1 tới H5 cộng lại                                           | -           | Thời gian làm việc                      | 306 phút         | ≤ 150 phút   |
+| H8  | `pnpm factory report`                                        | #32         | Số liệu tự sinh bằng một lệnh           | Không            | Có           |
+| H9  | Giữ cổng `merge-pr` từ v0.1                                  | PR #13      | Gộp trước khi có verdict                | 1                | 0            |
+
+Không đo ở v0.2: lọc CI theo game (#33) và `@quarantine` (#34) chỉ có tác dụng khi có từ ba game, hoặc khi có test chập chờn chưa sửa được.
+
+### Cấu hình lần chạy
+
+| Mục                                       | Giá trị                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Game                                      | `color-slide`, 4 issue kế hoạch (#42-#45), PR đưa vào `main` #56                                                                           |
+| Commit `main` lúc giao game               | `e705866` (issue #42 mở lúc 12:26 ngày 05/12/2026)                                                                                         |
+| PR vào `main` đồng bộ vào game giữa chừng | PR #48 lúc 14:20 mang #47 (Chief giao việc bằng `coordinate_bots`); PR #52 lúc 16:52 mang #49, #51, #53 (vòng đời và tiến độ của `verify`) |
+| Máy chạy bot                              | Cần điền                                                                                                                                   |
+| Phiên bản MausBot                         | Cần điền                                                                                                                                   |
+| Model của Chief, Builder, Reviewer        | Cần điền                                                                                                                                   |
+| Tài khoản Claude và ChatGPT của bot       | Cần điền                                                                                                                                   |
+| Hạn mức gói trước khi chạy                | Cần điền                                                                                                                                   |
+| Đường dẫn log MausBot                     | Cần điền                                                                                                                                   |

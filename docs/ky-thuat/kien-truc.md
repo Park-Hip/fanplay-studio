@@ -15,7 +15,7 @@
 
 ## Những gì repo đã có
 
-Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/spec-v0.1.md), [kế hoạch v0.2](../factory/ke-hoach-v0.2.md) và [vận hành factory](../factory/van-hanh.md)).
+Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/phien-ban/v0.1/ke-hoach.md), [kế hoạch v0.2](../factory/phien-ban/v0.2/ke-hoach.md) và [vận hành factory](../factory/van-hanh.md)).
 Repo là "nhà máy": mọi thứ bot cần để làm ra một game đạt chuẩn, và mọi kiểm tra để biết game đã đạt chưa.
 
 ```
