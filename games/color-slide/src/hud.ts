@@ -2,21 +2,32 @@ import type Phaser from "phaser";
 import type { Strings } from "./i18n.ts";
 import { fontSize, THEME } from "./theme.ts";
 
-type Phase = "menu" | "playing" | "over";
+export type Phase = "menu" | "playing";
 
 const LOGO_BASE_RADIUS = 100;
 
-/** All on-screen text. Owns layout so every aspect ratio is handled in one place. */
+export interface HudValues {
+  cleared: number;
+  total: number;
+  level: number;
+  moves: number;
+}
+
+/** All on-screen text and the play button. Owns layout so every aspect ratio works. */
 export class Hud {
-  private readonly logo: Phaser.GameObjects.Star;
+  private readonly logo: Phaser.GameObjects.Container;
   private readonly title: Phaser.GameObjects.Text;
-  private readonly subtitle: Phaser.GameObjects.Text;
-  private readonly prompt: Phaser.GameObjects.Text;
-  private readonly score: Phaser.GameObjects.Text;
-  private readonly time: Phaser.GameObjects.Text;
+  private readonly progress: Phaser.GameObjects.Text;
+  private readonly button: Phaser.GameObjects.Container;
+  private readonly buttonPlate: Phaser.GameObjects.Rectangle;
+  private readonly buttonLabel: Phaser.GameObjects.Text;
+  private readonly level: Phaser.GameObjects.Text;
+  private readonly moves: Phaser.GameObjects.Text;
+  private phase: Phase = "menu";
+  private values: HudValues = { cleared: 0, total: 0, level: 1, moves: 0 };
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly strings: Strings,
   ) {
     const text = (color: string, weight = "700") =>
@@ -24,72 +35,94 @@ export class Hud {
         .text(0, 0, "", { fontFamily: THEME.fontFamily, fontStyle: weight, color })
         .setOrigin(0.5)
         .setDepth(10);
-    // Built once at a fixed size and scaled in layout(): Phaser's Star does not update its size or
-    // origin when its radii change, so resizing it directly would make it orbit off-centre.
-    this.logo = scene.add
-      .star(0, 0, 5, LOGO_BASE_RADIUS * 0.45, LOGO_BASE_RADIUS, THEME.accent)
-      .setStrokeStyle(LOGO_BASE_RADIUS * 0.08, THEME.accentDeep)
-      .setDepth(10);
-    this.title = text(THEME.text, "800");
-    this.subtitle = text(THEME.textMuted, "600");
-    this.prompt = text(THEME.text, "700");
-    this.score = text(THEME.text, "800").setOrigin(0, 0);
-    this.time = text(THEME.text, "800").setOrigin(1, 0);
-
-    scene.tweens.add({ targets: this.logo, angle: 360, duration: 24_000, repeat: -1 });
-    scene.tweens.add({
-      targets: this.prompt,
-      alpha: { from: 1, to: 0.45 },
-      duration: 900,
-      yoyo: true,
-      repeat: -1,
-      ease: "Sine.easeInOut",
+    // Four tiles, one per colour of the board, suggesting the grid without drawing it twice.
+    this.logo = scene.add.container(0, 0).setDepth(10);
+    const tileColors = [THEME.mainBlock, THEME.blockA, THEME.blockB, THEME.goal];
+    tileColors.forEach((color, index) => {
+      const tile = scene.add
+        .rectangle((index % 2) * 46 - 23, Math.floor(index / 2) * 46 - 23, 38, 38, color)
+        .setOrigin(0.5);
+      this.logo.add(tile);
     });
+    this.logo.setAngle(-8);
+
+    this.buttonPlate = scene.add
+      .rectangle(0, 0, 100, 40, THEME.accent)
+      .setStrokeStyle(3, THEME.accentDeep)
+      .setOrigin(0.5);
+    this.buttonLabel = scene.add
+      .text(0, 0, "", { fontFamily: THEME.fontFamily, fontStyle: "800", color: THEME.boardText })
+      .setOrigin(0.5);
+    this.button = scene.add.container(0, 0, [this.buttonPlate, this.buttonLabel]).setDepth(10);
+
+    this.title = text(THEME.text, "800").setText(strings.title);
+    this.progress = text(THEME.textMuted, "600");
+    this.level = text(THEME.text, "800").setOrigin(0, 0);
+    this.moves = text(THEME.text, "800").setOrigin(1, 0);
   }
 
+  /**
+   * Places everything. The menu is stacked downwards from the title using measured text heights:
+   * fixed fractions of the screen collide at some aspect ratios, especially in Vietnamese.
+   */
   layout(width: number, height: number): void {
     const unit = Math.min(width, height);
     const margin = unit * 0.05;
-    const titleY = height * 0.34;
+    const gap = unit * 0.022;
+
+    this.title.setFontSize(fontSize(width, height, 0.1));
+    this.progress
+      .setFontSize(fontSize(width, height, 0.045))
+      .setText(this.strings.levelsCleared(this.values.cleared, this.values.total));
+    this.buttonLabel.setFontSize(fontSize(width, height, 0.05));
+    this.level.setFontSize(fontSize(width, height, 0.042));
+    this.moves.setFontSize(fontSize(width, height, 0.042));
+
+    const titleY = height * 0.36;
+    this.title.setPosition(width / 2, titleY);
+    this.progress.setPosition(
+      width / 2,
+      titleY + this.title.displayHeight / 2 + gap + this.progress.displayHeight / 2,
+    );
+
+    const logoSize = unit * 0.08;
     this.logo
-      .setScale((unit * 0.075) / LOGO_BASE_RADIUS)
-      .setPosition(width / 2, titleY - unit * 0.2);
-    this.title.setFontSize(fontSize(width, height, 0.11)).setPosition(width / 2, titleY);
-    this.subtitle.setFontSize(fontSize(width, height, 0.05)).setPosition(width / 2, height * 0.46);
-    this.prompt.setFontSize(fontSize(width, height, 0.055)).setPosition(width / 2, height * 0.64);
-    this.score.setFontSize(fontSize(width, height, 0.06)).setPosition(margin, margin);
-    this.time.setFontSize(fontSize(width, height, 0.06)).setPosition(width - margin, margin);
+      .setScale((logoSize * 2) / LOGO_BASE_RADIUS)
+      .setPosition(width / 2, titleY - this.title.displayHeight / 2 - gap - logoSize);
+
+    const buttonHeight = unit * 0.128;
+    this.buttonPlate.setSize(Math.min(width * 0.7, unit * 0.55), buttonHeight);
+    const afterProgress =
+      this.progress.y + this.progress.displayHeight / 2 + gap + buttonHeight / 2;
+    this.button.setPosition(width / 2, Math.max(height * 0.71, afterProgress));
+
+    this.level.setPosition(margin, margin);
+    this.moves.setPosition(width - margin, margin);
   }
 
-  show(phase: Phase, values: { score: number; best: number; newBest: boolean }): void {
-    const { strings } = this;
+  show(phase: Phase, values: HudValues): void {
+    this.phase = phase;
+    this.values = values;
     const playing = phase === "playing";
     this.logo.setVisible(!playing);
     this.title.setVisible(!playing);
-    this.subtitle.setVisible(!playing);
-    this.prompt.setVisible(!playing);
-    this.score.setVisible(playing);
-    this.time.setVisible(playing);
+    this.progress.setVisible(!playing);
+    this.button.setVisible(!playing);
+    this.level.setVisible(playing);
+    this.moves.setVisible(playing);
 
-    if (phase === "menu") {
-      this.title.setText(strings.title);
-      this.subtitle.setText(strings.best(values.best));
-      this.prompt.setText(strings.tapToPlay);
-    } else if (phase === "over") {
-      this.title.setText(values.newBest ? strings.newBest : strings.roundOver);
-      this.subtitle.setText(`${strings.score(values.score)}  ·  ${strings.best(values.best)}`);
-      this.prompt.setText(strings.tapToPlayAgain);
+    if (playing) {
+      this.level.setText(this.strings.level(values.level));
+      this.setMoves(values.moves);
     } else {
-      this.setScore(values.score);
+      this.progress.setText(this.strings.levelsCleared(values.cleared, values.total));
+      this.buttonLabel.setText(this.strings.play);
     }
+    this.layout(this.scene.scale.width, this.scene.scale.height);
   }
 
-  setScore(score: number): void {
-    this.score.setText(this.strings.score(score));
-  }
-
-  setTimeLeft(seconds: number): void {
-    this.time.setText(this.strings.timeLeft(seconds));
-    this.time.setColor(seconds <= 5 ? "#ff8a7a" : THEME.text);
+  setMoves(moves: number): void {
+    this.values = { ...this.values, moves };
+    this.moves.setText(this.strings.moves(moves));
   }
 }

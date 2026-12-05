@@ -1,10 +1,10 @@
 /**
- * Synthesizes the template's sound effect at boot, so the template ships no third-party audio.
- * Replace with licensed or generated assets in real games (see AGENTS.md, "Assets").
+ * Synthesizes the slide sound at boot, so the game ships no third-party audio.
+ * A short, soft thud with a click: the piece landing against a wall.
  */
-export function popSoundDataUri(): string {
+export function slideSoundDataUri(): string {
   const sampleRate = 22050;
-  const seconds = 0.12;
+  const seconds = 0.1;
   const samples = Math.floor(sampleRate * seconds);
   const buffer = new ArrayBuffer(44 + samples * 2);
   const view = new DataView(buffer);
@@ -28,9 +28,9 @@ export function popSoundDataUri(): string {
 
   for (let i = 0; i < samples; i++) {
     const t = i / sampleRate;
-    const frequency = 880 + 660 * (t / seconds); // rising chirp
-    const envelope = Math.exp(-t * 28);
-    const sample = Math.sin(2 * Math.PI * frequency * t) * envelope * 0.5;
+    const frequency = 320 - 120 * (t / seconds); // falling, like something coming to rest
+    const envelope = Math.exp(-t * 34);
+    const sample = Math.sin(2 * Math.PI * frequency * t) * envelope * 0.45;
     view.setInt16(44 + i * 2, Math.round(sample * 0x7fff), true);
   }
 
