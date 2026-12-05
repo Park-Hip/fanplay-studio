@@ -63,7 +63,7 @@ describe("factory next state machine", () => {
     expect(res.output).toContain("Issue: #6");
     expect(res.output).toContain("Owner tiếp theo: @Builder");
     expect(res.output).toContain("issue/6-tap-dot");
-    expect(res.output.trimEnd().endsWith("@Builder")).toBe(true);
+    expect(res.handoff.trimEnd().endsWith("@Builder")).toBe(true);
   });
 
   it("returns FIX_CI with failing job name and last 30 cleaned log lines when CI is red", async () => {
@@ -84,7 +84,7 @@ describe("factory next state machine", () => {
     expect(res.output).toContain("Verdict: FAIL    CI: đỏ");
     expect(res.output).toContain("failure line 45");
     expect(res.output).not.toContain("failure line 15");
-    expect(res.output.trimEnd().endsWith("@Builder")).toBe(true);
+    expect(res.handoff.trimEnd().endsWith("@Builder")).toBe(true);
   });
 
   it("returns REVIEW_PR when CI is green and latest SHA has no verdict (ignoring stale SHA)", async () => {
@@ -94,7 +94,7 @@ describe("factory next state machine", () => {
     expect(res.output).toContain("Owner tiếp theo: @Reviewer");
     expect(res.output).toContain("Verdict: BLOCKED    CI: xanh");
     expect(res.output).toContain("skills/review-pr.md");
-    expect(res.output.trimEnd().endsWith("@Reviewer")).toBe(true);
+    expect(res.handoff.trimEnd().endsWith("@Reviewer")).toBe(true);
   });
 
   it("returns FIX_REVIEW on 1st VERDICT: FAIL with link to the review comment", async () => {
@@ -103,7 +103,7 @@ describe("factory next state machine", () => {
     expect(res.decision.action).toBe("FIX_REVIEW");
     expect(res.output).toContain("Owner tiếp theo: @Builder");
     expect(res.output).toContain(`https://github.com/${REPO}/pull/11#issuecomment-1`);
-    expect(res.output.trimEnd().endsWith("@Builder")).toBe(true);
+    expect(res.handoff.trimEnd().endsWith("@Builder")).toBe(true);
   });
 
   it("transitions 2nd consecutive FAIL -> DIAGNOSE -> FIX_REVIEW (with DIAGNOSIS) -> ESCALATE_HUMAN", async () => {
@@ -122,7 +122,7 @@ describe("factory next state machine", () => {
     const postDiagnosisFix = await runNext("tap-dot");
     expect(postDiagnosisFix.decision.action).toBe("FIX_REVIEW");
     expect(postDiagnosisFix.output).toContain(`https://github.com/${REPO}/issues/5#issuecomment-3`);
-    expect(postDiagnosisFix.output.trimEnd().endsWith("@Builder")).toBe(true);
+    expect(postDiagnosisFix.handoff.trimEnd().endsWith("@Builder")).toBe(true);
 
     const thirdSha = "d".repeat(40);
     setupGithubMock({
@@ -147,7 +147,7 @@ describe("factory next state machine", () => {
     expect(res.decision.action).toBe("MERGE_PR");
     expect(res.output).toContain("Verdict: PASS    CI: xanh");
     expect(res.output).toContain("pnpm factory merge-pr 11 --apply");
-    expect(res.output.trimEnd().endsWith("@Chief")).toBe(true);
+    expect(res.handoff.trimEnd().endsWith("@Chief")).toBe(true);
   });
 
   it("returns ESCALATE_HUMAN for VERDICT: BLOCKED, invalid PR/test-gate, multiple PRs, or blocked deps", async () => {

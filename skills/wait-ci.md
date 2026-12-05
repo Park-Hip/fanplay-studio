@@ -1,14 +1,18 @@
 # Skill: wait-ci
 
-**Ai dùng:** Chief, sau mỗi tin bàn giao của Builder hoặc Reviewer (và ngay sau khi chia xong issue hoặc merge xong PR).
+**Ai dùng:** Chief, mỗi khi được đánh thức trong lúc làm một game: sau khi chia xong issue, khi Builder hoặc Reviewer trả kết quả về, và ngay sau khi merge xong PR.
 **Đầu vào:** `<slug>` của game.
-**Đầu ra:** CI (nếu đang chạy) đã hoàn tất trên SHA mới nhất, kèm `Action: <TRẠNG THÁI>` và khối tin bàn giao chuẩn để Chief chuyển bước tiếp theo.
+**Đầu ra:** CI (nếu đang chạy) đã hoàn tất trên SHA mới nhất, kèm `Action: <TRẠNG THÁI>`, khối tin bàn giao chuẩn, và (khi bước tiếp là của Builder hay Reviewer) tham số `coordinate_bots` dựng sẵn.
 
-## Vì sao dùng `pnpm factory next <slug>`
+## Vì sao dùng `pnpm factory next <slug>` và `coordinate_bots`
 
-Bot trong MausBot chỉ chạy khi có tin nhắn gọi, và GitHub không báo vào group khi CI xong.
-Ở luồng v0.2, toàn bộ việc kiểm cổng PR, chờ CI (polling mỗi 20 giây, tối đa 20 phút, không tốn token model), đọc `VERDICT:` / `DIAGNOSIS:` và ghép tên mention đúng được gói gọn trong một lệnh CLI duy nhất.
-Chief không tự chạy vòng lặp `gh pr checks` thủ công, không tự viết lại trạng thái CI và không gõ tay tên mention.
+Bot trong MausBot chỉ chạy khi được gọi, và GitHub không báo vào group khi CI xong.
+Toàn bộ việc kiểm cổng PR, chờ CI (polling mỗi 20 giây, tối đa 20 phút, không tốn token model), đọc `VERDICT:` / `DIAGNOSIS:` và dựng nội dung giao việc được gói trong một lệnh CLI.
+
+Chief giao việc bằng công cụ `coordinate_bots` của MausBot, không bằng @mention trong group.
+MausBot chỉ theo chuỗi @mention giữa các bot tối đa 3 lượt sau mỗi tin của người (`MAX_GROUP_HOPS` trong OpenMausBot 0.1.195), rồi dừng im lặng: một issue cần 5 lượt nên chuỗi @mention luôn kẹt giữa chừng.
+Việc giao qua `coordinate_bots` là một assignment bền (lưu trong `runtime.db`, chạy lại một lần nếu MausBot khởi động lại): brief được đăng vào group, câu trả lời cuối của Builder hay Reviewer tự quay về và đánh thức Chief trong cùng cuộc trò chuyện, không giới hạn số vòng.
+Chi tiết cơ chế: [runtime-contract.md](https://github.com/milind-soni/OpenMausBot/blob/main/docs/runtime-contract.md).
 
 ## Các bước
 
@@ -28,18 +32,27 @@ Chạy trong worktree `chief`.
 
    | Trạng thái       | Ý nghĩa                                                                               | Hành động của Chief                                                                                                    |
    | ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-   | `BUILD_ISSUE`    | Chưa có PR mở; có issue mở đã thoả mãn hết phụ thuộc                                  | Dán nguyên văn khối bàn giao vào group để gọi Builder                                                                  |
-   | `FIX_CI`         | PR qua cổng nhưng CI đỏ trên SHA mới nhất (đã đính kèm tên job và tối đa 30 dòng log) | Dán nguyên văn khối bàn giao vào group để trả Builder sửa CI                                                           |
-   | `REVIEW_PR`      | PR qua cổng và CI xanh trên SHA mới nhất, chưa có `VERDICT:` hợp lệ cho SHA đó        | Dán nguyên văn khối bàn giao vào group để gọi Reviewer chấm PR                                                         |
-   | `FIX_REVIEW`     | Có `VERDICT: FAIL` lần 1, hoặc đã có comment `DIAGNOSIS:` mới hơn lần `FAIL` trước đó | Dán nguyên văn khối bàn giao vào group để gọi Builder sửa                                                              |
-   | `DIAGNOSE`       | Cùng issue nhận ≥ 2 lần `VERDICT: FAIL` liên tiếp và chưa có `DIAGNOSIS:` mới hơn     | Dán nguyên văn khối bàn giao vào group để giao Reviewer chẩn đoán (`DIAGNOSIS:` trên issue)                            |
+   | `BUILD_ISSUE`    | Chưa có PR mở; có issue mở đã thoả mãn hết phụ thuộc                                  | Giao Builder bằng `coordinate_bots` (bước 3)                                                                           |
+   | `FIX_CI`         | PR qua cổng nhưng CI đỏ trên SHA mới nhất (đã đính kèm tên job và tối đa 30 dòng log) | Giao Builder sửa CI bằng `coordinate_bots` (bước 3)                                                                    |
+   | `REVIEW_PR`      | PR qua cổng và CI xanh trên SHA mới nhất, chưa có `VERDICT:` hợp lệ cho SHA đó        | Giao Reviewer chấm PR bằng `coordinate_bots` (bước 3)                                                                  |
+   | `FIX_REVIEW`     | Có `VERDICT: FAIL` lần 1, hoặc đã có comment `DIAGNOSIS:` mới hơn lần `FAIL` trước đó | Giao Builder sửa bằng `coordinate_bots` (bước 3)                                                                       |
+   | `DIAGNOSE`       | Cùng issue nhận ≥ 2 lần `VERDICT: FAIL` liên tiếp và chưa có `DIAGNOSIS:` mới hơn     | Giao Reviewer chẩn đoán (`DIAGNOSIS:` trên issue) bằng `coordinate_bots` (bước 3)                                      |
    | `MERGE_PR`       | PR qua cổng, CI xanh và có `VERDICT: PASS` hợp lệ trên đúng SHA mới nhất              | Không gửi khối này vào chat; chạy `pnpm factory merge-pr <pr> --apply` (`skills/merge-pr.md`) rồi chạy lại `next` ngay |
    | `SHIP_GAME`      | Mọi issue nhãn `game:<slug>` đã đóng và không còn PR mở vào `game/<slug>`             | Thực hiện ngay `skills/ship-game.md` trong cùng lượt, rồi gửi người link chơi thử + PR vào `main`                      |
-   | `ESCALATE_HUMAN` | Quá hạn chờ CI, PR vi phạm cổng, `VERDICT: BLOCKED`, hoặc sau `DIAGNOSIS:` vẫn `FAIL` | Dán nguyên văn khối bàn giao vào group để báo người vận hành quyết định                                                |
+   | `ESCALATE_HUMAN` | Quá hạn chờ CI, PR vi phạm cổng, `VERDICT: BLOCKED`, hoặc sau `DIAGNOSIS:` vẫn `FAIL` | Dán nguyên văn khối bàn giao vào group để báo người vận hành quyết định, rồi kết thúc lượt                             |
 
-3. Nguyên tắc chống sai sót khi gửi tin:
-   - Chỉ dán nguyên văn khối bàn giao (phần nằm sau dòng `Action: ...`) theo mẫu `AGENTS.md` mà lệnh đã in sẵn (tên mention lấy từ `FACTORY_CHIEF_MENTION`, `FACTORY_BUILDER_MENTION`, `FACTORY_REVIEWER_MENTION`).
-   - Không đọc code hay diff; không tự biên tập lại trạng thái CI hay gõ tay `@Builder` / `@Reviewer`.
+3. Giao việc cho Builder hoặc Reviewer:
+   - Dòng cuối của kết quả là một object JSON, ngay sau dòng `Giao việc: gọi coordinate_bots ...`.
+     Gọi công cụ `coordinate_bots` với **đúng** các trường đó (`bot_ids`, `reason`, `rework`, `done_when`, `message`), không thêm, bớt hay sửa chữ nào.
+   - Sau khi gọi, kết thúc lượt bằng một dòng ngắn trong group, ví dụ `Đã giao Reviewer chấm PR #46 @ a745fad.`, không gắn thẻ ai.
+     Kết quả của teammate sẽ tự đánh thức bạn; khi đó quay lại bước 1.
+   - Khi được đánh thức bằng kết quả của teammate, không tin lời kể trong kết quả: luôn chạy lại bước 1 để quyết định từ GitHub.
+   - Nếu `coordinate_bots` từ chối vì trùng việc đã giao (lần trước kết thúc mà không có kết quả trên GitHub), gọi lại đúng tham số đó với `"rework": true`.
+   - Nếu `coordinate_bots` từ chối vì lý do khác (hết ngân sách, quá độ sâu, không tìm thấy bot) hoặc công cụ không có: dán nguyên văn khối bàn giao (phần giữa dòng `Action: ...` và dòng `Giao việc`) vào group kèm nguyên văn lỗi, và báo người.
+
+4. Nguyên tắc chống sai sót:
+   - Không đọc code hay diff; không tự biên tập lại trạng thái CI, nội dung giao việc hay tên bot.
+   - Không gọi `close_thread` trong group.
 
 ## Dự phòng thủ công (chỉ cho PR ngoài luồng `game/<slug>`)
 
