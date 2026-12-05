@@ -79,7 +79,9 @@ Chạy trong worktree `review`.
 
    Nếu `VERDICT: FAIL`, giữ nguyên dòng 1 `VERDICT: FAIL` và dòng 2 `SHA: <sha>`, rồi liệt kê từng lỗi: ở đâu, tái hiện thế nào, bằng chứng gì (dòng code, tên ảnh, log).
 
-7. Báo Chief trong chat theo mẫu bàn giao trong `AGENTS.md`: số PR, verdict, SHA; tin kết thúc bằng `@Chief` (hoặc mention Chief của group).
+7. Kết thúc lượt bằng khối bàn giao theo mẫu trong `AGENTS.md`: số PR, verdict, SHA, link comment `VERDICT:`.
+   Việc Chief giao qua `coordinate_bots` thì câu trả lời tự quay về Chief: không gắn thẻ ai, không gọi `close_thread`.
+   Chỉ khi người gọi trực tiếp trong group mới kết thúc bằng `@Chief` (hoặc mention Chief của group).
 
 ---
 
@@ -128,4 +130,5 @@ Chạy trong worktree `review`.
 
    Lưu ý: trong lượt chẩn đoán, chỉ đăng `DIAGNOSIS:` trên issue, **không** đăng thêm comment `VERDICT: FAIL` mới trên PR (để `pnpm factory next <slug>` nhận ra `DIAGNOSIS:` mới hơn lần `FAIL` trước và chuyển sang `FIX_REVIEW` cho Builder).
 
-4. Bàn giao lại cho Chief theo mẫu bàn giao trong `AGENTS.md`: ghi link comment `DIAGNOSIS:` ở mục `Đã làm`, kết thúc bằng `@Chief` (hoặc mention Chief của group) để Chief chạy `pnpm factory next <slug>` giao Builder sửa.
+4. Kết thúc lượt bằng khối bàn giao theo mẫu trong `AGENTS.md`, ghi link comment `DIAGNOSIS:` ở mục `Đã làm`, theo đúng cách trả lời ở bước 7 của chế độ 1.
+   Chief sẽ chạy `pnpm factory next <slug>` để giao Builder sửa.

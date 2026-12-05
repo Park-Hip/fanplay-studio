@@ -25,7 +25,7 @@ Khi merge, GitHub đối chiếu lại SHA bằng `--match-head-commit`, xác nh
 ## Bước ngay sau khi merge hoặc khi bị chặn
 
 - **Merge và đóng issue thành công:** chạy ngay `pnpm factory next <slug>` trong cùng lượt:
-  - Còn issue mở đủ phụ thuộc (`BUILD_ISSUE`) → dán nguyên văn khối bàn giao của `next` để giao Builder issue tiếp theo.
+  - Còn issue mở đủ phụ thuộc (`BUILD_ISSUE`) → gọi `coordinate_bots` với đúng tham số JSON ở dòng `Giao việc` của `next` để giao Builder issue tiếp theo, rồi kết thúc lượt (`skills/wait-ci.md`).
   - Hết issue mở (`SHIP_GAME`) → thực hiện ngay `skills/ship-game.md`.
 - **PR đã merge nhưng bước đóng issue bị lỗi tạm thời:** chạy lại cùng lệnh `pnpm factory merge-pr <pr> --apply` để hoàn tất đóng issue, rồi chạy `pnpm factory next <slug>`.
 - **PR vừa có commit mới, CI chưa xong, thiếu verdict hoặc verdict `FAIL`:** chạy `pnpm factory next <slug>` để chờ CI và định tuyến đúng trạng thái (`REVIEW_PR`, `FIX_CI`, `FIX_REVIEW`, `DIAGNOSE` khi 2 lần `FAIL` liên tiếp, hoặc `ESCALATE_HUMAN` khi đã có `DIAGNOSIS:` mà vẫn `FAIL`).
