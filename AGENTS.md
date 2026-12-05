@@ -21,7 +21,9 @@ Vai trò cụ thể của từng bot nằm trong `bots/`, quy trình lặp lại
 ```sh
 pnpm install                                                                 # một lần, ở thư mục gốc
 pnpm factory new <slug> --title "<Tên game>"                                 # tạo games/<slug> từ template
-pnpm factory verify <slug|template>                                          # format, lint, typecheck, build, readiness, e2e → PASS / FAIL / BLOCKED
+pnpm factory verify <slug|template> [--timeout <sec>]                       # kiểm đầy đủ một lượt, có tiến độ; deadline mặc định 1200 giây
+pnpm factory verify-status <slug|template> [--json]                         # xem lượt verify hiện tại/gần nhất và đường dẫn log đầy đủ
+pnpm factory verify-stop <slug|template>                                    # hủy đúng lượt verify và chờ dọn cây tiến trình
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" --output <file>    # sinh body PR từ bản verify PASS (thêm --replaced-test "<cũ>=><mới>" nếu đổi test)
 pnpm factory pr-check <pr>                                                   # kiểm mẫu PR, phạm vi diff, cổng bảo vệ test và CI cho Reviewer
 pnpm factory merge-pr <pr> [--apply]                                         # kiểm đủ cổng + VERDICT: PASS rồi squash merge vào game/<slug>, đóng issue
