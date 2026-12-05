@@ -1,4 +1,5 @@
 import path from "node:path";
+import { existsSync } from "node:fs";
 import { hashDirectory, hashSources } from "./hash.ts";
 import { readVerifyReport, type VerifyReport } from "./verify.ts";
 import { UsageError } from "./workspace.ts";
@@ -8,6 +9,11 @@ import { UsageError } from "./workspace.ts";
  * verification is a PASS, and neither the sources nor `dist/` changed since.
  */
 export async function assertVerifiedBuild(dir: string, slug: string): Promise<VerifyReport> {
+  if (existsSync(path.join(dir, ".factory", "verify.lock"))) {
+    throw new UsageError(
+      `${slug} has an active or incomplete verify run. Check \`pnpm factory verify-status ${slug}\` before using a previous PASS.`,
+    );
+  }
   const report = await readVerifyReport(dir);
   if (!report)
     throw new UsageError(`No verification for ${slug}: run \`pnpm factory verify ${slug}\` first.`);

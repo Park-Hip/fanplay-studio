@@ -24,6 +24,7 @@ Chạy trong worktree `builder`.
    - Issue thiếu thông tin hay mâu thuẫn với BRIEF thì hỏi Chief, không đoán.
 
 2. Viết test trước trong `games/<slug>/e2e/gameplay.spec.ts`, đúng tên test mà issue nêu ở mục "Bằng chứng", rồi viết code cho test qua:
+   - Trong lúc sửa, chạy test liên quan để nhận phản hồi sớm; lượt `verify` đầy đủ ở bước 3 phải chạy trên commit cuối.
    - Dùng thời gian tất định `game.advance(ms)` cho các bước chờ thời gian trong E2E (không dùng `waitForTimeout` trong `e2e/`).
    - Đọc tham số test qua `E2EConfig` / `e2eNumber` có kiểu; **cấm ép kiểu (`as ...`) để lách `E2EConfig` hoặc `DebugState`** (Reviewer sẽ đánh `VERDICT: FAIL`).
    - Chỉ sửa trong `games/<slug>/` (và `pnpm-lock.yaml` nếu cần), không sửa file contract.
@@ -39,7 +40,17 @@ Chạy trong worktree `builder`.
    ```
 
    `verify` chạy đúng các kiểm tra của CI cho game: format, lint, typecheck, build, readiness, e2e.
-   Lệnh in mỗi bước một dòng và một bản tóm tắt; log đầy đủ ở `games/<slug>/.factory/verify-report.md`.
+   Lệnh in từng bước, số test E2E hoàn tất và thông báo tiến độ mỗi 15 giây.
+   Báo cáo kết quả ở `games/<slug>/.factory/verify-report.md`; log đầy đủ của từng lượt ở đường dẫn `Log` do `verify-status` in ra.
+   - Với tính năng hoặc sửa lỗi thông thường, một lượt `verify` PASS trên commit cuối là đủ.
+     Không chạy thêm để lấy "2 PASS liên tiếp" khi SHA và code không đổi, trừ khi issue yêu cầu hoặc đang điều tra lỗi chập chờn có bằng chứng cụ thể.
+   - Không nối `verify` qua `tail`, không khởi chạy lại chỉ vì công cụ hết thời gian chờ.
+     Dùng `pnpm factory verify-status <slug>` để xem lượt cũ và đọc log; tiếp tục theo dõi cùng phiên tiến trình nếu còn chạy.
+     Khi cần hủy, chạy `pnpm factory verify-stop <slug>` và chờ dọn xong trước khi chạy lại.
+     Không dùng `pkill` theo tên Vite, Playwright hoặc Chromium vì có thể dừng lượt của bot khác.
+   - Deadline mặc định cho toàn bộ lượt verify là 1200 giây.
+     Hủy hoặc hết deadline trả `BLOCKED`, không phải bằng chứng PASS.
+     Chỉ dùng `--timeout <sec>` khác mặc định khi có lý do cụ thể và ghi lý do trong bàn giao.
    - **Nếu là issue sửa test chập chờn (có mục `## Điều kiện tái hiện`):** phải tái hiện được lỗi ở đúng điều kiện tải đó trước khi sửa, sau khi sửa chạy qua ở **đúng điều kiện tải / song song đó với `--retries=0`** (cấm dùng `--workers=1` cho lỗi máy bận), **cộng thêm 3 lần `pnpm factory verify <slug>` liên tiếp đều PASS**.
    - Mở ảnh của test liên quan trong `games/<slug>/test-results/`, ở cả ba khung (`phone-portrait`, `desktop-landscape`, `square`). Chữ bị cắt, chồng nhau, lệch tâm, mất dấu tiếng Việt là lỗi dù test qua.
 

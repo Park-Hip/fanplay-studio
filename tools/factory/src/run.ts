@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { fork } from "node:child_process";
 import { createServer } from "node:net";
 
 export interface StepResult {
@@ -8,6 +8,16 @@ export interface StepResult {
   durationMs: number;
   /** Last lines of combined output, kept as evidence. */
   outputTail: string;
+  termination?: "cancelled" | "timeout";
+}
+
+export interface RunOptions {
+  quiet?: boolean;
+  env?: Record<string, string>;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  onOutput?: (text: string) => void;
+  onStart?: (pid: number) => void;
 }
 
 const TAIL_LINES = 40;
@@ -17,31 +27,82 @@ export function runStep(
   name: string,
   command: string,
   cwd: string,
-  options: { quiet?: boolean; env?: Record<string, string> } = {},
+  options: RunOptions = {},
 ): Promise<StepResult> {
   const started = Date.now();
+  if (options.signal?.aborted) {
+    return Promise.resolve({
+      name,
+      command,
+      exitCode: 130,
+      durationMs: 0,
+      outputTail: "",
+      termination: "cancelled",
+    });
+  }
   return new Promise((resolve) => {
     // Plain text: bots and reports read this output, and escape codes are noise to both.
-    const env = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", ...options.env };
-    const child = spawn(command, { cwd, shell: true, env });
+    const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: "1", ...options.env };
+    delete env.FORCE_COLOR;
+    const child = fork(
+      new URL("./step-worker.ts", import.meta.url),
+      [command, cwd, String(options.timeoutMs ?? 0)],
+      {
+        env,
+        execArgv: ["--import", import.meta.resolve("tsx")],
+        windowsHide: true,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe", "ipc"],
+      },
+    );
+    if (child.pid) options.onStart?.(child.pid);
     let output = "";
-    const collect = (chunk: Buffer) => {
+    let result: { exitCode: number; termination?: "cancelled" | "timeout" } | undefined;
+    const collect = (chunk: string | Buffer) => {
       const text = chunk.toString();
-      output += text;
+      output = `${output}${text}`
+        .split(/\r?\n/)
+        .slice(-TAIL_LINES - 1)
+        .join("\n");
+      options.onOutput?.(text);
       if (!options.quiet) process.stdout.write(text);
     };
-    child.stdout.on("data", collect);
-    child.stderr.on("data", collect);
+    const cancel = () => {
+      if (child.connected) child.send("cancel", () => undefined);
+    };
+    options.signal?.addEventListener("abort", cancel, { once: true });
+    if (options.signal?.aborted) cancel();
+    child.stdout?.on("data", collect);
+    child.stderr?.on("data", collect);
+    child.on(
+      "message",
+      (message: {
+        type: string;
+        text?: string;
+        exitCode?: number;
+        termination?: "cancelled" | "timeout";
+      }) => {
+        if (message.type === "output" && typeof message.text === "string") collect(message.text);
+        if (message.type === "result" && typeof message.exitCode === "number") {
+          result = {
+            exitCode: message.exitCode,
+            ...(message.termination ? { termination: message.termination } : {}),
+          };
+        }
+      },
+    );
     child.on("error", (error) => {
-      output += `\n${error.message}`;
+      collect(`\n${error.message}`);
     });
     child.on("close", (code) => {
+      options.signal?.removeEventListener("abort", cancel);
       resolve({
         name,
         command,
-        exitCode: code ?? 1,
+        exitCode: result?.exitCode ?? (code === 0 ? 1 : (code ?? 1)),
         durationMs: Date.now() - started,
         outputTail: output.trimEnd().split(/\r?\n/).slice(-TAIL_LINES).join("\n"),
+        ...(result?.termination ? { termination: result.termination } : {}),
       });
     });
   });

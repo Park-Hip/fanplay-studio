@@ -1,7 +1,11 @@
 export const USAGE = `Fanplay game factory
 
   pnpm factory new <slug> --title "<title>"   Create games/<slug> from the template
-  pnpm factory verify <slug|template>         Typecheck, build, readiness check, e2e → PASS/FAIL/BLOCKED
+  pnpm factory verify <slug|template> [--timeout <sec>]
+                                              Run all checks once, with live progress and a 1200s deadline
+  pnpm factory verify-status <slug|template> [--json]
+                                              Inspect the current or most recent verify run and its full log path
+  pnpm factory verify-stop <slug|template>     Cancel that target's run and wait for process cleanup
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory sync-contract <slug>           Copy the template's contract files into a game
