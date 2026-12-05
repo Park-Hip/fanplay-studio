@@ -1,6 +1,7 @@
 import { api, apiPages, repoName } from "./github.ts";
 import { pollCi, validateOpenPr } from "./next-ci.ts";
-import { formatHandoff, formatNextOutput } from "./next-format.ts";
+import { buildDispatch, formatNextOutput, type Dispatch } from "./next-dispatch.ts";
+import { formatHandoff } from "./next-format.ts";
 import {
   decideNextStep,
   mentionsFromEnv,
@@ -29,6 +30,7 @@ export interface NextResult {
   decision: NextDecision;
   mentions: Mentions;
   handoff: string;
+  dispatch: Dispatch | null;
   output: string;
 }
 
@@ -198,6 +200,7 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
   });
   const mentions = mentionsFromEnv(env);
   const handoff = formatHandoff(decision, mentions);
+  const dispatch = buildDispatch(decision, mentions);
   const output = formatNextOutput(decision, mentions);
-  return { decision, mentions, handoff, output };
+  return { decision, mentions, handoff, dispatch, output };
 }

@@ -16,7 +16,7 @@ export const USAGE = `Fanplay game factory
   pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
   pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
   pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]
-                                               Wait for CI if running and print the next handoff message
+                                               Wait for CI if running, print the next handoff and coordinate_bots dispatch
   pnpm factory report <slug> [--mausbot-log <path>] [--json]
                                                Generate metrics and cost Markdown tables for a game
 

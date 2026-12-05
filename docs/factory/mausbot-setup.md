@@ -78,6 +78,32 @@ Bot dùng Claude đọc `CLAUDE.md`, file này nạp `AGENTS.md`; bot dùng Code
 Trong group, bot khác chỉ đọc tin nhắn cuối của mỗi bot, nên mẫu bàn giao phải nằm trong tin nhắn cuối.
 Dừng một bot: `stop @Builder`; tiếp tục: `@Builder ...` hoặc `resume`.
 
+### Chief giao việc bằng `coordinate_bots`, không bằng @mention
+
+MausBot chỉ theo chuỗi @mention giữa các bot tối đa 3 lượt sau mỗi tin của người (`MAX_GROUP_HOPS = 3`, viết cứng trong OpenMausBot 0.1.195), rồi dừng mà không báo gì.
+Một issue cần 5 lượt bot (Chief → Builder → Chief → Reviewer → Chief merge), nên chuỗi @mention luôn kẹt ngay sau verdict của Reviewer.
+
+Vì vậy Chief giao từng bước bằng công cụ `coordinate_bots` của MausBot, với tham số do `pnpm factory next <slug>` dựng sẵn ở dòng `Giao việc`:
+
+- Brief được đăng vào group; Builder hoặc Reviewer chạy lượt của mình như một assignment của Chief.
+- Câu trả lời cuối của teammate tự quay về và đánh thức Chief trong cùng cuộc trò chuyện; Chief chạy lại `factory next` và giao bước tiếp.
+- Assignment được lưu bền (`runtime.db`): MausBot khởi động lại thì lượt dở của teammate chạy lại một lần, Chief vẫn chờ kết quả.
+- Giới hạn mặc định cho mỗi chuỗi việc: 24 lần giao và 48 lượt chạy tính từ lần có tiến triển gần nhất, tổng 300 lượt, dừng nếu 4 giờ không có tiến triển, và một lượt im lặng quá 20 phút bị coi là treo.
+  Một game 4 issue cần khoảng 20 đến 40 lượt.
+- `close_thread` không có `thread_id` sẽ đóng luồng group khi lượt kết thúc, và MausBot tự nhắc bot làm vậy khi "xong việc"; charter cấm mọi bot gọi nó trong group.
+
+Cơ chế chi tiết: [runtime-contract.md](https://github.com/milind-soni/OpenMausBot/blob/main/docs/runtime-contract.md) và [room-coordination.md](https://github.com/milind-soni/OpenMausBot/blob/main/docs/verification/room-coordination.md).
+
+Kiểm lần chạy đầu sau khi dán charter mới (một issue là đủ):
+
+| Kiểm                                            | Thấy được ở đâu                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| Chief gọi `coordinate_bots`, không gõ @mention  | Group hiện brief "Sent to Builder" (hoặc Reviewer) và chip lý do `<slug> ...`    |
+| Builder và Reviewer kết thúc bằng khối bàn giao | Câu trả lời cuối của họ trong group, không có `@Chief`                           |
+| Chief tự được đánh thức sau mỗi kết quả         | Chief chạy `pnpm factory next <slug>` mà không cần người nhắn                    |
+| Chuỗi đi qua merge sang issue kế tiếp           | PR được squash merge vào `game/<slug>`, issue đóng, Builder nhận issue tiếp theo |
+| Không bot nào đóng luồng group                  | Luồng game vẫn ở danh sách mặc định, không có ghi chú "closed"                   |
+
 ## 5. Việc đầu tiên
 
 Gửi cho Chief trong group:
@@ -88,21 +114,22 @@ Theo skills/new-game.md, gửi tôi BRIEF để duyệt trước khi chia issue.
 ```
 
 Chief gửi lại tóm tắt BRIEF (bảng tiêu chí có cột `Kiểm được thế nào`) kèm checklist duyệt BRIEF 5 câu.
-Sau khi bạn rà checklist và trả lời `"ok"`, Chief tự chạy tiếp: chia issue, gọi `pnpm factory next <slug>` để chờ CI và chuyển việc giữa Builder / Reviewer (kể cả chuyển Reviewer chẩn đoán `DIAGNOSIS:` nếu kẹt), squash merge từng PR vào `game/<slug>`, và cuối cùng gửi link chơi thử cùng PR vào `main`.
+Sau khi bạn rà checklist và trả lời `"ok"`, Chief tự chạy tiếp: chia issue, gọi `pnpm factory next <slug>` để chờ CI và giao việc cho Builder / Reviewer bằng `coordinate_bots` (kể cả giao Reviewer chẩn đoán `DIAGNOSIS:` nếu kẹt), squash merge từng PR vào `game/<slug>`, và cuối cùng gửi link chơi thử cùng PR vào `main`.
+Bạn chỉ cần nhắn lại khi Chief hỏi hoặc báo `ESCALATE_HUMAN`.
 
 ## 6. Biến môi trường cho `factory next`, `merge-pr` và bảo vệ nhánh
 
 Đặt các biến môi trường dưới đây trong môi trường chạy Chief (ví dụ file môi trường của dịch vụ MausBot hoặc profile shell khởi chạy Chief):
 
-| Biến                       | Mặc định     | Dùng ở lệnh        | Ý nghĩa                                                                                                           |
-| -------------------------- | ------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `FACTORY_CHIEF_LOGIN`      | _(bắt buộc)_ | `merge-pr --apply` | Login GitHub của Chief (quyền Write, không Admin, khác `FACTORY_REVIEWER_LOGIN`)                                  |
-| `FACTORY_REVIEWER_LOGIN`   | _(bắt buộc)_ | `merge-pr`, `next` | Login GitHub riêng của Reviewer (khác tác giả PR); dùng để nhận diện comment `VERDICT:` và `DIAGNOSIS:` hợp lệ    |
-| `FACTORY_CHIEF_MENTION`    | `@Chief`     | `next`             | Chuỗi mention đánh thức Chief trong group MausBot; đặt đúng tên hiển thị của bot Chief nếu khác `@Chief`          |
-| `FACTORY_BUILDER_MENTION`  | `@Builder`   | `next`             | Chuỗi mention đánh thức Builder trong group MausBot; đặt đúng tên hiển thị của bot Builder nếu khác `@Builder`    |
-| `FACTORY_REVIEWER_MENTION` | `@Reviewer`  | `next`             | Chuỗi mention đánh thức Reviewer trong group MausBot; đặt đúng tên hiển thị của bot Reviewer nếu khác `@Reviewer` |
-| `FACTORY_PREVIEW_DIR`      | _(tuỳ chọn)_ | `preview`          | Thư mục gốc của trang chơi thử tĩnh trên máy/VPS                                                                  |
-| `FACTORY_PREVIEW_URL`      | _(tuỳ chọn)_ | `preview`          | URL gốc của trang chơi thử để `preview` in dòng `Play: <url>`                                                     |
+| Biến                       | Mặc định     | Dùng ở lệnh        | Ý nghĩa                                                                                                            |
+| -------------------------- | ------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `FACTORY_CHIEF_LOGIN`      | _(bắt buộc)_ | `merge-pr --apply` | Login GitHub của Chief (quyền Write, không Admin, khác `FACTORY_REVIEWER_LOGIN`)                                   |
+| `FACTORY_REVIEWER_LOGIN`   | _(bắt buộc)_ | `merge-pr`, `next` | Login GitHub riêng của Reviewer (khác tác giả PR); dùng để nhận diện comment `VERDICT:` và `DIAGNOSIS:` hợp lệ     |
+| `FACTORY_CHIEF_MENTION`    | `@Chief`     | `next`             | Tên bot Chief trong group MausBot (có `@`); đặt đúng tên hiển thị nếu khác `@Chief`                                |
+| `FACTORY_BUILDER_MENTION`  | `@Builder`   | `next`             | Tên bot Builder (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Builder`   |
+| `FACTORY_REVIEWER_MENTION` | `@Reviewer`  | `next`             | Tên bot Reviewer (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Reviewer` |
+| `FACTORY_PREVIEW_DIR`      | _(tuỳ chọn)_ | `preview`          | Thư mục gốc của trang chơi thử tĩnh trên máy/VPS                                                                   |
+| `FACTORY_PREVIEW_URL`      | _(tuỳ chọn)_ | `preview`          | URL gốc của trang chơi thử để `preview` in dòng `Play: <url>`                                                      |
 
 Ví dụ cấu hình môi trường cho Chief:
 
@@ -114,7 +141,7 @@ export FACTORY_BUILDER_MENTION="@Builder"
 export FACTORY_REVIEWER_MENTION="@Reviewer"
 ```
 
-Nếu trong MausBot bạn đặt tên bot khác mặc định (ví dụ `@Builder Luna`), chỉ cần sửa `FACTORY_*_MENTION` tương ứng: `pnpm factory next <slug>` sẽ tự chèn đúng chuỗi mention vào dòng `Owner tiếp theo` và cuối dòng `Bước tiếp`, để Chief dán nguyên văn không bao giờ gõ lệch tên.
+Nếu trong MausBot bạn đặt tên bot khác mặc định (ví dụ `@Builder Luna`), chỉ cần sửa `FACTORY_*_MENTION` tương ứng: `pnpm factory next <slug>` sẽ tự điền đúng tên vào khối bàn giao và vào `bot_ids` của dòng `Giao việc` (ví dụ `["Builder Luna"]`), để Chief không bao giờ gõ lệch tên.
 
 Về tài khoản GitHub và ruleset:
 
