@@ -24,6 +24,12 @@ interface ColorSlideState {
   /** The on-screen result line on the cleared/win panel (moves and par). */
   resultText: string;
   levelsCleared: number;
+  /** Fewest moves each level was cleared in; 0 means never cleared. */
+  bestMoves1: number;
+  bestMoves2: number;
+  bestMoves3: number;
+  /** Levels cleared, mirrored for the Playables contract. */
+  bestScore: number;
   pieces: ({ id: string } & Point)[];
   goal: Point;
   cellSize: number;
@@ -228,4 +234,87 @@ test("clears each level", async ({ game }) => {
 
   // The "Play again" tap after the win restarts the campaign at level 1.
   expect((await state(game)).level).toBe(1);
+});
+
+test("restores progress", async ({ game }) => {
+  const level1 = LEVELS[0];
+  if (!level1) throw new Error("Expected level 1");
+  const saveCalls = async () =>
+    (await game.calls()).filter((call) => call.type === "saveData").length;
+  /** Replays level 1's optimal solution and waits for the save it triggers. */
+  const clearLevel1 = async () => {
+    for (const step of level1.solution) await slidePiece(game, step.piece, step.direction);
+    const cleared = await state(game);
+    expect(cleared.phase).toBe("cleared");
+    expect(cleared.moves).toBe(level1.par);
+  };
+  const seed = (bestMoves: number[]) => {
+    const cleared = bestMoves.filter((moves) => moves > 0).length;
+    return JSON.stringify({
+      v: 2,
+      d: { bestScore: cleared, levelsCleared: cleared, bestMoves },
+    });
+  };
+
+  // Nothing has been cleared yet: every record is 0, and opening the game saves nothing.
+  await game.open();
+  const fresh = await state(game);
+  expect(fresh.bestMoves1).toBe(0);
+  expect(fresh.bestMoves2).toBe(0);
+  expect(fresh.bestMoves3).toBe(0);
+  expect(fresh.levelsCleared).toBe(0);
+  expect(await saveCalls()).toBe(0);
+
+  // A first clear sets the level's record and persists the whole save.
+  await game.open<ColorSlideHooks>({ hooks: { game: { startLevel: 1 } } });
+  await clearLevel1();
+  await expect.poll(saveCalls).toBe(1);
+  const firstSave = await game.savedData();
+  // The persisted payload carries the version envelope and one record per level.
+  expect(firstSave).toContain('"v":2');
+  expect(firstSave).toContain(`"bestMoves":[${level1.par},0,0]`);
+
+  // Reopening restores the record and the cleared count from what was saved.
+  await game.open({ sdk: { savedData: firstSave } });
+  const reopened = await state(game);
+  expect(reopened.phase).toBe("menu");
+  expect(reopened.bestMoves1).toBe(level1.par);
+  expect(reopened.bestMoves2).toBe(0);
+  expect(reopened.levelsCleared).toBe(1);
+  expect(reopened.bestScore).toBe(1);
+
+  // A slower record already on file is replaced by this better run.
+  await game.open({
+    sdk: { savedData: seed([level1.par + 3, 0, 0]) },
+    hooks: { game: { startLevel: 1 } },
+  });
+  expect((await state(game)).bestMoves1).toBe(level1.par + 3);
+  const beforeBetter = await saveCalls();
+  await clearLevel1();
+  await expect.poll(saveCalls).toBe(beforeBetter + 1);
+  expect((await state(game)).bestMoves1).toBe(level1.par);
+
+  // A better record on file survives a slower run: the record only moves when it improves.
+  await game.open({ sdk: { savedData: seed([1, 0, 0]) }, hooks: { game: { startLevel: 1 } } });
+  expect((await state(game)).bestMoves1).toBe(1);
+  const beforeWorse = await saveCalls();
+  await clearLevel1();
+  expect((await state(game)).bestMoves1).toBe(1);
+  // No write: nothing improved, so the game does not touch the player's save.
+  expect(await saveCalls()).toBe(beforeWorse);
+
+  // Reopening again still shows the better record that was never overwritten.
+  await game.open({ sdk: { savedData: seed([1, 0, 0]) } });
+  expect((await state(game)).bestMoves1).toBe(1);
+  expect((await state(game)).levelsCleared).toBe(1);
+  await game.evidence("progress-restored");
+
+  // A version 1 save (no level records) migrates: bestScore survives, level progress starts empty.
+  const legacy = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
+  await game.open({ sdk: { savedData: legacy } });
+  const migrated = await state(game);
+  expect(migrated.phase).toBe("menu");
+  expect(migrated.bestScore).toBe(42);
+  expect(migrated.bestMoves1).toBe(0);
+  expect(migrated.levelsCleared).toBe(0);
 });
