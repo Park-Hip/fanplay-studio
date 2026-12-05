@@ -294,6 +294,15 @@ test("restores progress", async ({ game }) => {
   await expect.poll(saveCalls).toBe(beforeBetter + 1);
   expect((await state(game)).bestMoves1).toBe(level1.par);
 
+  // A version 1 save (no level records) migrates: bestScore survives, level progress starts empty.
+  const legacy = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
+  await game.open({ sdk: { savedData: legacy } });
+  const migrated = await state(game);
+  expect(migrated.phase).toBe("menu");
+  expect(migrated.bestScore).toBe(42);
+  expect(migrated.bestMoves1).toBe(0);
+  expect(migrated.levelsCleared).toBe(0);
+
   // A better record on file survives a slower run: the record only moves when it improves.
   await game.open({ sdk: { savedData: seed([1, 0, 0]) }, hooks: { game: { startLevel: 1 } } });
   expect((await state(game)).bestMoves1).toBe(1);
@@ -303,18 +312,11 @@ test("restores progress", async ({ game }) => {
   // No write: nothing improved, so the game does not touch the player's save.
   expect(await saveCalls()).toBe(beforeWorse);
 
-  // Reopening again still shows the better record that was never overwritten.
+  // Reopening shows the better record that was never overwritten, and the menu counts the clear.
   await game.open({ sdk: { savedData: seed([1, 0, 0]) } });
-  expect((await state(game)).bestMoves1).toBe(1);
-  expect((await state(game)).levelsCleared).toBe(1);
+  const restored = await state(game);
+  expect(restored.bestMoves1).toBe(1);
+  expect(restored.levelsCleared).toBe(1);
+  expect(restored.bestScore).toBe(1);
   await game.evidence("progress-restored");
-
-  // A version 1 save (no level records) migrates: bestScore survives, level progress starts empty.
-  const legacy = JSON.stringify({ v: 1, d: { bestScore: 42, roundsPlayed: 3 } });
-  await game.open({ sdk: { savedData: legacy } });
-  const migrated = await state(game);
-  expect(migrated.phase).toBe("menu");
-  expect(migrated.bestScore).toBe(42);
-  expect(migrated.bestMoves1).toBe(0);
-  expect(migrated.levelsCleared).toBe(0);
 });
