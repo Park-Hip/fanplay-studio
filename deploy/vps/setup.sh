@@ -10,9 +10,12 @@ set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/Park-Hip/fanplay-studio.git}"
 FACTORY_USER="${FACTORY_USER:-factory}"
-# Commits must carry the noreply email of the account that pushes them (parkhip-bot), so GitHub
-# can attribute them; each worktree adds a bot name. See docs/factory/spec-v0.1.md section 7.
+FACTORY_CHIEF_LOGIN="${FACTORY_CHIEF_LOGIN:-parkhip-bot}"
+FACTORY_REVIEWER_LOGIN="${FACTORY_REVIEWER_LOGIN:-parkhip-bot-junior}"
+# Commits must carry the noreply email of the account that pushes them, so GitHub can attribute
+# them; each worktree adds a bot name and Reviewer uses a separate GitHub identity.
 BOT_GIT_EMAIL="${BOT_GIT_EMAIL:-364377019+parkhip-bot@users.noreply.github.com}"
+REVIEWER_GIT_EMAIL="${REVIEWER_GIT_EMAIL:-364461973+parkhip-bot-junior@users.noreply.github.com}"
 FACTORY_HOME="/srv/fanplay"
 PREVIEW_DIR="$FACTORY_HOME/previews"
 NODE_MAJOR=24
@@ -68,11 +71,15 @@ chmod 755 "$FACTORY_HOME" "$PREVIEW_DIR"
 
 as_factory() { sudo -u "$FACTORY_USER" -H bash -lc "export COREPACK_ENABLE_DOWNLOAD_PROMPT=0; $*"; }
 
-log "Agent CLIs for $FACTORY_USER (Claude Code, Codex)"
-as_factory 'mkdir -p ~/.npm-global && npm config set prefix ~/.npm-global'
-as_factory 'grep -q npm-global ~/.profile || echo "export PATH=\$HOME/.npm-global/bin:\$PATH" >> ~/.profile'
+log "Agent CLIs and OpenMausBot for $FACTORY_USER (Claude Code, Codex, Command Code)"
+as_factory 'mkdir -p ~/.local/bin ~/.npm-global ~/.config/gh-reviewer && chmod 700 ~/.config/gh-reviewer && npm config set prefix ~/.npm-global'
+as_factory 'grep -q "\.npm-global/bin" ~/.profile || echo "export PATH=\$HOME/.npm-global/bin:\$PATH" >> ~/.profile'
+as_factory 'grep -q "\.local/bin" ~/.profile || sed -i "1i export PATH=\"\$HOME/.local/bin:\$PATH\"" ~/.profile'
 as_factory 'command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code'
+as_factory '[[ -d ~/.npm-global/lib/node_modules/@anthropic-ai/claude-agent-sdk ]] || npm install -g @anthropic-ai/claude-agent-sdk'
 as_factory 'command -v codex >/dev/null || npm install -g @openai/codex'
+as_factory 'command -v command-code >/dev/null || npm install -g command-code'
+as_factory 'command -v openmausbot >/dev/null || npm install -g openmausbot'
 
 log "Repository and worktrees"
 if [[ ! -d "$FACTORY_HOME/repo/.git" ]]; then
@@ -80,8 +87,9 @@ if [[ ! -d "$FACTORY_HOME/repo/.git" ]]; then
 fi
 as_factory "cd '$FACTORY_HOME/repo' && git fetch origin && pnpm install"
 # Chromium for Playwright, with the system libraries it needs (installed as root).
-(cd "$FACTORY_HOME/repo" && pnpm exec playwright install-deps chromium)
-as_factory "cd '$FACTORY_HOME/repo' && pnpm exec playwright install chromium"
+# @playwright/test lives in @fanplay/template-phaser rather than the workspace root.
+(cd "$FACTORY_HOME/repo" && pnpm --filter @fanplay/template-phaser exec playwright install-deps chromium)
+as_factory "cd '$FACTORY_HOME/repo' && pnpm --filter @fanplay/template-phaser exec playwright install chromium"
 for w in chief builder review; do
   if [[ ! -d "$FACTORY_HOME/worktrees/$w" ]]; then
     as_factory "cd '$FACTORY_HOME/repo' && git worktree add --detach '$FACTORY_HOME/worktrees/$w' origin/main"
@@ -89,24 +97,47 @@ for w in chief builder review; do
   as_factory "cd '$FACTORY_HOME/worktrees/$w' && pnpm install"
 done
 
-log "Git commit identity per bot"
-as_factory "git config --global user.name parkhip-bot && git config --global user.email '$BOT_GIT_EMAIL'"
+log "Git commit identity and Reviewer gh isolation"
+as_factory "git config --global user.name '$FACTORY_CHIEF_LOGIN' && git config --global user.email '$BOT_GIT_EMAIL'"
 as_factory "git -C '$FACTORY_HOME/repo' config extensions.worktreeConfig true"
 for pair in chief:Chief builder:Builder review:Reviewer; do
   w="${pair%%:*}"
+  email="$BOT_GIT_EMAIL"
+  [[ "$w" == "review" ]] && email="$REVIEWER_GIT_EMAIL"
   as_factory "git -C '$FACTORY_HOME/worktrees/$w' config --worktree user.name 'Fanplay ${pair#*:}'"
-  as_factory "git -C '$FACTORY_HOME/worktrees/$w' config --worktree user.email '$BOT_GIT_EMAIL'"
+  as_factory "git -C '$FACTORY_HOME/worktrees/$w' config --worktree user.email '$email'"
 done
+# Route gh calls from the review worktree to ~/.config/gh-reviewer regardless of bot engine.
+FACTORY_HOME_USER="$(eval echo "~$FACTORY_USER")"
+cat > "$FACTORY_HOME_USER/.local/bin/gh" <<EOF
+#!/usr/bin/env bash
+case "\$PWD" in
+  $FACTORY_HOME/worktrees/review|$FACTORY_HOME/worktrees/review/*)
+    export GH_CONFIG_DIR="\${GH_CONFIG_DIR:-\$HOME/.config/gh-reviewer}"
+    ;;
+esac
+exec /usr/bin/gh "\$@"
+EOF
+chown "$FACTORY_USER:$FACTORY_USER" "$FACTORY_HOME_USER/.local/bin/gh"
+chmod 755 "$FACTORY_HOME_USER/.local/bin/gh"
+as_factory "git -C '$FACTORY_HOME/worktrees/review' config --worktree credential.https://github.com.helper ''"
+as_factory "git -C '$FACTORY_HOME/worktrees/review' config --worktree --add credential.https://github.com.helper '!$FACTORY_HOME_USER/.local/bin/gh auth git-credential'"
 
-log "Preview environment for every bot"
+log "Factory v0.2 and preview environment for every bot"
 PUBLIC_IP="$(curl -fsS https://api.ipify.org || true)"
 PREVIEW_HOST="play.${PUBLIC_IP//./-}.sslip.io"
 cat > /etc/profile.d/fanplay.sh <<EOF
 export FACTORY_PREVIEW_DIR="$PREVIEW_DIR"
 export FACTORY_PREVIEW_URL="https://$PREVIEW_HOST"
+export FACTORY_CHIEF_LOGIN="$FACTORY_CHIEF_LOGIN"
+export FACTORY_REVIEWER_LOGIN="$FACTORY_REVIEWER_LOGIN"
+export FACTORY_CHIEF_MENTION="@Chief"
+export FACTORY_BUILDER_MENTION="@Builder"
+export FACTORY_REVIEWER_MENTION="@Reviewer"
 EOF
+chmod 644 /etc/profile.d/fanplay.sh
 
-log "Caddy site $PREVIEW_HOST"
+log "Caddy site $PREVIEW_HOST (shared via /etc/caddy/sites.d/*.caddy)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CADDYFILE_SRC="$SCRIPT_DIR/Caddyfile"
 [[ -f "$CADDYFILE_SRC" ]] || CADDYFILE_SRC="$FACTORY_HOME/repo/deploy/vps/Caddyfile"
@@ -122,7 +153,13 @@ PREVIEW_HASH=$PREVIEW_HASH
 EOF
   echo "$PREVIEW_PASSWORD" > /root/preview-password.txt
 fi
-cp "$CADDYFILE_SRC" /etc/caddy/Caddyfile
+mkdir -p /etc/caddy/sites.d
+cp "$CADDYFILE_SRC" /etc/caddy/sites.d/fanplay-preview.caddy
+if [[ ! -f /etc/caddy/Caddyfile ]]; then
+  printf 'import /etc/caddy/sites.d/*.caddy\n' > /etc/caddy/Caddyfile
+elif ! grep -qF 'import /etc/caddy/sites.d/*.caddy' /etc/caddy/Caddyfile; then
+  printf '\nimport /etc/caddy/sites.d/*.caddy\n' >> /etc/caddy/Caddyfile
+fi
 mkdir -p /etc/systemd/system/caddy.service.d
 cat > /etc/systemd/system/caddy.service.d/fanplay.conf <<'EOF'
 [Service]
@@ -140,10 +177,13 @@ ufw --force enable
 cat <<EOF
 
 Done. Previews: https://$PREVIEW_HOST/<slug>/  (user fanplay, password in /root/preview-password.txt)
+Note: also open TCP 80 and 443 in your cloud provider firewall (e.g. AWS Lightsail Networking).
 
 Next, as $FACTORY_USER (sudo -iu $FACTORY_USER), follow deploy/vps/README.md:
-  1. claude            sign in to Claude Code
-  2. codex login --device-auth
-  3. gh auth login     as the parkhip-bot account
-  4. npx openmausbot serve --tunnel, then pair your browser and the mentor's
+  1. claude                                                  # sign in to Claude Code
+  2. codex login --device-auth                               # sign in to Codex
+  3. cmd login && cmd config set --scope user image-vision enabled  # optional: Command Code (DeepSeek)
+  4. gh auth login && gh auth setup-git                      # as $FACTORY_CHIEF_LOGIN
+  5. GH_CONFIG_DIR=~/.config/gh-reviewer gh auth login       # as $FACTORY_REVIEWER_LOGIN
+  6. openmausbot account login && install mausbot.service    # see deploy/vps/README.md
 EOF
