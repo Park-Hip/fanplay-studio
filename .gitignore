@@ -10,3 +10,6 @@ test-results/
 coverage/
 .DS_Store
 Thumbs.db
+
+# Local state of agent CLIs (Command Code writes its taste profile here)
+.commandcode/
