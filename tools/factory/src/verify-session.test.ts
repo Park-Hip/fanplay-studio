@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { readVerifyStatus, startVerifySession, stopVerify } from "./verify-session.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
+import { hashDirectory, hashSources } from "./hash.ts";
 
 const sessions: ReturnType<typeof startVerifySession>[] = [];
 const dirs: string[] = [];
@@ -87,4 +88,22 @@ it("does not describe an abandoned verify as still running", async () => {
   );
   expect(readVerifyStatus(dir)?.state).toBe("BLOCKED");
   expect(readVerifyStatus(dir)?.reason).toContain("owner exited");
+});
+
+it("does not revive an older PASS after an incomplete verify releases its lock", async () => {
+  const dir = await fixture();
+  const session = startVerifySession(dir, "test", 10_000);
+  sessions.push(session);
+  await writeFile(
+    path.join(dir, ".factory/verify-report.json"),
+    JSON.stringify({
+      verdict: "PASS",
+      game: "test",
+      reason: null,
+      sourceHash: await hashSources(dir),
+      distHash: await hashDirectory(path.join(dir, "dist")),
+    }),
+  );
+  session.finish("BLOCKED", "Owner exited during preflight");
+  await expect(assertVerifiedBuild(dir, "test")).rejects.toThrow(/incomplete|BLOCKED/);
 });
