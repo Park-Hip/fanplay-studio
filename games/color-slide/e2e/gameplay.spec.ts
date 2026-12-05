@@ -4,6 +4,7 @@
  */
 import { expect, test, type GameDriver } from "./fixtures.ts";
 import { slidePieces, type Direction } from "../src/board.ts";
+import { stringsFor } from "../src/i18n.ts";
 import { LEVELS, type Level, type Piece } from "../src/levels.ts";
 
 interface ColorSlideHooks {
@@ -34,6 +35,10 @@ interface ColorSlideState {
   goal: Point;
   cellSize: number;
   boardOrigin: Point;
+  /** Every string the HUD currently shows, so the language test reads the real UI. */
+  texts: string[];
+  /** Centre of the on-screen restart button, in CSS pixels. */
+  restartButton: Point;
 }
 
 const state = (game: GameDriver) => game.gameState<ColorSlideState>();
@@ -319,4 +324,76 @@ test("restores progress", async ({ game }) => {
   expect(restored.levelsCleared).toBe(1);
   expect(restored.bestScore).toBe(1);
   await game.evidence("progress-restored");
+});
+
+test("restarts level", async ({ game }) => {
+  const level1 = LEVELS[0];
+  if (!level1) throw new Error("Expected level 1");
+  const startBoard = "RA../..../..../....";
+  // A record already on file, to prove a restart never touches the best-move records.
+  const saved = JSON.stringify({
+    v: 2,
+    d: { bestScore: 1, levelsCleared: 1, bestMoves: [5, 0, 0] },
+  });
+  await game.open<ColorSlideHooks>({
+    sdk: { savedData: saved },
+    hooks: { game: { startLevel: 1 } },
+  });
+
+  const start = await state(game);
+  expect(start.phase).toBe("playing");
+  expect(start.board).toBe(startBoard);
+  expect(start.moves).toBe(0);
+  expect(start.bestMoves1).toBe(5);
+
+  // One slide moves the piece and bumps the counter, so the state differs from the start.
+  await slide(game, 0, 0, "down");
+  const moved = await state(game);
+  expect(moved.moves).toBe(1);
+  expect(moved.board).toBe(".A../..../..../R...");
+
+  // The on-screen "Restart level" button puts the board back and zeroes the move counter.
+  await game.tap(moved.restartButton.x, moved.restartButton.y);
+  const restarted = await state(game);
+  expect(restarted.phase).toBe("playing");
+  expect(restarted.level).toBe(level1.id);
+  expect(restarted.board).toBe(startBoard);
+  expect(restarted.moves).toBe(0);
+  // The saved record is untouched by a restart.
+  expect(restarted.bestMoves1).toBe(5);
+  expect(restarted.levelsCleared).toBe(1);
+  await game.evidence("restarted-level");
+});
+
+test("vi", async ({ game }) => {
+  const vi = stringsFor("vi");
+  const level1 = LEVELS[0];
+  if (!level1) throw new Error("Expected level 1");
+
+  // The player's YouTube language is Vietnamese: the menu speaks Vietnamese.
+  await game.open({ sdk: { language: "vi-VN" } });
+  expect((await game.state()).language).toBe("vi");
+  const menu = await state(game);
+  expect(menu.texts).toContain(vi.title);
+  expect(menu.texts).toContain(vi.play);
+  expect(menu.texts).toContain(vi.levelsCleared(0, LEVELS.length));
+  await game.evidence("vi-menu");
+
+  // In play every label (level, moves, restart) has its Vietnamese wording.
+  await game.open<ColorSlideHooks>({
+    sdk: { language: "vi-VN" },
+    hooks: { game: { startLevel: 1 } },
+  });
+  const playing = await state(game);
+  expect(playing.texts).toContain(vi.level(level1.id, level1.par));
+  expect(playing.texts).toContain(vi.moves(0));
+  expect(playing.texts).toContain(vi.restart);
+  await game.evidence("vi-playing");
+
+  // The clear panel uses the Vietnamese moves/par wording too.
+  for (const step of level1.solution) await slidePiece(game, step.piece, step.direction);
+  const cleared = await state(game);
+  expect(cleared.phase).toBe("cleared");
+  expect(cleared.resultText).toContain(vi.clearedDetail(level1.par, level1.par));
+  await game.evidence("vi-cleared");
 });
