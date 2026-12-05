@@ -17,6 +17,12 @@ import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
 import {
+  formatVerifyStatus,
+  readVerifyStatus,
+  stopVerify,
+  VerifyBusyError,
+} from "./verify-session.ts";
+import {
   assertSlug,
   gameDir,
   listGames,
@@ -75,13 +81,29 @@ async function main(): Promise<number> {
       );
       return 0;
     }
-    case "verify": {
+    case "verify":
+    case "verify-status":
+    case "verify-stop": {
       if (target === undefined) throw new UsageError("Usage: pnpm factory verify <slug|template>");
       const isTemplate = target === "template";
       if (!isTemplate) assertSlug(target);
       const dir = isTemplate ? TEMPLATE_DIR : gameDir(target);
       if (!isTemplate) await readManifest(target);
-      const report = await verifyGame(dir, isTemplate ? "template" : target);
+      if (command !== "verify") {
+        const status = command === "verify-stop" ? await stopVerify(dir) : readVerifyStatus(dir);
+        console.log(
+          values.json === true
+            ? JSON.stringify(status ?? null, null, 2)
+            : formatVerifyStatus(status),
+        );
+        return status?.state === "BLOCKED" ? 3 : 0;
+      }
+      const timeout = values.timeout === undefined ? 1200 : Number(values.timeout);
+      if (!Number.isFinite(timeout) || timeout <= 0)
+        throw new UsageError("--timeout requires a positive number of seconds.");
+      const report = await verifyGame(dir, isTemplate ? "template" : target, {
+        timeoutMs: timeout * 1000,
+      });
       console.log(`\n${formatVerifySummary(report)}`);
       console.log(`Report: ${path.relative(ROOT, reportPath(dir, "md"))}`);
       return { PASS: 0, FAIL: 1, BLOCKED: 3 }[report.verdict];
@@ -235,7 +257,10 @@ main().then(
     process.exitCode = code;
   },
   (error: unknown) => {
-    if (error instanceof UsageError) {
+    if (error instanceof VerifyBusyError) {
+      console.error(error.message);
+      process.exitCode = 3;
+    } else if (error instanceof UsageError) {
       console.error(error.message);
       process.exitCode = 2;
     } else {

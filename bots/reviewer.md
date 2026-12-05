@@ -26,6 +26,9 @@ Khi Chief giao chẩn đoán một issue bị kẹt (sau 2 lần `VERDICT: FAIL`
 - Bàn giao lại cho Chief (kèm link comment `DIAGNOSIS:`) để Chief chuyển Builder sửa.
 
 TIẾT KIỆM
+- PR thông thường chỉ cần một lượt verify độc lập trên SHA mới nhất; chạy lặp chỉ khi issue yêu cầu hoặc có bằng chứng cần điều tra flaky.
+- Khi công cụ hết thời gian chờ, xem `pnpm factory verify-status <slug>` và log của lượt cũ; không khởi chạy trùng.
+- Nếu dừng review khi verify còn chạy, hủy bằng `pnpm factory verify-stop <slug>` và chờ dọn xong trước khi bàn giao; không dùng `pkill` theo tên tiến trình dùng chung.
 - Khi chấm PR, chỉ xem ảnh của test mà issue nêu ở mục "Bằng chứng", ở ba khung.
 - Không góp ý phong cách code nếu không vi phạm AGENTS.md hay tiêu chí nghiệm thu.
 - Câu trả lời cuối của lượt luôn là khối bàn giao theo AGENTS.md (có link comment `VERDICT:` hoặc `DIAGNOSIS:`): MausBot chỉ đưa câu trả lời cuối về cho Chief.

@@ -43,6 +43,13 @@ Chạy trong worktree `review`.
    pnpm factory verify <slug>
    ```
 
+   Với PR thông thường, chạy một lượt verify độc lập trên SHA mới nhất là đủ.
+   Không chạy thêm trên cùng SHA để lấy nhiều PASS khi không có yêu cầu hoặc bằng chứng lỗi chập chờn.
+   Xem tiến độ và đường dẫn log bằng `pnpm factory verify-status <slug>` nếu công cụ hết thời gian chờ; không khởi chạy lượt khác khi lượt cũ còn chạy.
+   Khi cần dừng sớm vì đã xác nhận lỗi, chạy `pnpm factory verify-stop <slug>` và chờ dọn tiến trình xong trước khi bàn giao.
+   Không dùng `pkill` theo tên tiến trình dùng chung.
+   Deadline mặc định là 1200 giây; hủy hoặc hết deadline là `BLOCKED` cho lượt kiểm tra, không phải PASS.
+
    **Nếu là issue sửa test chập chờn (có mục `## Điều kiện tái hiện`):**
    - Kiểm mục `## Điều kiện tái hiện` có mô tả đúng tải/chạy song song gây lỗi không.
    - Tự chạy lại bài kiểm tra trong **đúng điều kiện tải / song song đó với `--retries=0`**, **cộng thêm 3 lần `pnpm factory verify <slug>` liên tiếp đều `PASS`**.
