@@ -1,6 +1,6 @@
 # Chạy L0: người tự điều phối một game
 
-L0 là bậc đầu của thang tự động hoá trong [nghiên cứu factory tự động](../nghien-cuu/factory-tu-dong/README.md).
+L0 là bậc đầu của thang tự động hoá trong [nghiên cứu factory tự động](../research/automated-factory/README.md).
 Ở L0, người là Chief: giao từng bước cho agent, đọc mọi diff, tự chạy `verify`, và ghi lại mọi lần phải chen vào.
 Tài liệu này là checklist để làm theo trong lần chạy đầu (tuần 02-04/12/2026).
 
@@ -22,7 +22,7 @@ Tài liệu này là checklist để làm theo trong lần chạy đầu (tuần
 
 ## Trước khi bắt đầu
 
-- [ ] Kevin đã chốt 4 câu ở cuối [bản nghiên cứu](../nghien-cuu/factory-tu-dong/README.md#đầu-ra-tuần-này).
+- [ ] Kevin đã chốt 4 câu ở cuối [bản nghiên cứu](../research/automated-factory/README.md#đầu-ra-tuần-này).
       Câu 2 (cho sửa tooling đang đóng băng) quyết định có thêm hook chặn sửa contract hay không.
 - [ ] Chọn cơ chế và ghi rõ: game gốc là gì, lấy luật chơi nào, những gì là của mình.
 - [ ] Game đủ nhỏ: một vòng chơi cốt lõi dưới 30 giây, tối đa khoảng 8 tiêu chí nghiệm thu, cỡ game mẫu Star Catcher trong `templates/game-phaser/`.

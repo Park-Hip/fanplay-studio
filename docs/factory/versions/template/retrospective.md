@@ -1,9 +1,9 @@
 # Hồi cứu Factory vX.Y: <tên game>
 
 > Hồi cứu · <ngày>
-> Dữ liệu: [kế hoạch](ke-hoach.md), [nhật ký](nhat-ky.md), [báo cáo](bao-cao-<slug>.md), issue và PR trên GitHub.
+> Dữ liệu: [kế hoạch](plan.md), [nhật ký](intervention-log.md), [báo cáo](report-<slug>.md), issue và PR trên GitHub.
 
-<!-- Chép file này sang docs/factory/phien-ban/vX.Y/hoi-cuu.md rồi điền. -->
+<!-- Chép file này sang docs/factory/versions/vX.Y/retrospective.md rồi điền. -->
 
 **<Một câu kết luận quan trọng nhất của lần chạy.>**
 
@@ -13,7 +13,7 @@
 
 ## 1. Chỉ số
 
-Chép cột của phiên bản này vào [`chi-so.md`](../chi-so.md) cùng lúc.
+Chép cột của phiên bản này vào [`metrics.md`](../metrics.md) cùng lúc.
 
 | Chỉ số | vX.Y-1 | Đích vX.Y | Thực tế vX.Y | Đạt? |
 | ------ | ------ | --------- | ------------ | ---- |
@@ -38,9 +38,9 @@ Mỗi giả thuyết trong kế hoạch một dòng; không bỏ dòng nào, k�
 
 ## 4. Luật
 
-| Luật (ID trong `so-luat.md`) | Lần chạy này: đứng được / bị vượt / mới lộ ra | Bằng chứng | Đổi gì |
-| ---------------------------- | --------------------------------------------- | ---------- | ------ |
-|                              |                                               |            |        |
+| Luật (mã `R<số>` trong `rule-ledger.md`) | Lần chạy này: đứng được / bị vượt / mới lộ ra | Bằng chứng | Đổi gì |
+| ---------------------------------------- | --------------------------------------------- | ---------- | ------ |
+|                                          |                                               |            |        |
 
 ## 5. Đã làm đúng, phải giữ
 

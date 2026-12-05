@@ -24,23 +24,23 @@ Mỗi phiên bản thêm một cột "thực tế" và một cột "đích" cho 
 
 Những dòng này không có đích, nhưng cần để hiểu vì sao chỉ số chính đổi.
 
-| Mục                                   | v0.1 Tap Dot                                                                 | v0.2 Color Slide                        |
-| ------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| Game                                  | Một màn, một thao tác, ván 30 giây, chấm co lại theo thời gian thật          | Lưới 4x4 trượt khối, 3 màn, lưu tiến độ |
-| Issue kế hoạch / phát sinh            | 4 / 2                                                                        | 4 / chờ hồi cứu                         |
-| Tổng chi phí theo giá API             | 8,45 USD                                                                     | Chờ hồi cứu                             |
-| Chi phí mỗi issue                     | 1,41 USD                                                                     | Chờ hồi cứu                             |
-| Phút làm việc mỗi issue               | 51                                                                           | Chờ hồi cứu                             |
-| Tin nhắn ngoài kế hoạch mỗi issue     | 2,2                                                                          | Chờ hồi cứu                             |
-| Qua Reviewer ngay lần đầu             | 5/6                                                                          | Chờ hồi cứu                             |
-| Lượt chẩn đoán của bot (`DIAGNOSIS:`) | 0 (chưa có vai chẩn đoán)                                                    | Chờ hồi cứu                             |
-| Lượt CI                               | 13: 10 xanh, 2 đỏ, 1 khác                                                    | Chờ hồi cứu                             |
-| Hạn mức gói dùng cho game             | Builder khoảng 2% tuần; Claude chưa đo                                       | Chờ hồi cứu                             |
-| Máy chạy bot                          | Máy cá nhân                                                                  | Cần điền                                |
-| Model Chief / Builder / Reviewer      | Opus 5.5 / GPT-6-Luna / Sonnet 5.5                                           | Cần điền                                |
-| Tài khoản của bot                     | Dùng chung với người vận hành                                                | Cần điền                                |
-| Sự cố môi trường                      | GitHub sự cố 18 phút; máy tắt qua đêm, bot bị giữ                            | Cần điền                                |
-| Nguồn                                 | [case study](v0.1/case-study-tap-dot.md), [báo cáo](v0.1/bao-cao-tap-dot.md) | [kế hoạch](v0.2/ke-hoach.md)            |
+| Mục                                   | v0.1 Tap Dot                                                                | v0.2 Color Slide                        |
+| ------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
+| Game                                  | Một màn, một thao tác, ván 30 giây, chấm co lại theo thời gian thật         | Lưới 4x4 trượt khối, 3 màn, lưu tiến độ |
+| Issue kế hoạch / phát sinh            | 4 / 2                                                                       | 4 / chờ hồi cứu                         |
+| Tổng chi phí theo giá API             | 8,45 USD                                                                    | Chờ hồi cứu                             |
+| Chi phí mỗi issue                     | 1,41 USD                                                                    | Chờ hồi cứu                             |
+| Phút làm việc mỗi issue               | 51                                                                          | Chờ hồi cứu                             |
+| Tin nhắn ngoài kế hoạch mỗi issue     | 2,2                                                                         | Chờ hồi cứu                             |
+| Qua Reviewer ngay lần đầu             | 5/6                                                                         | Chờ hồi cứu                             |
+| Lượt chẩn đoán của bot (`DIAGNOSIS:`) | 0 (chưa có vai chẩn đoán)                                                   | Chờ hồi cứu                             |
+| Lượt CI                               | 13: 10 xanh, 2 đỏ, 1 khác                                                   | Chờ hồi cứu                             |
+| Hạn mức gói dùng cho game             | Builder khoảng 2% tuần; Claude chưa đo                                      | Chờ hồi cứu                             |
+| Máy chạy bot                          | Máy cá nhân                                                                 | Cần điền                                |
+| Model Chief / Builder / Reviewer      | Opus 5.5 / GPT-6-Luna / Sonnet 5.5                                          | Cần điền                                |
+| Tài khoản của bot                     | Dùng chung với người vận hành                                               | Cần điền                                |
+| Sự cố môi trường                      | GitHub sự cố 18 phút; máy tắt qua đêm, bot bị giữ                           | Cần điền                                |
+| Nguồn                                 | [case study](v0.1/case-study-tap-dot.md), [báo cáo](v0.1/report-tap-dot.md) | [kế hoạch](v0.2/plan.md)                |
 
 ## 3. Định nghĩa
 
@@ -54,7 +54,7 @@ Những dòng này không có đích, nhưng cần để hiểu vì sao chỉ s�
 | Test bị xoá hay làm yếu lọt qua công cụ | Test bị xoá, đổi thành `.skip`/`.only` hoặc làm yếu mà `pr-check` và `merge-pr` không chặn             | Hồi cứu, từ verdict của Reviewer                        |
 | Thời gian làm việc                      | Từ sự kiện GitHub đầu tiên tới PR vào `main`, trừ các khoảng nghỉ từ 60 phút trở lên                   | Báo cáo, phần "hoạt động" của dòng "Tổng thời gian"     |
 | Tỉ lệ chi phí của Chief                 | Chi phí các lượt của Chief chia tổng chi phí, theo giá API                                             | Báo cáo chạy kèm `--mausbot-log`, bảng chi phí theo bot |
-| Số liệu tự sinh bằng một lệnh           | Bảng thời gian, PR và chi phí ra từ `pnpm factory report` mà không phải đọc lại chat                   | Có file `bao-cao-<slug>.md` kèm phần chi phí            |
+| Số liệu tự sinh bằng một lệnh           | Bảng thời gian, PR và chi phí ra từ `pnpm factory report` mà không phải đọc lại chat                   | Có file `report-<slug>.md` kèm phần chi phí             |
 | Chi phí, phút, tin nhắn mỗi issue       | Chỉ số tương ứng chia tổng số issue đã đóng (kế hoạch cộng phát sinh), để so game khác cỡ              | Tính từ các dòng trên                                   |
 | Qua Reviewer ngay lần đầu               | PR việc nhận `VERDICT: PASS` ở lượt chấm đầu tiên                                                      | Báo cáo                                                 |
 | Lượt chẩn đoán của bot                  | Comment bắt đầu bằng `DIAGNOSIS:` trên issue hoặc PR; khác với "lần người tự chẩn đoán"                | Báo cáo                                                 |

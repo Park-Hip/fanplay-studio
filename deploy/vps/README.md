@@ -1,7 +1,7 @@
 # Factory trên VPS
 
 Một VPS chạy MausBot server và đội bot; người dùng (bạn và mentor) mở trình duyệt, không cài gì.
-Thiết kế và lý do chọn cách này: [spec v0.1](../../docs/factory/phien-ban/v0.1/ke-hoach.md).
+Thiết kế và lý do chọn cách này: [spec v0.1](../../docs/factory/versions/v0.1/plan.md).
 
 Trạng thái: viết trước khi có VPS; các lệnh MausBot lấy từ tài liệu chính thức nhưng chưa chạy thử.
 Chạy xong lần đầu thì sửa file này theo những gì thực sự xảy ra.

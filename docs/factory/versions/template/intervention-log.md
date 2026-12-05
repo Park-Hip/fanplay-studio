@@ -1,9 +1,9 @@
 # Nhật ký can thiệp: <slug>, Factory vX.Y
 
 > Nhật ký · bắt đầu <ngày giờ> · người ghi: <tên>
-> Kế hoạch: [vX.Y](ke-hoach.md)
+> Kế hoạch: [vX.Y](plan.md)
 
-<!-- Chép file này sang docs/factory/phien-ban/vX.Y/nhat-ky.md. Ghi ngay khi xảy ra; cột Loại và Khoá đề xuất điền sau cũng được. -->
+<!-- Chép file này sang docs/factory/versions/vX.Y/intervention-log.md. Ghi ngay khi xảy ra; cột Loại và Khoá đề xuất điền sau cũng được. -->
 
 ## Cách ghi
 

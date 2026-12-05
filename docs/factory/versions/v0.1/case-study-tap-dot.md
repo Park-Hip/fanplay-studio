@@ -309,7 +309,7 @@ Trang hạn mức của Claude chỉ cho số hiện tại, đã lẫn việc kh
 
 Fanplay Studio factory làm game YouTube Playables bằng đội ba bot AI.
 Chief chia việc, Builder làm từng việc, máy kiểm tra và Reviewer chấm từng bản sửa, người duyệt mô tả game và bản cuối.
-Luồng chi tiết ở [spec v0.1](ke-hoach.md); luật chung ở [`AGENTS.md`](../../../../AGENTS.md).
+Luồng chi tiết ở [spec v0.1](plan.md); luật chung ở [`AGENTS.md`](../../../../AGENTS.md).
 
 ## Nguồn
 

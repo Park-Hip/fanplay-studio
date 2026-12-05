@@ -1,7 +1,7 @@
 # Nhật ký can thiệp: color-slide, Factory v0.2
 
 > Nhật ký · bắt đầu 12:26 ngày 05/12/2026 (issue #42 mở) · người ghi: người vận hành
-> Kế hoạch: [v0.2](ke-hoach.md)
+> Kế hoạch: [v0.2](plan.md)
 > Lần này điền lại từ log chat MausBot sau khi chạy, vì khuôn nhật ký có sau khi game đã bắt đầu; từ v0.3 ghi ngay trong lúc chạy.
 
 ## Cách ghi

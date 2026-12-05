@@ -2,6 +2,7 @@
 
 Ngày: 2026-12-03.
 Trạng thái: mốc so sánh, không sửa nội dung; mọi luật ở đây đã được viết trước khi factory làm tay một game nào.
+Đã lỗi thời: charter và skill đã đổi nhiều sau v0.1, nhiều skill nhắc tới ở đây không còn; luật đang dùng nằm trong `AGENTS.md`, `bots/` và `skills/`, và được theo dõi trong [sổ luật](../rule-ledger.md).
 
 ## Vì sao có bảng này
 
@@ -25,7 +26,7 @@ git show charter-viet-truoc:bots/builder.md
   - **Công cụ**: lint, `pnpm factory verify`, `pnpm factory package` hoặc readiness check tự bắt khi vi phạm.
   - **Một phần**: công cụ bắt một phần, phần còn lại dựa vào bot tự giữ.
   - **Lời dặn**: chỉ nằm trong chữ; không có gì chặn nếu bot làm sai.
-- Hai nhóm "Nhóm chat Factory" trong `bots/README.md` và lộ trình trong `docs/factory/van-hanh.md` lặp lại các luật dưới đây nên không đánh số riêng.
+- Hai nhóm "Nhóm chat Factory" trong `bots/README.md` và lộ trình trong `docs/factory/operations.md` lặp lại các luật dưới đây nên không đánh số riêng.
 
 ## AGENTS.md
 

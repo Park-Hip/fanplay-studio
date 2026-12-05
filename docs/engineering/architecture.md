@@ -2,7 +2,7 @@
 
 ## Kiến trúc hệ thống theo đề xuất
 
-![Kiến trúc hệ thống](../assets/kien-truc-he-thong.jpg)
+![Kiến trúc hệ thống](../assets/system-architecture.jpg)
 
 | Hạng mục           | Đề xuất                                                                                                                                                               | Lý do                                                                                 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -15,7 +15,7 @@
 
 ## Những gì repo đã có
 
-Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/phien-ban/v0.1/ke-hoach.md), [kế hoạch v0.2](../factory/phien-ban/v0.2/ke-hoach.md) và [vận hành factory](../factory/van-hanh.md)).
+Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/versions/v0.1/plan.md), [kế hoạch v0.2](../factory/versions/v0.2/plan.md) và [vận hành factory](../factory/operations.md)).
 Repo là "nhà máy": mọi thứ bot cần để làm ra một game đạt chuẩn, và mọi kiểm tra để biết game đã đạt chưa.
 
 ```

@@ -1,7 +1,7 @@
 # Kế hoạch Factory v0.2 và danh sách issue
 
 > Kế hoạch triển khai · 2026-12-04
-> Cơ sở: [case study Tap Dot](../v0.1/case-study-tap-dot.md), [phân tích Tap Dot](../v0.1/hoi-cuu.md), [spec v0.1](../v0.1/ke-hoach.md).
+> Cơ sở: [case study Tap Dot](../v0.1/case-study-tap-dot.md), [phân tích Tap Dot](../v0.1/retrospective.md), [spec v0.1](../v0.1/plan.md).
 > Trạng thái: đã tạo 5 issue P0 trên GitHub (#22–#26); các issue P1/P2 chờ chốt hạ tầng VPS và kết quả P0.
 
 ## 1. Mục tiêu v0.2
@@ -29,9 +29,9 @@ Theo luật cứng trong [`AGENTS.md`](../../../../AGENTS.md), việc sửa `tem
 3. **Hạ tầng VPS (`V02-6`):** chốt nhà cung cấp VPS (Ubuntu 24.04, 4 vCPU, 8 GB RAM), tài khoản Claude/ChatGPT tách riêng cho bot, và việc giữ repo public hay chuyển private.
 4. **Đối chiếu số liệu v0.1:** xác nhận trong log chat ai là người gộp PR #16 (GitHub ghi `parkhip-bot`, [case study Tap Dot](../v0.1/case-study-tap-dot.md) ghi người gộp 5 việc đầu).
 
-## 3. Đối chiếu mốc `luat-viet-truoc.md` sau v0.1
+## 3. Đối chiếu mốc `rules-baseline.md` sau v0.1
 
-[Luật viết trước](../../luat-viet-truoc.md) giữ nguyên làm mốc bất biến tại nhãn `charter-viet-truoc`. Dưới đây là những thay đổi quan trọng nhất lộ ra sau Tap Dot:
+[Luật viết trước](../v0.1/rules-baseline.md) giữ nguyên làm mốc bất biến tại nhãn `charter-viet-truoc`. Dưới đây là những thay đổi quan trọng nhất lộ ra sau Tap Dot:
 
 | Nhóm luật                                 | Trạng thái ở mốc cũ (`charter-viet-truoc`) | Sau v0.1 (`tap-dot`)                                                                    | Khoá tiếp ở v0.2                                           |
 | ----------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -247,7 +247,7 @@ Chốt 4 câu hỏi mở
 - **Mục tiêu:** Kiểm chứng toàn bộ nâng cấp v0.2 bằng một game thật trên VPS và đo đủ 9 chỉ số so với Tap Dot.
 - **Phạm vi:** `games/<game-2>/`, báo cáo so sánh trong `docs/factory/`.
 - **Tiêu chí nghiệm thu:**
-  1. Giao ý tưởng cho Chief qua trình duyệt trên VPS (có thể dùng cơ chế game puzzle trượt màu như dự kiến ở [spec v0.1](../v0.1/ke-hoach.md), hoặc game cỡ Tap Dot để so trực tiếp trước).
+  1. Giao ý tưởng cho Chief qua trình duyệt trên VPS (có thể dùng cơ chế game puzzle trượt màu như dự kiến ở [spec v0.1](../v0.1/plan.md), hoặc game cỡ Tap Dot để so trực tiếp trước).
   2. Mọi issue đi qua PR có CI xanh, cổng `pr-check`/`merge-pr` và `VERDICT: PASS` trên đúng SHA, đúng danh tính bot.
   3. Xuất báo cáo bằng `pnpm factory report <slug>`, ghi lại phần trăm hạn mức gói Claude/ChatGPT trước và sau game trên tài khoản riêng của bot.
   4. Đối chiếu cả 9 chỉ số ở mục 1; nếu chỉ số "lần người tự chẩn đoán" > 1, phân tích nguyên nhân công cụ trước khi thêm luật vào charter.
@@ -286,7 +286,7 @@ Chốt 4 câu hỏi mở
 ## 6. Giả thuyết và cấu hình lần chạy
 
 Mục này viết bổ sung ngày 05/12/2026, khi game đo của v0.2 đã chạy, theo khuôn trong [vòng lặp phiên bản](../README.md).
-Giả thuyết rút từ mục 1 và mục 6 của [phân tích Tap Dot](../v0.1/hoi-cuu.md); không thêm giả thuyết mới sau khi đã thấy kết quả.
+Giả thuyết rút từ mục 1 và mục 6 của [phân tích Tap Dot](../v0.1/retrospective.md); không thêm giả thuyết mới sau khi đã thấy kết quả.
 
 ### Giả thuyết
 

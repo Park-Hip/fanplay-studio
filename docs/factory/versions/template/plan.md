@@ -1,21 +1,21 @@
 # Kế hoạch Factory vX.Y
 
 > Kế hoạch · <ngày>
-> Cơ sở: [hồi cứu vX.Y-1](../vX.Y-1/hoi-cuu.md), [bảng chỉ số](../chi-so.md), [sổ luật](../so-luat.md).
+> Cơ sở: [hồi cứu vX.Y-1](../vX.Y-1/retrospective.md), [bảng chỉ số](../metrics.md), [sổ luật](../rule-ledger.md).
 > Trạng thái: <nháp | đã chốt | đang chạy | đã đóng>
 
-<!-- Chép file này sang docs/factory/phien-ban/vX.Y/ke-hoach.md rồi điền. Xoá các ghi chú dạng này khi điền xong. -->
+<!-- Chép file này sang docs/factory/versions/vX.Y/plan.md rồi điền. Xoá các ghi chú dạng này khi điền xong. -->
 
 ## 1. Mục tiêu
 
 <Một hoặc hai câu: sau phiên bản này, factory làm được gì mà phiên bản trước chưa làm được.>
 
-| Chỉ số (định nghĩa trong `chi-so.md`) | vX.Y-1 thực tế | Đích vX.Y |
-| ------------------------------------- | -------------- | --------- |
-| Lần người tự chẩn đoán                |                |           |
-| Tin nhắn của người ngoài kế hoạch     |                |           |
-| Phút đứng im, không tính đêm          |                |           |
-| ...                                   |                |           |
+| Chỉ số (định nghĩa trong `metrics.md`) | vX.Y-1 thực tế | Đích vX.Y |
+| -------------------------------------- | -------------- | --------- |
+| Lần người tự chẩn đoán                 |                |           |
+| Tin nhắn của người ngoài kế hoạch      |                |           |
+| Phút đứng im, không tính đêm           |                |           |
+| ...                                    |                |           |
 
 ## 2. Giả thuyết
 
