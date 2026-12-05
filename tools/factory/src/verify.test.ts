@@ -27,6 +27,15 @@ function failedReport(): VerifyReport {
 }
 
 describe("formatVerifyReport", () => {
+  it("links the full log of the recorded run from the report directory", () => {
+    const text = formatVerifyReport({
+      ...failedReport(),
+      runId: "run-1",
+      log: ".factory/verify-runs/run-1.log",
+    });
+    expect(text).toContain("- Run: run-1");
+    expect(text).toContain("[.factory/verify-runs/run-1.log](verify-runs/run-1.log)");
+  });
   it("shows the verdict, the failing step's output and the evidence", () => {
     const text = formatVerifyReport(failedReport());
     expect(text).toContain("## Verify: cho-dem → FAIL");
