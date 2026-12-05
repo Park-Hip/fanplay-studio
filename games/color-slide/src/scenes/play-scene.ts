@@ -136,6 +136,11 @@ export class PlayScene extends Phaser.Scene {
 
     const pressed = this.pressed;
     this.pressed = null;
+    if (this.hud.restartHit(pointer.x, pointer.y)) {
+      // Restart the same level: board back to its start, moves to 0, records untouched.
+      this.startLevel(this.level);
+      return;
+    }
     if (!pressed) return;
 
     const minDistance = this.board.cellSize() * RULES.dragMinCellRatio;
@@ -210,6 +215,10 @@ export class PlayScene extends Phaser.Scene {
         board: boardString(this.level, this.pieces),
         // What the cleared panel actually shows, so a test catches a missing moves/par line.
         resultText: this.hud.resultText,
+        // Every string on screen, so the language test reads the real UI.
+        texts: this.hud.visibleTexts(),
+        // Centre of the restart button in CSS pixels, so tests can tap it.
+        restartButton: cssPoint(this.hud.restartButtonPoint()),
         levelsCleared: this.levelsCleared,
         // The contract reads bestScore; here it is the number of levels cleared.
         bestScore: this.save.bestScore,

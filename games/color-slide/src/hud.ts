@@ -23,6 +23,9 @@ export class Hud {
   private readonly button: Phaser.GameObjects.Container;
   private readonly buttonPlate: Phaser.GameObjects.Rectangle;
   private readonly buttonLabel: Phaser.GameObjects.Text;
+  private readonly restart: Phaser.GameObjects.Container;
+  private readonly restartPlate: Phaser.GameObjects.Rectangle;
+  private readonly restartLabel: Phaser.GameObjects.Text;
   private readonly level: Phaser.GameObjects.Text;
   private readonly moves: Phaser.GameObjects.Text;
   private readonly result: Phaser.GameObjects.Text;
@@ -59,6 +62,22 @@ export class Hud {
       .setOrigin(0.5);
     this.button = scene.add.container(0, 0, [this.buttonPlate, this.buttonLabel]).setDepth(10);
 
+    this.restartPlate = scene.add
+      .rectangle(0, 0, 100, 34, THEME.accentDeep)
+      .setStrokeStyle(2, THEME.accent)
+      .setOrigin(0.5);
+    this.restartLabel = scene.add
+      .text(0, 0, strings.restart, {
+        fontFamily: THEME.fontFamily,
+        fontStyle: "800",
+        color: THEME.boardText,
+      })
+      .setOrigin(0.5);
+    this.restart = scene.add
+      .container(0, 0, [this.restartPlate, this.restartLabel])
+      .setDepth(10)
+      .setVisible(false);
+
     this.title = text(THEME.text, "800").setText(strings.title);
     this.progress = text(THEME.textMuted, "600");
     this.level = text(THEME.text, "800").setOrigin(0, 0);
@@ -81,6 +100,7 @@ export class Hud {
       .setFontSize(fontSize(width, height, 0.045))
       .setText(this.strings.levelsCleared(this.values.cleared, this.values.total));
     this.buttonLabel.setFontSize(fontSize(width, height, 0.05));
+    this.restartLabel.setFontSize(fontSize(width, height, 0.04));
     this.level.setFontSize(fontSize(width, height, 0.042));
     this.moves.setFontSize(fontSize(width, height, 0.042));
     this.result.setFontSize(fontSize(width, height, 0.085));
@@ -100,6 +120,10 @@ export class Hud {
 
     const buttonHeight = unit * 0.128;
     this.buttonPlate.setSize(Math.min(width * 0.7, unit * 0.55), buttonHeight);
+
+    const restartHeight = unit * 0.09;
+    this.restartPlate.setSize(Math.min(width * 0.6, unit * 0.36), restartHeight);
+    this.restart.setPosition(width / 2, height - margin - restartHeight / 2);
 
     if (this.phase === "cleared") {
       const resultY = height * 0.4;
@@ -132,6 +156,7 @@ export class Hud {
     this.title.setVisible(menu);
     this.progress.setVisible(menu);
     this.button.setVisible(menu || cleared);
+    this.restart.setVisible(playing);
     this.level.setVisible(playing);
     this.moves.setVisible(playing);
     this.result.setVisible(cleared);
@@ -163,5 +188,36 @@ export class Hud {
   /** The on-screen result line (moves + par), for tests to check the UI actually shows it. */
   get resultText(): string {
     return this.detail.visible ? this.detail.text : "";
+  }
+
+  /** True when a pointer (Phaser screen pixels) is on the on-screen restart button. */
+  restartHit(x: number, y: number): boolean {
+    if (!this.restart.visible) return false;
+    return (
+      Math.abs(x - this.restart.x) <= this.restartPlate.width / 2 &&
+      Math.abs(y - this.restart.y) <= this.restartPlate.height / 2
+    );
+  }
+
+  /** Centre of the restart button in Phaser screen pixels, so tests can tap it. */
+  restartButtonPoint(): { x: number; y: number } {
+    return { x: this.restart.x, y: this.restart.y };
+  }
+
+  /** Every text string currently on screen, for the language test to read the real UI. */
+  visibleTexts(): string[] {
+    const items: { text: Phaser.GameObjects.Text; shown: boolean }[] = [
+      { text: this.title, shown: this.title.visible },
+      { text: this.progress, shown: this.progress.visible },
+      { text: this.level, shown: this.level.visible },
+      { text: this.moves, shown: this.moves.visible },
+      { text: this.result, shown: this.result.visible },
+      { text: this.detail, shown: this.detail.visible },
+      { text: this.buttonLabel, shown: this.button.visible },
+      { text: this.restartLabel, shown: this.restart.visible },
+    ];
+    return items
+      .filter((item) => item.shown && item.text.text !== "")
+      .map((item) => item.text.text);
   }
 }
