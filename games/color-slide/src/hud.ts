@@ -144,7 +144,7 @@ export class Hud {
       this.result.setText(values.won ? this.strings.wonTitle : this.strings.clearedTitle);
       this.detail.setText(
         values.won
-          ? this.strings.wonDetail(values.total, values.par)
+          ? this.strings.wonDetail(values.moves, values.par, values.total)
           : this.strings.clearedDetail(values.moves, values.par),
       );
       this.buttonLabel.setText(values.won ? this.strings.playAgain : this.strings.next);
@@ -158,5 +158,10 @@ export class Hud {
   setMoves(moves: number): void {
     this.values = { ...this.values, moves };
     this.moves.setText(this.strings.moves(moves));
+  }
+
+  /** The on-screen result line (moves + par), for tests to check the UI actually shows it. */
+  get resultText(): string {
+    return this.detail.visible ? this.detail.text : "";
   }
 }

@@ -13,7 +13,8 @@ const STRINGS = {
     clearedTitle: "Level clear!",
     clearedDetail: (moves: number, par: number) => `${moves} moves · par ${par}`,
     wonTitle: "All levels cleared!",
-    wonDetail: (total: number, par: number) => `${total} levels done · last par ${par}`,
+    wonDetail: (moves: number, par: number, total: number) =>
+      `${total} levels done · ${moves} moves · par ${par}`,
   },
   vi: {
     title: "Color Slide",
@@ -27,7 +28,8 @@ const STRINGS = {
     clearedTitle: "Qua màn!",
     clearedDetail: (moves: number, par: number) => `${moves} bước · chuẩn ${par}`,
     wonTitle: "Đã phá đảo!",
-    wonDetail: (total: number, par: number) => `Xong ${total} màn · màn cuối chuẩn ${par}`,
+    wonDetail: (moves: number, par: number, total: number) =>
+      `Xong ${total} màn · ${moves} bước · chuẩn ${par}`,
   },
 } satisfies Record<Language, unknown>;
 

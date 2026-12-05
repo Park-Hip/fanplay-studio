@@ -21,6 +21,8 @@ interface ColorSlideState {
   moves: number;
   par: number;
   board: string;
+  /** The on-screen result line on the cleared/win panel (moves and par). */
+  resultText: string;
   levelsCleared: number;
   pieces: ({ id: string } & Point)[];
   goal: Point;
@@ -206,6 +208,11 @@ test("clears each level", async ({ game }) => {
     expect(cleared.phase).toBe("cleared");
     expect(cleared.moves).toBe(level.par);
     expect(cleared.levelsCleared).toBe(index + 1);
+    // The panel must show the move count and par, on every level including the final win.
+    // Match the labelled move count (e.g. "6 moves"), not just a bare number: on an optimal
+    // run moves == par, so a bare digit check could pass even with the move count missing.
+    expect(cleared.resultText).toMatch(new RegExp(`${cleared.moves}\\s*moves`));
+    expect(cleared.resultText).toMatch(new RegExp(`par\\s*${cleared.par}`));
     await game.evidence(`level-${level.id}-cleared`);
 
     if (index === LEVELS.length - 1) {

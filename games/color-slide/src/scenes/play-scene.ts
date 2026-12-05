@@ -192,6 +192,8 @@ export class PlayScene extends Phaser.Scene {
         moves: this.moves,
         par: this.level.par,
         board: boardString(this.level, this.pieces),
+        // What the cleared panel actually shows, so a test catches a missing moves/par line.
+        resultText: this.hud.resultText,
         levelsCleared: this.levelsCleared,
         // The contract reads bestScore; here it is the number of levels cleared.
         bestScore: this.save.bestScore,
