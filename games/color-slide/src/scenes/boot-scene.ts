@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { popSoundDataUri } from "../audio.ts";
+import { slideSoundDataUri } from "../audio.ts";
 import { kit } from "../kit.ts";
 import { THEME } from "../theme.ts";
 import type { PlayData } from "./play-scene.ts";
@@ -20,7 +20,17 @@ export class BootScene extends Phaser.Scene {
     const barHeight = Math.max(4, unit * 0.012);
     const top = height * 0.5 + unit * 0.12;
 
-    this.add.star(width / 2, height / 2 - unit * 0.04, 5, unit * 0.045, unit * 0.11, THEME.accent);
+    const tileSize = unit * 0.07;
+    for (let i = 0; i < 4; i += 1) {
+      const color = [THEME.mainBlock, THEME.blockA, THEME.blockB, THEME.goal][i] ?? THEME.accent;
+      this.add.rectangle(
+        width / 2 + (i % 2 ? 1 : -1) * tileSize * 0.62,
+        height / 2 - unit * 0.04 + (i < 2 ? -1 : 1) * tileSize * 0.62,
+        tileSize,
+        tileSize,
+        color,
+      );
+    }
     this.add.rectangle(width / 2, top, barWidth, barHeight, THEME.backgroundGlow).setOrigin(0.5);
     const fill = this.add
       .rectangle((width - barWidth) / 2, top, 0, barHeight, THEME.accent)
@@ -33,7 +43,7 @@ export class BootScene extends Phaser.Scene {
       kit.lifecycle.firstFrameReady();
     });
 
-    this.load.audio("pop", popSoundDataUri());
+    this.load.audio("slide", slideSoundDataUri());
   }
 
   create(): void {
