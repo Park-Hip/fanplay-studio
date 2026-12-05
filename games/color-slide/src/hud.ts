@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import type { Strings } from "./i18n.ts";
 import { fontSize, THEME } from "./theme.ts";
 
-export type Phase = "menu" | "playing";
+export type Phase = "menu" | "playing" | "cleared";
 
 const LOGO_BASE_RADIUS = 100;
 
@@ -11,6 +11,8 @@ export interface HudValues {
   total: number;
   level: number;
   moves: number;
+  par: number;
+  won: boolean;
 }
 
 /** All on-screen text and the play button. Owns layout so every aspect ratio works. */
@@ -23,8 +25,10 @@ export class Hud {
   private readonly buttonLabel: Phaser.GameObjects.Text;
   private readonly level: Phaser.GameObjects.Text;
   private readonly moves: Phaser.GameObjects.Text;
+  private readonly result: Phaser.GameObjects.Text;
+  private readonly detail: Phaser.GameObjects.Text;
   private phase: Phase = "menu";
-  private values: HudValues = { cleared: 0, total: 0, level: 1, moves: 0 };
+  private values: HudValues = { cleared: 0, total: 0, level: 1, moves: 0, par: 0, won: false };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -59,10 +63,12 @@ export class Hud {
     this.progress = text(THEME.textMuted, "600");
     this.level = text(THEME.text, "800").setOrigin(0, 0);
     this.moves = text(THEME.text, "800").setOrigin(1, 0);
+    this.result = text(THEME.text, "800");
+    this.detail = text(THEME.textMuted, "700");
   }
 
   /**
-   * Places everything. The menu is stacked downwards from the title using measured text heights:
+   * Places everything. Screens are stacked downwards from the title using measured text heights:
    * fixed fractions of the screen collide at some aspect ratios, especially in Vietnamese.
    */
   layout(width: number, height: number): void {
@@ -77,6 +83,8 @@ export class Hud {
     this.buttonLabel.setFontSize(fontSize(width, height, 0.05));
     this.level.setFontSize(fontSize(width, height, 0.042));
     this.moves.setFontSize(fontSize(width, height, 0.042));
+    this.result.setFontSize(fontSize(width, height, 0.085));
+    this.detail.setFontSize(fontSize(width, height, 0.045));
 
     const titleY = height * 0.36;
     this.title.setPosition(width / 2, titleY);
@@ -92,9 +100,22 @@ export class Hud {
 
     const buttonHeight = unit * 0.128;
     this.buttonPlate.setSize(Math.min(width * 0.7, unit * 0.55), buttonHeight);
-    const afterProgress =
-      this.progress.y + this.progress.displayHeight / 2 + gap + buttonHeight / 2;
-    this.button.setPosition(width / 2, Math.max(height * 0.71, afterProgress));
+
+    if (this.phase === "cleared") {
+      const resultY = height * 0.4;
+      this.result.setPosition(width / 2, resultY);
+      this.detail.setPosition(
+        width / 2,
+        resultY + this.result.displayHeight / 2 + gap + this.detail.displayHeight / 2,
+      );
+      const afterDetail =
+        this.detail.y + this.detail.displayHeight / 2 + gap * 2 + buttonHeight / 2;
+      this.button.setPosition(width / 2, Math.max(height * 0.7, afterDetail));
+    } else {
+      const afterProgress =
+        this.progress.y + this.progress.displayHeight / 2 + gap + buttonHeight / 2;
+      this.button.setPosition(width / 2, Math.max(height * 0.71, afterProgress));
+    }
 
     this.level.setPosition(margin, margin);
     this.moves.setPosition(width - margin, margin);
@@ -103,17 +124,30 @@ export class Hud {
   show(phase: Phase, values: HudValues): void {
     this.phase = phase;
     this.values = values;
+    const menu = phase === "menu";
     const playing = phase === "playing";
-    this.logo.setVisible(!playing);
-    this.title.setVisible(!playing);
-    this.progress.setVisible(!playing);
-    this.button.setVisible(!playing);
+    const cleared = phase === "cleared";
+
+    this.logo.setVisible(menu);
+    this.title.setVisible(menu);
+    this.progress.setVisible(menu);
+    this.button.setVisible(menu || cleared);
     this.level.setVisible(playing);
     this.moves.setVisible(playing);
+    this.result.setVisible(cleared);
+    this.detail.setVisible(cleared);
 
     if (playing) {
-      this.level.setText(this.strings.level(values.level));
+      this.level.setText(this.strings.level(values.level, values.par));
       this.setMoves(values.moves);
+    } else if (cleared) {
+      this.result.setText(values.won ? this.strings.wonTitle : this.strings.clearedTitle);
+      this.detail.setText(
+        values.won
+          ? this.strings.wonDetail(values.total, values.par)
+          : this.strings.clearedDetail(values.moves, values.par),
+      );
+      this.buttonLabel.setText(values.won ? this.strings.playAgain : this.strings.next);
     } else {
       this.progress.setText(this.strings.levelsCleared(values.cleared, values.total));
       this.buttonLabel.setText(this.strings.play);

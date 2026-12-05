@@ -5,7 +5,7 @@ import { boardString, directionFromDrag, pieceAt, slidePieces } from "../board.t
 import { Hud } from "../hud.ts";
 import { stringsFor } from "../i18n.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
-import { levelByNumber, TOTAL_LEVELS, type Level, type Piece } from "../levels.ts";
+import { levelByNumber, LEVELS, TOTAL_LEVELS, type Level, type Piece } from "../levels.ts";
 import { e2eNumber, publishDebugState } from "../test-hooks.ts";
 import { RULES } from "../theme.ts";
 import { pixelRatio } from "../viewport.ts";
@@ -15,11 +15,12 @@ export interface PlayData {
   language: Language;
 }
 
-export type Phase = "menu" | "playing";
+export type Phase = "menu" | "playing" | "cleared";
 
 /**
  * Core loop: drag one piece; it slides until a wall or another piece stops it, and every slide
- * counts as one move. A slide the piece cannot make does not count.
+ * counts as one move. A slide the piece cannot make does not count. Landing the main piece on
+ * the goal clears the level; the next tap moves on, or shows the overall win after the last one.
  */
 export class PlayScene extends Phaser.Scene {
   private phase: Phase = "menu";
@@ -28,6 +29,8 @@ export class PlayScene extends Phaser.Scene {
   private level!: Level;
   private pieces: readonly Piece[] = [];
   private moves = 0;
+  /** Level ids cleared this session; `levelsCleared` is its size. */
+  private readonly clearedLevels = new Set<number>();
   private hud!: Hud;
   private board!: BoardView;
   private background!: Background;
@@ -75,17 +78,23 @@ export class PlayScene extends Phaser.Scene {
     this.background.layout(width, height);
     this.hud.layout(width, height);
     this.board.layout(width, height);
-    this.board.render(this.level, this.pieces);
+    if (this.phase !== "cleared") this.board.render(this.level, this.pieces);
   };
+
+  private get levelsCleared(): number {
+    return this.clearedLevels.size;
+  }
 
   private showMenu(): void {
     this.phase = "menu";
     this.board.setVisible(false);
     this.hud.show("menu", {
-      cleared: this.save.bestScore,
+      cleared: this.levelsCleared,
       total: TOTAL_LEVELS,
       level: this.level.id,
       moves: 0,
+      par: this.level.par,
+      won: false,
     });
   }
 
@@ -98,10 +107,12 @@ export class PlayScene extends Phaser.Scene {
     this.board.setVisible(true);
     this.board.render(level, this.pieces);
     this.hud.show("playing", {
-      cleared: this.save.bestScore,
+      cleared: this.levelsCleared,
       total: TOTAL_LEVELS,
       level: level.id,
       moves: 0,
+      par: level.par,
+      won: false,
     });
   }
 
@@ -117,6 +128,11 @@ export class PlayScene extends Phaser.Scene {
       this.startLevel(levelByNumber(1));
       return;
     }
+    if (this.phase === "cleared") {
+      this.advance();
+      return;
+    }
+
     const pressed = this.pressed;
     this.pressed = null;
     if (!pressed) return;
@@ -132,7 +148,34 @@ export class PlayScene extends Phaser.Scene {
     this.sound.play("slide");
     this.board.render(this.level, this.pieces);
     this.hud.setMoves(this.moves);
+
+    const mainPiece = this.pieces.find((piece) => piece.main);
+    if (mainPiece?.x === this.level.goal.x && mainPiece.y === this.level.goal.y) {
+      this.clearLevel();
+    }
   };
+
+  /** Freezes the game on the win and shows the result: moves, par, and the overall win at the end. */
+  private clearLevel(): void {
+    this.phase = "cleared";
+    this.clearedLevels.add(this.level.id);
+    const won = this.clearedLevels.size >= TOTAL_LEVELS;
+    this.board.setVisible(false);
+    this.hud.show("cleared", {
+      cleared: this.levelsCleared,
+      total: TOTAL_LEVELS,
+      level: this.level.id,
+      moves: this.moves,
+      par: this.level.par,
+      won,
+    });
+  }
+
+  /** After a clear: next level, or back to level 1 after the whole campaign is done. */
+  private advance(): void {
+    const next = this.level.id + 1;
+    this.startLevel(levelByNumber(next <= LEVELS.length ? next : 1));
+  }
 
   private publishDebugState(): void {
     const ratio = pixelRatio();
@@ -147,8 +190,9 @@ export class PlayScene extends Phaser.Scene {
         phase: this.phase,
         level: this.level.id,
         moves: this.moves,
+        par: this.level.par,
         board: boardString(this.level, this.pieces),
-        levelsCleared: this.save.bestScore,
+        levelsCleared: this.levelsCleared,
         // The contract reads bestScore; here it is the number of levels cleared.
         bestScore: this.save.bestScore,
         // CSS-pixel geometry, so tests can drag with real pointer events at any aspect ratio.

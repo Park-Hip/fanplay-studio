@@ -8,6 +8,8 @@ export const THEME = {
   mainBlock: 0xff5d6c,
   blockA: 0x4ea8de,
   blockB: 0xf2c14e,
+  blockC: 0xb58cf0,
+  blockD: 0x5ecf8b,
   accent: 0xffc83d,
   accentDeep: 0xf08a24,
   text: "#f4f6ff",
