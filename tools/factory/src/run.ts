@@ -49,7 +49,7 @@ export function runStep(
       [command, cwd, String(options.timeoutMs ?? 0)],
       {
         env,
-        execArgv: ["--import", import.meta.resolve("tsx")],
+        execArgv: ["--experimental-strip-types", "--disable-warning=ExperimentalWarning"],
         windowsHide: true,
         detached: true,
         stdio: ["ignore", "pipe", "pipe", "ipc"],

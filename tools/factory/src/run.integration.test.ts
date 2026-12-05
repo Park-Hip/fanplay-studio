@@ -115,9 +115,13 @@ it("reaps the preview after its owner is forcibly killed and leaves an unrelated
     ownerFile,
     `import { runStep } from ${JSON.stringify(new URL("./run.ts", import.meta.url).href)};\nawait runStep('e2e', ${JSON.stringify(orphan.command)}, ${JSON.stringify(orphan.dir)}, { quiet: true });\n`,
   );
-  const owner = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), ownerFile], {
-    stdio: "ignore",
-  });
+  const owner = spawn(
+    process.execPath,
+    ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", ownerFile],
+    {
+      stdio: "ignore",
+    },
+  );
   if (!owner.pid) throw new Error("Owner did not start");
   workers.push(owner.pid);
   try {
