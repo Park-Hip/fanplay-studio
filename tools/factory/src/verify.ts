@@ -6,6 +6,8 @@ import { hashDirectory, hashSources, listFiles } from "./hash.ts";
 import { checkQuarantineTarget, formatQuarantineReport } from "./quarantine.ts";
 import { capture, freePort, runStep, type StepResult } from "./run.ts";
 import { ROOT, TEMPLATE_DIR } from "./workspace.ts";
+import { trackStepProgress } from "./verify-progress.ts";
+import { startVerifySession } from "./verify-session.ts";
 
 export type Verdict = "PASS" | "FAIL" | "BLOCKED";
 
@@ -24,6 +26,8 @@ export interface VerifyReport {
   steps: StepResult[];
   /** Screenshots and other files a reviewer can open. */
   evidence: string[];
+  runId?: string;
+  log?: string;
 }
 
 interface Step {
@@ -66,7 +70,38 @@ export function reportPath(dir: string, extension: "json" | "md"): string {
   return path.join(dir, ".factory", `verify-report.${extension}`);
 }
 
-export async function verifyGame(dir: string, label: string): Promise<VerifyReport> {
+export async function verifyGame(
+  dir: string,
+  label: string,
+  options: { timeoutMs?: number } = {},
+): Promise<VerifyReport> {
+  const session = startVerifySession(dir, label, options.timeoutMs ?? 20 * 60_000);
+  let report: VerifyReport;
+  try {
+    report = await runVerification(dir, label, session);
+  } catch (error) {
+    session.finish("BLOCKED", String(error));
+    throw error;
+  }
+  if (session.signal.aborted && report.verdict !== "BLOCKED") {
+    report.verdict = "BLOCKED";
+    report.distHash = null;
+    report.reason = String(session.signal.reason);
+    await writeReport(dir, report);
+  }
+  session.finish(report.verdict, report.reason);
+  return report;
+}
+
+async function runVerification(
+  dir: string,
+  label: string,
+  session: ReturnType<typeof startVerifySession>,
+): Promise<VerifyReport> {
+  session.progress(`Verify ${label}: run ${session.status.id}; log ${session.status.log}`);
+  session.progress(
+    `Follow: pnpm factory verify-status ${label}; cancel: pnpm factory verify-stop ${label}`,
+  );
   const isTemplate = path.resolve(dir) === path.resolve(TEMPLATE_DIR);
   const base = {
     game: label,
@@ -74,11 +109,22 @@ export async function verifyGame(dir: string, label: string): Promise<VerifyRepo
     commit: (await capture("git rev-parse HEAD", ROOT)) ?? null,
     dirty: ((await capture(`git status --porcelain -- "${dir}"`, ROOT)) ?? "") !== "",
     sourceHash: await hashSources(dir),
+    runId: session.status.id,
+    log: path.relative(dir, session.status.log).split(path.sep).join("/"),
   };
 
   const steps: StepResult[] = [];
   let verdict: Verdict = "PASS";
   let reason: string | null = null;
+
+  await writeReport(dir, {
+    ...base,
+    verdict: "BLOCKED",
+    reason: "Verify is still running; no completed result for this run.",
+    steps: [],
+    distHash: null,
+    evidence: [],
+  });
 
   const drift = isTemplate ? [] : await checkContract(dir, TEMPLATE_DIR);
   const quarantine = await checkQuarantineTarget(
@@ -96,14 +142,46 @@ export async function verifyGame(dir: string, label: string): Promise<VerifyRepo
     reason = "Dependencies are not installed: run `pnpm install` at the repository root.";
   } else {
     for (const { name, command, cwd } of stepsFor(dir)) {
-      // One line per step: bots read this output on every run, so the full logs stay in the report.
-      process.stdout.write(`▶ ${name}: ${command} … `);
+      session.step(name);
+      session.progress(`▶ ${name}: ${command}`);
       const env = name === "e2e" ? { FANPLAY_E2E_PORT: String(await freePort()) } : {};
-      const step = await runStep(name, command, cwd === "root" ? ROOT : dir, { quiet: true, env });
-      console.log(
-        `${step.exitCode === 0 ? "ok" : `exit ${step.exitCode}`} (${seconds(step.durationMs)})`,
+      const progress = trackStepProgress(name, (line) => {
+        session.progress(line);
+      });
+      const heartbeat = setInterval(() => {
+        progress.heartbeat();
+      }, 15_000);
+      let step: StepResult;
+      try {
+        step = await runStep(name, command, cwd === "root" ? ROOT : dir, {
+          quiet: true,
+          env,
+          signal: session.signal,
+          onStart(pid) {
+            session.worker(pid);
+          },
+          onOutput(text) {
+            progress.output(text);
+            session.output(text, progress.tests());
+          },
+        });
+      } finally {
+        clearInterval(heartbeat);
+        session.worker(null);
+      }
+      session.progress(
+        `[${name}] ` +
+          `${step.exitCode === 0 ? "ok" : `exit ${step.exitCode}`} (${seconds(step.durationMs)})`,
       );
       steps.push(step);
+      if (session.signal.aborted) {
+        verdict = "BLOCKED";
+        reason =
+          session.signal.reason instanceof Error
+            ? session.signal.reason.message
+            : "Verify cancelled.";
+        break;
+      }
       if (step.exitCode !== 0) {
         const blocked = BLOCKED_PATTERNS.find(([pattern]) => pattern.test(step.outputTail));
         verdict = blocked ? "BLOCKED" : "FAIL";
@@ -129,10 +207,20 @@ export async function verifyGame(dir: string, label: string): Promise<VerifyRepo
     steps,
     evidence,
   };
+  if (session.signal.aborted) {
+    report.verdict = "BLOCKED";
+    report.distHash = null;
+    report.reason =
+      session.signal.reason instanceof Error ? session.signal.reason.message : "Verify cancelled.";
+  }
+  await writeReport(dir, report);
+  return report;
+}
+
+async function writeReport(dir: string, report: VerifyReport): Promise<void> {
   await mkdir(path.join(dir, ".factory"), { recursive: true });
   await writeFile(reportPath(dir, "json"), `${JSON.stringify(report, null, 2)}\n`);
   await writeFile(reportPath(dir, "md"), formatVerifyReport(report));
-  return report;
 }
 
 export async function readVerifyReport(dir: string): Promise<VerifyReport | undefined> {
@@ -150,6 +238,10 @@ export function formatVerifyReport(report: VerifyReport): string {
     `- Source hash: ${report.sourceHash.slice(0, 12)}`,
     `- Dist hash: ${report.distHash?.slice(0, 12) ?? "none"}`,
     `- Verified at: ${report.verifiedAt}`,
+    ...(report.runId ? [`- Run: ${report.runId}`] : []),
+    ...(report.log
+      ? [`- Full log: [${report.log}](${report.log.replace(/^\.factory\//, "")})`]
+      : []),
     "",
     "| Step | Command | Exit | Time |",
     "|-|-|-|-|",

@@ -22,6 +22,9 @@ LÀM TỐT LÀ
 - Giữ nguyên các test đang có trong e2e/gameplay.spec.ts (cổng `pr-check` và `merge-pr` tự động so danh sách tên test); chỉ khi thay test mẫu ở issue 1 hoặc đổi tên test theo yêu cầu rõ của issue mới khai báo `--replaced-test "<tên cũ>=><tên mới>"` trong `pnpm factory pr-body`.
 - Với issue sửa test chập chờn: tái hiện ở đúng điều kiện tải nêu trong "Điều kiện tái hiện", chứng minh với `--retries=0` ở đúng điều kiện đó cộng 3 lần `pnpm factory verify <slug>` liên tiếp PASS.
 - `pnpm factory verify <slug>` PASS trên commit sẽ push; `pnpm factory pr-body` sinh body cho đúng SHA đó.
+- Việc thông thường chỉ cần một lượt verify PASS trên commit cuối; không tự chạy thêm để lấy "2 PASS liên tiếp" trên cùng SHA.
+- Verify có tiến độ và log riêng từng lượt; công cụ hết thời gian chờ thì xem `pnpm factory verify-status <slug>`, không khởi chạy trùng.
+- Hủy bằng `pnpm factory verify-stop <slug>` và chờ dọn xong; không dùng `pkill` theo tên Vite, Playwright hay Chromium.
 - Tự xem ảnh của test liên quan ở ba khung; chữ cắt, chồng, lệch tâm, mất dấu tiếng Việt là lỗi.
 - Push xong thì kết thúc lượt ngay bằng khối bàn giao theo AGENTS.md, có SHA đầy đủ mới nhất và "CI: đang chạy"; Chief chạy `pnpm factory next <slug>` để chờ CI.
 - Câu trả lời cuối của lượt luôn là khối bàn giao, kể cả khi hỏi hay báo lỗi (`Verdict: BLOCKED` kèm lý do): MausBot chỉ đưa câu trả lời cuối về cho Chief.
