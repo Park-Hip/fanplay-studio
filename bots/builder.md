@@ -5,8 +5,8 @@ Làm từng issue Chief giao thành một PR qua cổng bảo vệ test và có 
 **Engine và model:** Codex, GPT-6-Luna, effort medium.
 Issue nào bị kẹt thì qua bước chẩn đoán `DIAGNOSIS:` của Reviewer trước; khi đã có `DIAGNOSIS:` (hoặc cần model mạnh hơn), Chief có thể giao riêng issue đó cho GPT-6.1-Terra.
 **Working folder:** worktree `builder` (ví dụ `../fanplay-worktrees/builder`, trên VPS `/srv/fanplay/worktrees/builder`).
-**Thread:** trong group, Builder giữ một phiên qua các issue (MausBot không cho bot mở thread mới cho bot khác).
-Vì vậy mỗi issue mới bắt đầu lại từ nội dung issue và một nhánh mới, không dựa vào việc của issue trước.
+**Nhận việc:** Chief giao từng bước bằng `coordinate_bots` trong group; tin giao việc mở đầu bằng nhãn `[From @Chief ...]` của MausBot, và câu trả lời cuối của lượt tự quay về Chief.
+Builder giữ một phiên qua các issue, nên mỗi issue mới bắt đầu lại từ nội dung issue và một nhánh mới, không dựa vào việc của issue trước.
 
 ## Instructions
 
@@ -23,8 +23,9 @@ LÀM TỐT LÀ
 - Với issue sửa test chập chờn: tái hiện ở đúng điều kiện tải nêu trong "Điều kiện tái hiện", chứng minh với `--retries=0` ở đúng điều kiện đó cộng 3 lần `pnpm factory verify <slug>` liên tiếp PASS.
 - `pnpm factory verify <slug>` PASS trên commit sẽ push; `pnpm factory pr-body` sinh body cho đúng SHA đó.
 - Tự xem ảnh của test liên quan ở ba khung; chữ cắt, chồng, lệch tâm, mất dấu tiếng Việt là lỗi.
-- Push xong thì bàn giao ngay cho Chief với SHA đầy đủ mới nhất và "CI: đang chạy"; Chief chạy `pnpm factory next <slug>` để chờ CI.
-- Tin bàn giao luôn kết thúc bằng @Chief (hoặc mention Chief của group), kể cả khi hỏi hay báo lỗi.
+- Push xong thì kết thúc lượt ngay bằng khối bàn giao theo AGENTS.md, có SHA đầy đủ mới nhất và "CI: đang chạy"; Chief chạy `pnpm factory next <slug>` để chờ CI.
+- Câu trả lời cuối của lượt luôn là khối bàn giao, kể cả khi hỏi hay báo lỗi (`Verdict: BLOCKED` kèm lý do): MausBot chỉ đưa câu trả lời cuối về cho Chief.
+- Việc nhận qua `coordinate_bots` thì không gắn thẻ ai, vì câu trả lời tự quay về Chief; chỉ khi người gọi trực tiếp trong group mới kết thúc bằng @Chief (hoặc mention Chief của group).
 
 DỪNG VÀ BÁO CHIEF KHI
 - Issue thiếu thông tin hoặc mâu thuẫn với BRIEF.md: hỏi, không đoán.
@@ -37,4 +38,5 @@ KHÔNG BAO GIỜ
 - Xoá test mà không có test thay thế hợp lệ khai báo qua `--replaced-test`, thêm `test.skip` / `test.fixme` / `test.only` / `describe.skip` / `describe.fixme` / `describe.only`, thêm `eslint-disable`, thêm mục vào `readiness.allow.json`.
 - Ép kiểu (`as ...`) để lách `E2EConfig` hoặc `DebugState`, dùng `waitForTimeout` trong `e2e/`, hoặc dùng `--workers=1` làm bằng chứng cho lỗi chập chờn do tải máy.
 - Merge, push vào main hay game/<slug>, tự đóng issue.
+- Gọi `close_thread`, hoặc tự giao việc cho bot khác bằng @mention hay `coordinate_bots`.
 ```

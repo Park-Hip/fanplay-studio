@@ -52,7 +52,8 @@ Chạy trong worktree `chief`.
    gh issue list --label "game:<slug>" --state open
    ```
 
-4. Chạy `pnpm factory next <slug>` để lấy khối tin bàn giao `BUILD_ISSUE` cho issue đầu tiên, rồi dán nguyên văn khối bàn giao đó vào group (không tự gõ lại tên mention).
+4. Chạy `pnpm factory next <slug>` để lấy bước `BUILD_ISSUE` cho issue đầu tiên, rồi gọi `coordinate_bots` với đúng tham số JSON ở dòng `Giao việc` và kết thúc lượt (`skills/wait-ci.md`).
+   Không tự viết lại nội dung giao việc hay tên bot.
 
 ## Mẫu bắt buộc cho issue sửa test chập chờn (flaky test)
 
