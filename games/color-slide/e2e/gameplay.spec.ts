@@ -1,0 +1,61 @@
+/**
+ * Gameplay checks for this game. Rewrite these when the gameplay changes: they are the
+ * acceptance criteria from BRIEF.md, expressed as tests. Keep them deterministic.
+ */
+import { expect, test, type GameDriver } from "./fixtures.ts";
+
+interface StarCatcherState {
+  phase: "menu" | "playing" | "over";
+  score: number;
+  bestScore: number;
+  timeLeftMs: number;
+  targets: { x: number; y: number }[];
+}
+
+const phase = async (game: GameDriver) => (await game.gameState<StarCatcherState>()).phase;
+
+/**
+ * Taps live targets deterministically, then advances simulated time through the rest of the round.
+ */
+async function playRound(game: GameDriver): Promise<number> {
+  let taps = 0;
+  await game.tapCenter();
+  expect(await phase(game)).toBe("playing");
+  for (let step = 0; step < 5; step += 1) {
+    const state = await game.gameState<StarCatcherState>();
+    const [target] = state.targets;
+    if (target) {
+      await game.tap(target.x, target.y);
+      taps += 1;
+    }
+    await game.advance(700);
+  }
+  const { timeLeftMs } = await game.gameState<StarCatcherState>();
+  await game.advance(timeLeftMs);
+  expect(await phase(game)).toBe("over");
+  return taps;
+}
+
+test("shows the menu with the best score", async ({ game }) => {
+  await game.open();
+  const state = await game.gameState<StarCatcherState>();
+  expect(state.phase).toBe("menu");
+  expect(state.bestScore).toBe(0);
+});
+
+test("plays a round, reports the score and saves the best score", async ({ game }) => {
+  await game.open({ hooks: { roundSeconds: 30 } });
+  expect(await playRound(game)).toBeGreaterThan(0);
+  await game.evidence("round-over");
+
+  const { score } = await game.gameState<StarCatcherState>();
+  expect(score).toBeGreaterThan(0);
+  const firstOf = async (type: string) => {
+    await expect.poll(async () => (await game.calls()).some((c) => c.type === type)).toBe(true);
+    return (await game.calls()).find((c) => c.type === type)?.args;
+  };
+  expect(await firstOf("sendScore")).toEqual([{ value: score }]);
+  expect(await firstOf("saveData")).toEqual([
+    JSON.stringify({ v: 1, d: { bestScore: score, roundsPlayed: 1 } }),
+  ]);
+});
