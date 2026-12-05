@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { slideSoundDataUri } from "../audio.ts";
-import { kit } from "../kit.ts";
+import { emptySave, kit } from "../kit.ts";
 import { THEME } from "../theme.ts";
 import type { PlayData } from "./play-scene.ts";
 
@@ -56,7 +56,7 @@ export class BootScene extends Phaser.Scene {
         kit.health.logError();
         console.error(error);
         this.scene.start("play", {
-          save: { bestScore: 0, roundsPlayed: 0 },
+          save: emptySave(),
           language: "en",
         } satisfies PlayData);
       },

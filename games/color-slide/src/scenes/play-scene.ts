@@ -6,6 +6,7 @@ import { Hud } from "../hud.ts";
 import { stringsFor } from "../i18n.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
 import { levelByNumber, LEVELS, TOTAL_LEVELS, type Level, type Piece } from "../levels.ts";
+import { bestMovesFor, levelsClearedIn, recordClear } from "../progress.ts";
 import { e2eNumber, publishDebugState } from "../test-hooks.ts";
 import { RULES } from "../theme.ts";
 import { pixelRatio } from "../viewport.ts";
@@ -29,7 +30,7 @@ export class PlayScene extends Phaser.Scene {
   private level!: Level;
   private pieces: readonly Piece[] = [];
   private moves = 0;
-  /** Level ids cleared this session; `levelsCleared` is its size. */
+  /** Level ids cleared this session; `levelsCleared` is at least the saved count. */
   private readonly clearedLevels = new Set<number>();
   private hud!: Hud;
   private board!: BoardView;
@@ -82,7 +83,7 @@ export class PlayScene extends Phaser.Scene {
   };
 
   private get levelsCleared(): number {
-    return this.clearedLevels.size;
+    return Math.max(levelsClearedIn(this.save), this.clearedLevels.size);
   }
 
   private showMenu(): void {
@@ -159,7 +160,8 @@ export class PlayScene extends Phaser.Scene {
   private clearLevel(): void {
     this.phase = "cleared";
     this.clearedLevels.add(this.level.id);
-    const won = this.clearedLevels.size >= TOTAL_LEVELS;
+    this.persistClear(this.level.id, this.moves);
+    const won = this.levelsCleared >= TOTAL_LEVELS;
     this.board.setVisible(false);
     this.hud.show("cleared", {
       cleared: this.levelsCleared,
@@ -168,6 +170,20 @@ export class PlayScene extends Phaser.Scene {
       moves: this.moves,
       par: this.level.par,
       won,
+    });
+  }
+
+  /**
+   * Records the clear and saves only when it beat the level's record. A failed write keeps the
+   * run playable; the next clear tries again.
+   */
+  private persistClear(levelId: number, moves: number): void {
+    const result = recordClear(this.save, levelId, moves);
+    if (!result.improved) return;
+    this.save = result.save;
+    kit.save.save(this.save).catch((error: unknown) => {
+      kit.health.logError();
+      console.error(error);
     });
   }
 
@@ -197,6 +213,10 @@ export class PlayScene extends Phaser.Scene {
         levelsCleared: this.levelsCleared,
         // The contract reads bestScore; here it is the number of levels cleared.
         bestScore: this.save.bestScore,
+        // Per-level records as separate keys, so a test reads them without indexing.
+        bestMoves1: bestMovesFor(this.save, 1),
+        bestMoves2: bestMovesFor(this.save, 2),
+        bestMoves3: bestMovesFor(this.save, 3),
         // CSS-pixel geometry, so tests can drag with real pointer events at any aspect ratio.
         pieces: this.pieces.map((piece) => ({
           ...cssPoint(this.board.cellCenter(piece)),
