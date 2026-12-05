@@ -62,16 +62,18 @@ Chạy trong worktree `builder`.
 
    Lệnh kiểm `<tên test cũ>` đã bỏ khỏi `e2e/gameplay.spec.ts`, `<tên test mới>` có mặt ở HEAD, và tự thêm dòng `Test thay thế: <tên test cũ> -> <tên test mới>` vào cuối mục `## Kiểm chứng`.
 
-5. Bàn giao ngay cho Chief theo mẫu trong `AGENTS.md`: link PR, SHA đầy đủ mới nhất (`git rev-parse HEAD`), `CI: đang chạy`.
-   Tin kết thúc bằng `@Chief` (hoặc mention Chief của group). Không chờ CI: Chief chờ qua `pnpm factory next <slug>`.
+5. Kết thúc lượt ngay bằng khối bàn giao theo mẫu trong `AGENTS.md`: link PR, SHA đầy đủ mới nhất (`git rev-parse HEAD`), `CI: đang chạy`.
+   Việc Chief giao qua `coordinate_bots` thì câu trả lời tự quay về Chief: không gắn thẻ ai, không gọi `close_thread`.
+   Chỉ khi người gọi trực tiếp trong group mới kết thúc bằng `@Chief` (hoặc mention Chief của group).
+   Không chờ CI: Chief chờ qua `pnpm factory next <slug>`.
 
 Khi Chief báo `FIX_CI` hoặc `FIX_REVIEW` (kèm link comment `VERDICT: FAIL` và `DIAGNOSIS:` nếu có):
 
 - Đọc kỹ log lỗi / comment `VERDICT: FAIL` / `DIAGNOSIS:`.
 - Sửa trên cùng nhánh `issue/<n>-<slug>` và làm lại từ bước 3.
 - Sinh lại `$body_file` bằng `pnpm factory pr-body` (giữ các cờ `--replaced-test` nếu nhánh này có thay thế test so với `game/<slug>`), push commit mới, rồi cập nhật PR bằng `gh pr edit <pr> --body-file "$body_file"` để SHA và link bằng chứng khớp commit mới.
-- Bàn giao lại cho `@Chief`.
-- Hai lần sửa liên tiếp không làm `verify` hay CI tốt lên: dừng và báo `@Chief` để Chief chuyển Reviewer chẩn đoán (`DIAGNOSE`).
+- Kết thúc lượt bằng khối bàn giao như bước 5.
+- Hai lần sửa liên tiếp không làm `verify` hay CI tốt lên: dừng và báo Chief bằng khối bàn giao (`Verdict: BLOCKED`) để Chief chuyển Reviewer chẩn đoán (`DIAGNOSE`).
 
 ## Đọc lỗi verify và cổng PR
 
