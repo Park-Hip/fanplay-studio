@@ -1,0 +1,25 @@
+[Unit]
+Description=Fanplay Studio deterministic coordinator tick for game %i
+After=network-online.target mausbot.service
+Wants=network-online.target
+ConditionPathExists=/etc/systemd/system/mausbot.service
+
+[Service]
+Type=oneshot
+User=factory
+Group=factory
+WorkingDirectory=/srv/fanplay/repo
+Environment=HOME=/home/factory
+Environment=PATH=/home/factory/.local/bin:/home/factory/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+Environment=OPENMAUSBOT_URL=http://127.0.0.1:8799
+Environment=FACTORY_CHANNEL=Factory
+Environment=FACTORY_CHIEF_LOGIN=parkhip-bot
+Environment=FACTORY_REVIEWER_LOGIN=parkhip-bot-junior
+Environment=FACTORY_CHIEF_MENTION=@Chief
+Environment=FACTORY_BUILDER_MENTION=@Builder
+Environment=FACTORY_REVIEWER_MENTION=@Reviewer
+EnvironmentFile=-/etc/fanplay/tick.env
+ExecStartPre=/usr/bin/mkdir -p /srv/fanplay/repo/.factory/tick
+ExecStart=/usr/bin/flock -n /srv/fanplay/repo/.factory/tick/%i.flock /usr/bin/node /srv/fanplay/repo/tools/factory/src/cli.ts tick %i --json
+TimeoutStartSec=55s

@@ -18,8 +18,11 @@ export const USAGE = `Fanplay game factory
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] [--output <file> | --stdout]
                                               Generate PR body into games/<slug>/.factory/pr-body.md by default
   pnpm factory pr-check <pr> [--allow-merged]  Check game PR metadata, scope, test gate and CI for Reviewer
+  pnpm factory tick <slug> [--thread <id>] [--dry-run] [--json]
+                                               Reconcile one game and dispatch via local OpenMausBot API (no CI wait)
+  pnpm factory tick --all [--dry-run] [--json] Reconcile every active game/* branch
   pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]
-                                               Wait for CI if running, print the next handoff and coordinate_bots dispatch
+                                               Inspect or wait on CI interactively and print the next handoff
   pnpm factory report <slug> [--mausbot-log <path>] [--pause "<start>..<end>"] [--json]
                                                Generate metrics and cost Markdown tables for a game
   pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <dir>] [--out-dir <dir>] [--json]

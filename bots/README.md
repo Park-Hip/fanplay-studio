@@ -8,7 +8,7 @@ Mỗi khi cập nhật charter trong `bots/`, nhớ dán đè lại khối **Ins
 
 | Bot                     | Model                     | Làm gì                                                                                                | Working folder     |
 | ----------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------ |
-| [Chief](chief.md)       | Opus 5.5, effort high     | Viết BRIEF, chia issue, chạy `pnpm factory next <slug>` điều phối và mở PR ship vào `main`            | Worktree `chief`   |
+| [Chief](chief.md)       | Sonnet 5.5                | Viết BRIEF, chia issue, xử lý `SHIP_GAME` và `ESCALATE_HUMAN` (không chuyển tin cơ học)               | Worktree `chief`   |
 | [Builder](builder.md)   | GPT-6-Luna, effort medium | Mỗi lần một issue, ra một PR qua `pr-policy`, bật auto-merge và có CI xanh                            | Worktree `builder` |
 | [Reviewer](reviewer.md) | Sonnet 5.5, effort medium | Duyệt từng PR bằng `gh pr review` (`CODEOWNERS`), chẩn đoán nguyên nhân gốc khi ca kẹt (`DIAGNOSIS:`) | Worktree `review`  |
 
@@ -18,8 +18,8 @@ Mỗi khi cập nhật charter trong `bots/`, nhớ dán đè lại khối **Ins
 
 - **Bot là một vị trí, không phải một câu lệnh.** Mỗi bot có một vai hẹp, nói rõ nó sở hữu gì, thế nào là làm tốt, và dừng ở đâu.
 - **Kỹ năng viết một lần.** Việc lặp lại được viết thành skill trong `skills/`, gọi lệnh `pnpm factory`, `git` hoặc `gh` để in ra bằng chứng.
-- **Đường đi cố định nằm trong CLI.** Việc chờ CI, đếm lỗi, dựng tin bàn giao và tham số giao việc do `pnpm factory next` thực hiện; model chỉ làm phần cần suy luận.
-- **Một người điều phối.** Chief giao việc bằng `coordinate_bots` và được MausBot đánh thức khi teammate trả kết quả; bot không chuyền việc cho nhau bằng @mention (MausBot dừng chuỗi @mention sau 3 lượt bot).
+- **Đường đi cố định nằm trong CLI.** Việc đối soát trạng thái GitHub, đóng issue đã auto-merge và giao lượt cho bot mỗi 60 giây do `pnpm factory tick` thực hiện tất định ngoài LLM; model chỉ làm phần cần suy luận.
+- **Điều phối tất định, không chuyền tay qua LLM.** Dịch vụ `fanplay-tick` gọi thẳng HTTP API cục bộ của OpenMausBot vào luồng `[<slug>]`; bot không chuyền việc cho nhau bằng `@mention` hay `coordinate_bots`.
 - **Tin dựa trên bằng chứng.** CI xanh và verdict trên đúng SHA; thiếu bằng chứng là BLOCKED. Commit mới làm verdict cũ hết hiệu lực.
 - **Luật nằm trong CI và cổng gốc của GitHub, không nằm trong lời nhắc.** Một nhận xét review lặp lại hai lần thì thành luật lint, test contract hoặc cổng trong `pr-policy`.
 - **Sửa hệ thống, không chỉ sửa kết quả.** Khi bot làm sai, sửa charter, skill hoặc luật, rồi mới sửa sản phẩm.
@@ -33,8 +33,7 @@ Dán luật chung này vào instructions của group:
 ```
 Việc và bằng chứng nằm trên GitHub: issue là việc, PR là bàn giao, CI cùng review gốc của GitHub (`APPROVED` / `CHANGES_REQUESTED`) và comment `DIAGNOSIS:` / `BLOCKED:` là kết quả.
 Tin nhắn trong group chỉ để điều phối, theo mẫu bàn giao trong AGENTS.md.
-Chief dùng `pnpm factory next <slug>` để chờ CI và giao việc bằng `coordinate_bots` với đúng tham số lệnh in ra; Builder và Reviewer không chuyền việc bằng @mention.
-Câu trả lời cuối của Builder và Reviewer là khối bàn giao; nó tự quay về Chief.
+Bộ điều phối `pnpm factory tick` (60 giây) đọc GitHub và giao việc trực tiếp vào luồng `[<slug>]`; Builder và Reviewer kết thúc lượt bằng khối bàn giao không gắn thẻ bot nào, còn Chief chỉ xử lý BRIEF, chia issue, `SHIP_GAME` và `ESCALATE_HUMAN`.
 Không bot nào gọi `close_thread` trong group.
 Verdict chỉ có PASS, FAIL, BLOCKED; thiếu bằng chứng là BLOCKED; commit mới làm verdict cũ hết hiệu lực.
 Merge vào main chỉ do người làm.
