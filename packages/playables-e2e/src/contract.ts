@@ -1,8 +1,11 @@
 import { expect, test } from "./fixtures.ts";
+import { defineMonkeyTest, type MonkeyTestOptions } from "./monkey.ts";
 
 export interface PlayablesContractOptions {
   /** Additional locales to verify alongside mandatory `"en"` and `"vi"`. */
   extraLocales?: readonly { readonly input: string; readonly expected: string }[] | undefined;
+  /** Seeded monkey test options, or `false` to omit monkey registration. */
+  monkey?: MonkeyTestOptions | false | undefined;
 }
 
 const callTypes = async (calls: Promise<{ type: string }[]>) => (await calls).map((c) => c.type);
@@ -160,6 +163,10 @@ export function definePlayablesContract(options: PlayablesContractOptions = {}):
     );
     expect(dragEvents).toMatch(/^down:\d+,\d+(?:\|move:\d+,\d+){4}\|up:\d+,\d+$/);
   });
+
+  if (options.monkey !== false) {
+    defineMonkeyTest(options.monkey);
+  }
 }
 
 export const registerContractTests = definePlayablesContract;

@@ -4,16 +4,22 @@ import { describe, expect, it } from "vitest";
 import { withTitle } from "./new-game.ts";
 import {
   collectEvidencePaths,
+  FAST_VIEWPORT_PROJECT,
+  fastModeNotice,
   formatVerifyReport,
   formatVerifySummary,
+  resolveFastSpecs,
   stepsFor,
+  verifyGame,
   type VerifyReport,
 } from "./verify.ts";
-import { gameDir, listGames, ROOT, TEMPLATE_DIR } from "./workspace.ts";
+import { gameDir, listGames, ROOT, TEMPLATE_DIR, UsageError } from "./workspace.ts";
 
 function failedReport(): VerifyReport {
   return {
     verdict: "FAIL",
+    mode: "full",
+    modeNotice: null,
     reason: "e2e failed with exit code 1.",
     game: "cho-dem",
     verifiedAt: "2026-12-02T00:00:00.000Z",
@@ -154,5 +160,72 @@ describe("build-once contract (ADR-003)", () => {
       "test-results/gameplay-menu-square/first-screen.png",
       "test-results/gameplay-menu-square/test-finished-1.png",
     ]);
+  });
+});
+
+describe("verify --fast inner-loop mode (ADR-003 #4)", () => {
+  it("resolves gameplay specs by default, falls back to contract.spec.ts on template, and validates --spec", async () => {
+    const tapDotDir = gameDir("tap-dot");
+    expect(await resolveFastSpecs(tapDotDir)).toEqual(["e2e/gameplay.spec.ts"]);
+    expect(await resolveFastSpecs(TEMPLATE_DIR)).toEqual(["e2e/contract.spec.ts"]);
+
+    expect(await resolveFastSpecs(tapDotDir, ["gameplay.spec.ts"])).toEqual([
+      "e2e/gameplay.spec.ts",
+    ]);
+    expect(await resolveFastSpecs(tapDotDir, ["e2e/gameplay.spec.ts"])).toEqual([
+      "e2e/gameplay.spec.ts",
+    ]);
+    expect(await resolveFastSpecs(tapDotDir, ["games/tap-dot/e2e/gameplay.spec.ts"])).toEqual([
+      "e2e/gameplay.spec.ts",
+    ]);
+
+    await expect(resolveFastSpecs(tapDotDir, ["missing.spec.ts"])).rejects.toThrow(UsageError);
+    await expect(resolveFastSpecs(tapDotDir, ["../tap-dot/src/main.ts"])).rejects.toThrow(
+      UsageError,
+    );
+    await expect(resolveFastSpecs(tapDotDir, ["--workers=1"])).rejects.toThrow(UsageError);
+    await expect(
+      verifyGame(tapDotDir, "tap-dot", { fast: false, specs: ["e2e/gameplay.spec.ts"] }),
+    ).rejects.toThrow(/--spec requires --fast/);
+  });
+
+  it("targets 1 viewport (phone-portrait) and relevant specs in stepsFor when fast is enabled", () => {
+    const tapDotDir = gameDir("tap-dot");
+    const fullE2e = stepsFor(tapDotDir).find((step) => step.name === "e2e");
+    expect(fullE2e?.command).toBe("pnpm run test:e2e");
+
+    const fastE2e = stepsFor(tapDotDir, {
+      fast: true,
+      specs: ["e2e/gameplay.spec.ts"],
+    }).find((step) => step.name === "e2e");
+    expect(fastE2e?.command).toBe(
+      `pnpm exec playwright test --project=${FAST_VIEWPORT_PROJECT} --grep-invert "@monkey" "e2e/gameplay.spec.ts"`,
+    );
+  });
+
+  it("explicitly marks 1-viewport fast mode in verify-report.md and terminal summary", () => {
+    const fastPass: VerifyReport = {
+      ...failedReport(),
+      verdict: "PASS",
+      mode: "fast",
+      fastSpecs: ["e2e/gameplay.spec.ts"],
+      modeNotice: fastModeNotice("cho-dem", ["e2e/gameplay.spec.ts"]),
+      reason: null,
+      dirty: false,
+      steps: [],
+    };
+    const md = formatVerifyReport(fastPass);
+    expect(md).toContain("## Verify: cho-dem → PASS (fast — 1 viewport only)");
+    expect(md).toContain(`1 viewport only (${FAST_VIEWPORT_PROJECT})`);
+    expect(md).toContain("e2e/gameplay.spec.ts");
+    expect(md).toContain("pnpm factory verify cho-dem");
+
+    const summary = formatVerifySummary(fastPass);
+    expect(summary).toContain("Verify cho-dem (fast): PASS");
+    expect(summary).toContain(`Mode: fast (1 viewport only: ${FAST_VIEWPORT_PROJECT}`);
+
+    const fullMd = formatVerifyReport({ ...fastPass, mode: "full", modeNotice: null });
+    expect(fullMd).toContain("- Mode: full (all 3 Playables viewports)");
+    expect(fullMd).not.toContain("1 viewport only");
   });
 });

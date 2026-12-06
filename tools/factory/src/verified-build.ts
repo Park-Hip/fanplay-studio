@@ -29,6 +29,11 @@ export async function assertVerifiedBuild(dir: string, slug: string): Promise<Ve
       `Last verification of ${slug} is ${report.verdict}: ${report.reason ?? ""}`,
     );
   }
+  if (report.mode !== "full") {
+    throw new UsageError(
+      `Last verification of ${slug} ran in --fast mode (1 viewport only). Run full \`pnpm factory verify ${slug}\` before shipping or generating a PR body.`,
+    );
+  }
   if ((await hashSources(dir)) !== report.sourceHash) {
     throw new UsageError(
       `${slug} changed after it was verified: run \`pnpm factory verify ${slug}\` again.`,

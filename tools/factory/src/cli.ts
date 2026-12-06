@@ -64,6 +64,8 @@ async function main(): Promise<number> {
       operator: { type: "string", multiple: true },
       timeout: { type: "string" },
       interval: { type: "string" },
+      fast: { type: "boolean" },
+      spec: { type: "string", multiple: true },
       "dry-run": { type: "boolean" },
       all: { type: "boolean" },
       json: { type: "boolean" },
@@ -106,6 +108,9 @@ async function main(): Promise<number> {
       const dir = isTemplate ? TEMPLATE_DIR : gameDir(target);
       if (!isTemplate) await readManifest(target);
       if (command !== "verify") {
+        if (values.fast === true || (values.spec?.length ?? 0) > 0) {
+          throw new UsageError("--fast and --spec are only valid with `pnpm factory verify`.");
+        }
         const status = command === "verify-stop" ? await stopVerify(dir) : readVerifyStatus(dir);
         console.log(
           values.json === true
@@ -117,8 +122,15 @@ async function main(): Promise<number> {
       const timeout = values.timeout === undefined ? 1200 : Number(values.timeout);
       if (!Number.isFinite(timeout) || timeout <= 0)
         throw new UsageError("--timeout requires a positive number of seconds.");
+      if ((values.spec?.length ?? 0) > 0 && values.fast !== true) {
+        throw new UsageError(
+          "--spec requires --fast (partial E2E runs cannot produce a full verify report).",
+        );
+      }
       const report = await verifyGame(dir, isTemplate ? "template" : target, {
         timeoutMs: timeout * 1000,
+        fast: values.fast === true,
+        specs: values.spec,
       });
       console.log(`\n${formatVerifySummary(report)}`);
       console.log(`Report: ${path.relative(ROOT, reportPath(dir, "md"))}`);
@@ -199,7 +211,10 @@ async function main(): Promise<number> {
       for (const slug of slugs) {
         const manifest = await readManifest(slug);
         const report = await readVerifyReport(gameDir(slug));
-        const verdict = report ? `${report.verdict} at ${report.verifiedAt}` : "not verified";
+        const modeTag = report?.mode === "fast" ? " (fast)" : "";
+        const verdict = report
+          ? `${report.verdict}${modeTag} at ${report.verifiedAt}`
+          : "not verified";
         console.log(
           `${slug.padEnd(28)} ${manifest.status.padEnd(10)} ${verdict}  ${manifest.title}`,
         );

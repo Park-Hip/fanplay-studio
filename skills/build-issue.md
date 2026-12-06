@@ -24,7 +24,8 @@ Chạy trong worktree `builder`.
    - Issue thiếu thông tin hay mâu thuẫn với BRIEF thì đăng comment `BLOCKED: <lý do>` trên issue (`gh issue comment <n>`) rồi báo Chief, không đoán.
 
 2. Viết test trước trong `games/<slug>/e2e/gameplay.spec.ts`, đúng tên test mà issue nêu ở mục "Bằng chứng", rồi viết code cho test qua:
-   - Trong lúc sửa, chạy test liên quan để nhận phản hồi sớm; lượt `verify` đầy đủ ở bước 3 phải chạy trên commit cuối.
+   - Trong lúc sửa (vòng lặp nhanh), chạy `pnpm factory verify <slug> --fast` (hoặc chọn spec cụ thể bằng `pnpm factory verify <slug> --fast --spec e2e/gameplay.spec.ts`) để chỉ chạy E2E trên 1 khung (`phone-portrait`) cho spec liên quan (bỏ qua monkey test). Báo cáo `--fast` chỉ dùng cho vòng lặp sửa; lượt `pnpm factory verify <slug>` đầy đủ ở bước 3 bắt buộc chạy 1 lần trên commit cuối trước khi `pr-body` và push.
+   - Nếu game có luật dễ dẫn tới soft-lock (ví dụ hết nước đi hợp lệ khi vẫn ở trạng thái đang chơi), khai báo bất biến qua `checkInvariants` / `invariants` trong `publishDebugState(...)` để monkey test có seed kiểm tra tự động.
    - Dùng thời gian tất định `game.advance(ms)` cho các bước chờ thời gian trong E2E (không dùng `waitForTimeout` trong `e2e/`).
    - Đọc tham số test qua `E2EConfig` / `e2eNumber` có kiểu; **cấm ép kiểu (`as ...`) để lách `E2EConfig` hoặc `DebugState`**.
    - Chỉ sửa trong `games/<slug>/` (và `pnpm-lock.yaml` nếu cần); không sửa file contract và không sửa `games/<slug>/readiness.allow.json`.
@@ -39,10 +40,10 @@ Chạy trong worktree `builder`.
    pnpm factory verify <slug>
    ```
 
-   `verify` chạy đúng các kiểm tra của CI cho game: format, lint, typecheck, build, readiness, e2e.
+   `verify` đầy đủ (không truyền `--fast`) chạy đúng các kiểm tra của CI cho game: format, lint, typecheck, build, readiness, và toàn bộ E2E trên 3 khung kèm monkey test có seed (`mode: "full"`).
    Lệnh in từng bước, số test E2E hoàn tất và thông báo tiến độ mỗi 15 giây.
    Báo cáo kết quả ở `games/<slug>/.factory/verify-report.md`; log đầy đủ của từng lượt ở đường dẫn `Log` do `verify-status` in ra.
-   - Với tính năng hoặc sửa lỗi thông thường, một lượt `verify` PASS trên commit cuối là đủ.
+   - Với tính năng hoặc sửa lỗi thông thường, một lượt `pnpm factory verify <slug>` đầy đủ PASS trên commit cuối là đủ (`pnpm factory pr-body` sẽ từ chối báo cáo `--fast`).
      Không chạy thêm để lấy "2 PASS liên tiếp" khi SHA và code không đổi, trừ khi issue yêu cầu hoặc đang điều tra lỗi chập chờn có bằng chứng cụ thể.
    - Không nối `verify` qua `tail`, không khởi chạy lại chỉ vì công cụ hết thời gian chờ.
      Dùng `pnpm factory verify-status <slug>` để xem lượt cũ và đọc log; tiếp tục theo dõi cùng phiên tiến trình nếu còn chạy.
@@ -96,12 +97,12 @@ Khi Chief giao `FIX_PR`, `FIX_CI` hoặc `FIX_REVIEW` (kèm link review `CHANGES
 
 ## Đọc lỗi verify và cổng PR
 
-| Bước lỗi              | Thường do                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| format                | Chưa chạy Prettier. `pnpm exec prettier --write games/<slug>` rồi verify lại                                                                      |
-| lint                  | Vi phạm luật trong `eslint.config.js` (ví dụ `waitForTimeout` trong `e2e/`); thông báo lỗi nói cần làm gì thay thế                                |
-| contract              | Đã sửa wrapper contract (`e2e/contract.spec.ts` hoặc `playwright.config.ts`). Khôi phục đúng bản chuẩn từ `templates/game-shell/`                 |
-| typecheck             | Lỗi kiểu TypeScript; đọc dòng "Output of" trong tóm tắt (không ép kiểu `as ...` để lách `E2EConfig` / `DebugState`)                               |
-| readiness             | Bản build vi phạm yêu cầu Playables (dung lượng, tên file, gọi mạng, thẻ script SDK). Không sửa `readiness.allow.json`                            |
-| e2e                   | Test fail; mở `games/<slug>/playwright-report` hoặc trace trong `test-results/`                                                                   |
-| pr-body / `pr-policy` | Sai mẫu thân PR, sửa contract/`readiness.allow.json`, xoá test thiếu `--replaced-test "<cũ>=><mới>"`, hoặc thêm `.skip`/`.fixme`/`eslint-disable` |
+| Bước lỗi              | Thường do                                                                                                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format                | Chưa chạy Prettier. `pnpm exec prettier --write games/<slug>` rồi verify lại                                                                                                                                          |
+| lint                  | Vi phạm luật trong `eslint.config.js` (ví dụ `waitForTimeout` trong `e2e/`); thông báo lỗi nói cần làm gì thay thế                                                                                                    |
+| contract              | Đã sửa wrapper contract (`e2e/contract.spec.ts` hoặc `playwright.config.ts`). Khôi phục đúng bản chuẩn từ `templates/game-shell/`                                                                                     |
+| typecheck             | Lỗi kiểu TypeScript; đọc dòng "Output of" trong tóm tắt (không ép kiểu `as ...` để lách `E2EConfig` / `DebugState`)                                                                                                   |
+| readiness             | Bản build vi phạm yêu cầu Playables (dung lượng, tên file, gọi mạng, thẻ script SDK). Không sửa `readiness.allow.json`                                                                                                |
+| e2e                   | Test fail; mở `games/<slug>/playwright-report`, trace trong `test-results/`, hoặc tái hiện lỗi monkey test bằng `FANPLAY_MONKEY_SEED=<seed>` in trong log                                                             |
+| pr-body / `pr-policy` | Chưa chạy full `verify` trên HEAD (báo cáo đang ở chế độ `--fast`), sai mẫu thân PR, sửa contract/`readiness.allow.json`, xoá test thiếu `--replaced-test "<cũ>=><mới>"`, hoặc thêm `.skip`/`.fixme`/`eslint-disable` |

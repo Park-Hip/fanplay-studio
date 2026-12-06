@@ -251,7 +251,7 @@ export default tseslint.config(
         "error",
         ...BASE_GAME_SYNTAX_SELECTORS,
         {
-          selector: `MemberExpression[object.name='globalThis']:not([computed=false][property.name=/^(__FANPLAY_E2E__|__FANPLAY_DEBUG__|__fanplay|__fanplayRunner|__fanplaySave|${RESTRICTED_API_NAME_PATTERN.slice(1, -1)})$/])`,
+          selector: `MemberExpression[object.name='globalThis']:not([computed=false][property.name=/^(__FANPLAY_E2E__|__FANPLAY_DEBUG__|__fanplay|__fanplayRunner|__fanplaySave|__fanplayInvariants|${RESTRICTED_API_NAME_PATTERN.slice(1, -1)})$/])`,
           message:
             "test-hooks.ts may only access `__FANPLAY_*` / `__fanplay*` hooks on `globalThis`.",
         },

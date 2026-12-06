@@ -39,6 +39,8 @@ export async function markVerified(
   await put(game, { "dist/index.html": "<!doctype html>", "dist/assets/index.js": "run()" });
   const report: VerifyReport = {
     verdict: "PASS",
+    mode: "full",
+    modeNotice: null,
     reason: null,
     game: path.basename(game),
     verifiedAt: "2026-12-02T00:00:00.000Z",

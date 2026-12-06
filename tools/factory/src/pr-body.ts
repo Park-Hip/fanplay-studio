@@ -99,6 +99,11 @@ export async function buildPrBody(
     readFile(path.join(ROOT, ".github/pull_request_template.md"), "utf8"),
   ]);
   const report = await assertVerifiedBuild(gameDir(slug), slug);
+  if (report.mode !== "full") {
+    throw new UsageError(
+      `Last verification of ${slug} ran in --fast mode (1 viewport only). Run full \`pnpm factory verify ${slug}\` on ${sha} before generating its PR body.`,
+    );
+  }
   if (dirty || report.dirty || report.commit !== sha || report.game !== slug) {
     throw new UsageError(
       `Commit your changes and run \`pnpm factory verify ${slug}\` on ${sha} first.`,
