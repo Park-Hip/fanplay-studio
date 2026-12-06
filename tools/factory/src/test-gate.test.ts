@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   checkDiffAdditions,
+  collectSpecPaths,
   extractTestTitles,
   parseReplacedTestFlag,
   parseReplacementLine,
   verifyGameplayTests,
+  verifySpecFiles,
 } from "./test-gate.ts";
 
 const specPath = "games/tap-dot/e2e/gameplay.spec.ts";
+const extraSpecPath = "games/tap-dot/e2e/extra.spec.ts";
 
 describe("extractTestTitles", () => {
   it("extracts double-quoted, single-quoted and plain template test titles", () => {
@@ -43,6 +46,9 @@ describe("extractTestTitles", () => {
         test.skip("skipped test", async () => {});
         test("active test inside describe", async () => {});
       });
+      test.describe.skip("skipped suite", () => {
+        test("hidden test inside skipped suite", async () => {});
+      });
     `;
     expect(extractTestTitles(source)).toEqual(["active test inside describe"]);
   });
@@ -51,6 +57,7 @@ describe("extractTestTitles", () => {
 describe("checkDiffAdditions", () => {
   it.each([
     '+test.skip("flaky round", async ({ game }) => {});',
+    '+const ref = "https://example.com/1"; test.skip("after https url", async () => {});',
     '+test.fixme("broken timer", async ({ game }) => {});',
     '+test.only("focused test", async ({ game }) => {});',
     '+describe.skip("suite", () => {});',
@@ -58,7 +65,9 @@ describe("checkDiffAdditions", () => {
     '+test.describe.skip("suite", () => {});',
     '+test.describe.only("suite", () => {});',
     '+test["skip"]("bracket skip", async () => {});',
+    '+test("runtime skip", async () => { test.skip(true, "flaky"); });',
     "+// eslint-disable-next-line no-restricted-globals",
+    '+const url = "https://example.com"; // eslint-disable-line no-console',
     "+/* eslint-disable */",
   ])("blocks added line %s", (addedLine) => {
     const patch = `@@ -10,2 +10,3 @@\n test("ok", async () => {});\n${addedLine}`;
@@ -78,7 +87,7 @@ describe("checkDiffAdditions", () => {
     }).toThrow(/Forbidden `test\.describe\.skip`/);
   });
 
-  it("ignores context lines, deleted lines and files outside the game folder", () => {
+  it("ignores context lines, deleted lines, https strings without violations, and files outside the game folder", () => {
     const patch = [
       "diff --git a/games/tap-dot/src/main.ts b/games/tap-dot/src/main.ts",
       "--- a/games/tap-dot/src/main.ts",
@@ -87,7 +96,7 @@ describe("checkDiffAdditions", () => {
       " // context with test.skip reference",
       "-// eslint-disable-next-line no-console",
       '-test.only("removed debug focus", async () => {});',
-      "+export const ready = true;",
+      '+export const docsNote = "https://example.com/docs";',
     ].join("\n");
     expect(() => {
       checkDiffAdditions("tap-dot", [
@@ -104,7 +113,7 @@ describe("checkDiffAdditions", () => {
   });
 });
 
-describe("verifyGameplayTests", () => {
+describe("verifyGameplayTests and verifySpecFiles", () => {
   const base = `
     test("shows the menu with the best score", async () => {});
     test("plays a round, reports the score and saves the best score", async () => {});
@@ -197,6 +206,65 @@ describe("verifyGameplayTests", () => {
         { from: "shows the menu with the best score", to: "extra test" },
       ]);
     }).toThrow(/was not removed/);
+  });
+
+  it("catches deleted tests, renamed tests, and https:// before test.skip across extra e2e/*.spec.ts files", () => {
+    expect(
+      collectSpecPaths("tap-dot", [
+        { filename: "games/tap-dot/src/main.ts" },
+        { filename: extraSpecPath, previous_filename: "games/tap-dot/e2e/legacy.spec.ts" },
+      ]),
+    ).toEqual([
+      "games/tap-dot/e2e/extra.spec.ts",
+      "games/tap-dot/e2e/gameplay.spec.ts",
+      "games/tap-dot/e2e/legacy.spec.ts",
+    ]);
+
+    expect(() => {
+      verifySpecFiles(
+        "tap-dot",
+        [
+          { path: specPath, baseSource: base, headSource: base },
+          {
+            path: extraSpecPath,
+            baseSource: 'test("clears bonus stage", async () => {});\n',
+            headSource: null,
+          },
+        ],
+        [],
+      );
+    }).toThrow(/Deleted test\(s\) in games\/tap-dot\/e2e\/extra\.spec\.ts.*"clears bonus stage"/);
+
+    expect(() => {
+      verifySpecFiles(
+        "tap-dot",
+        [
+          { path: specPath, baseSource: base, headSource: base },
+          {
+            path: extraSpecPath,
+            baseSource: 'test("clears bonus stage", async () => {});\n',
+            headSource:
+              'const doc = "https://example.com"; test.skip("clears bonus stage", async () => {});\n',
+          },
+        ],
+        [],
+      );
+    }).toThrow(/Forbidden `test\.skip` in games\/tap-dot\/e2e\/extra\.spec\.ts:1/);
+
+    expect(() => {
+      verifySpecFiles(
+        "tap-dot",
+        [
+          { path: specPath, baseSource: base, headSource: base },
+          {
+            path: extraSpecPath,
+            baseSource: 'test("old bonus check", async () => {});\n',
+            headSource: 'test("new bonus check", async () => {});\n',
+          },
+        ],
+        [{ from: "old bonus check", to: "new bonus check" }],
+      );
+    }).not.toThrow();
   });
 });
 

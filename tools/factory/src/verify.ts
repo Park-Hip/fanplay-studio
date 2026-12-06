@@ -3,7 +3,6 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { checkContract } from "./contract.ts";
 import { hashDirectory, hashSources, listFiles } from "./hash.ts";
-import { checkQuarantineTarget, formatQuarantineReport } from "./quarantine.ts";
 import { VERIFY_RUN_ID_ENV } from "./process-tree.ts";
 import { capture, freePort, runStep, type StepResult } from "./run.ts";
 import { ROOT, TEMPLATE_DIR } from "./workspace.ts";
@@ -47,7 +46,7 @@ export function stepsFor(dir: string): Step[] {
     { name: "typecheck", command: "pnpm run typecheck", cwd: "game" },
     { name: "build", command: "pnpm run build", cwd: "game" },
     { name: "readiness", command: "pnpm run readiness", cwd: "game" },
-    { name: "e2e", command: "pnpm run test:e2e -- --grep-invert @quarantine", cwd: "game" },
+    { name: "e2e", command: "pnpm run test:e2e", cwd: "game" },
   ];
 }
 
@@ -134,16 +133,9 @@ async function runVerification(
   });
 
   const drift = isTemplate ? [] : await checkContract(dir, TEMPLATE_DIR);
-  const quarantine = await checkQuarantineTarget(
-    dir,
-    isTemplate ? "templates/game-phaser" : `games/${label}`,
-  );
   if (drift.length > 0) {
     verdict = "FAIL";
     reason = `Contract files differ from the template: ${drift.map((d) => `${d.file} (${d.problem})`).join(", ")}. Run \`pnpm factory sync-contract ${label}\`.`;
-  } else if (quarantine.violations.length > 0) {
-    verdict = "FAIL";
-    reason = formatQuarantineReport(quarantine).split("\n").slice(0, 2).join(" ");
   } else if (!existsSync(path.join(dir, "node_modules"))) {
     verdict = "BLOCKED";
     reason = "Dependencies are not installed: run `pnpm install` at the repository root.";

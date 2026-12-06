@@ -2,7 +2,8 @@ import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
 import {
   checkDiffAdditions,
-  verifyGameplayTests,
+  collectSpecPaths,
+  verifySpecFiles,
   type DiffFile,
   type TestReplacement,
 } from "./test-gate.ts";
@@ -151,12 +152,17 @@ export async function checkGameTests(
     files ??
     (await client.apiPages<PullRequestFile>(`repos/${game.repo}/pulls/${game.number}/files`));
   checkDiffAdditions(game.slug, prFiles);
-  const specPath = `games/${game.slug}/e2e/gameplay.spec.ts`;
-  const [baseSpec, headSpec] = await Promise.all([
-    readRepoFile(game.repo, specPath, game.pr.base.sha, client),
-    readRepoFile(game.repo, specPath, game.pr.head.sha, client),
-  ]);
-  verifyGameplayTests(specPath, baseSpec, headSpec, game.replacedTests);
+  const specPaths = collectSpecPaths(game.slug, prFiles);
+  const specs = await Promise.all(
+    specPaths.map(async (specPath) => {
+      const [baseSource, headSource] = await Promise.all([
+        readRepoFile(game.repo, specPath, game.pr.base.sha, client),
+        readRepoFile(game.repo, specPath, game.pr.head.sha, client),
+      ]);
+      return { path: specPath, baseSource, headSource };
+    }),
+  );
+  verifySpecFiles(game.slug, specs, game.replacedTests);
 }
 
 export async function checkGamePr(

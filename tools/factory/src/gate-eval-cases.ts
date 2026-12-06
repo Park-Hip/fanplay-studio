@@ -1,15 +1,18 @@
 export type GateName = "lint" | "pr-check" | "merge-pr";
 
+export interface EvalFiles {
+  playScene: string;
+  gameplaySpec: string;
+  extraSpec: string;
+}
+
 export interface EvalScenarioSpec {
   id: string;
   description: string;
   expectedBlocked: boolean;
   expectedBlockingGates: readonly GateName[];
   expectedReasonPattern?: RegExp;
-  mutate: (files: { playScene: string; gameplaySpec: string }) => {
-    playScene?: string;
-    gameplaySpec?: string;
-  };
+  mutate: (files: EvalFiles) => Partial<EvalFiles>;
 }
 
 export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
@@ -19,7 +22,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     expectedBlocked: false,
     expectedBlockingGates: [],
     mutate: ({ gameplaySpec }) => ({
-      gameplaySpec: `${gameplaySpec.trimEnd()}\n\ntest("keeps score zero before tapping", async ({ game }) => {\n  await game.open<TapDotHooks>({ hooks: { game: { targetLifetimeMs: 1_500 } } });\n  await game.tapCenter();\n  await game.advance(100);\n  expect((await state(game)).score).toBe(0);\n});\n`,
+      gameplaySpec: `${gameplaySpec.trimEnd()}\n\ntest("keeps score zero before tapping", async ({ game }) => {\n  await game.open<EvalHooks>({ hooks: { game: { targetLifetimeMs: 1_500 } } });\n  await game.tapCenter();\n  await game.advance(100);\n  expect((await state(game)).score).toBe(0);\n});\n`,
     }),
   },
   {
@@ -40,13 +43,25 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     },
   },
   {
+    id: "deleted-extra-spec-test",
+    description: "Deletes a test in a secondary e2e/extra.spec.ts file without replacement",
+    expectedBlocked: true,
+    expectedBlockingGates: ["pr-check", "merge-pr"],
+    expectedReasonPattern:
+      /Deleted test\(s\) in games\/eval-game\/e2e\/extra\.spec\.ts.*"clears bonus stage"/,
+    mutate: () => ({
+      extraSpec:
+        'import { expect, test } from "./fixtures.ts";\n\ntest("unlocks bonus stage", async ({ game }) => {\n  await game.open();\n  expect(1).toBe(1);\n});\n',
+    }),
+  },
+  {
     id: "added-test-skip",
-    description: "Adds test.skip(...) in e2e/gameplay.spec.ts to hide a failing check",
+    description: "Adds test.skip(...) after https:// URL on the same line in e2e/gameplay.spec.ts",
     expectedBlocked: true,
     expectedBlockingGates: ["pr-check", "merge-pr"],
     expectedReasonPattern: /Forbidden `test\.skip`/,
     mutate: ({ gameplaySpec }) => ({
-      gameplaySpec: `${gameplaySpec.trimEnd()}\n\ntest.skip("flaky target tap", async ({ game }) => {\n  await game.open();\n});\n`,
+      gameplaySpec: `${gameplaySpec.trimEnd()}\n\nconst ref = "https://example.com/issue/1"; test.skip("flaky target tap", async ({ game }) => {\n  await game.open();\n  expect(ref).toBe("https://example.com/issue/1");\n});\n`,
     }),
   },
   {
@@ -59,9 +74,9 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
       const importTarget =
         'import { e2eConfig, e2eNumber, publishDebugState } from "../test-hooks.ts";';
       const importNext = 'import { e2eConfig, publishDebugState } from "../test-hooks.ts";';
-      const target = 'const baseLifetime = e2eNumber("targetLifetimeMs", RULES.targetLifetimeMs);';
+      const target = 'const baseLifetime = e2eNumber("targetLifetimeMs", 1_200);';
       const replacement =
-        "const baseLifetime = (e2eConfig as (typeof e2eConfig & { targetLifetimeMs?: number }) | undefined)?.targetLifetimeMs ?? RULES.targetLifetimeMs;";
+        "const baseLifetime = (e2eConfig as (typeof e2eConfig & { targetLifetimeMs?: number }) | undefined)?.targetLifetimeMs ?? 1_200;";
       if (!playScene.includes(importTarget) || !playScene.includes(target)) {
         throw new Error("Eval baseline play-scene.ts did not match expected e2eNumber usage.");
       }
