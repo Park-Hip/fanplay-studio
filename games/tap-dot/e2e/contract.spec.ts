@@ -92,7 +92,43 @@ test("uses the player's YouTube language", async ({ game }) => {
   await game.evidence("first-screen-vi");
 });
 
-test("falls back to English for unsupported languages", async ({ game }) => {
+test("falls back to English for unsupported languages", async ({ game, page }) => {
   await game.open({ sdk: { language: "ja-JP" } });
   expect((await game.state()).language).toBe("en");
+
+  await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    if (!canvas) throw new Error("Missing canvas");
+    const events: string[] = [];
+    const record = (kind: string, x: number, y: number) => {
+      events.push(`${kind}:${Math.round(x)},${Math.round(y)}`);
+      canvas.dataset.dragEvents = events.join("|");
+    };
+    canvas.addEventListener("mousedown", (e) => {
+      record("down", e.clientX, e.clientY);
+    });
+    canvas.addEventListener("mousemove", (e) => {
+      if (e.buttons > 0) record("move", e.clientX, e.clientY);
+    });
+    canvas.addEventListener("mouseup", (e) => {
+      record("up", e.clientX, e.clientY);
+    });
+    canvas.addEventListener("touchstart", (e) => {
+      const t = e.changedTouches[0];
+      if (t) record("down", t.clientX, t.clientY);
+    });
+    canvas.addEventListener("touchmove", (e) => {
+      const t = e.changedTouches[0];
+      if (t) record("move", t.clientX, t.clientY);
+    });
+    canvas.addEventListener("touchend", (e) => {
+      const t = e.changedTouches[0];
+      if (t) record("up", t.clientX, t.clientY);
+    });
+  });
+  await game.drag({ rx: 0.25, ry: 0.5 }, { rx: 0.75, ry: 0.5 }, { steps: 4 });
+  const dragEvents = await page.evaluate(
+    () => document.querySelector("canvas")?.dataset.dragEvents ?? "",
+  );
+  expect(dragEvents).toMatch(/^down:\d+,\d+(?:\|move:\d+,\d+){4}\|up:\d+,\d+$/);
 });

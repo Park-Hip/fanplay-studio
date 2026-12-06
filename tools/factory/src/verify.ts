@@ -4,6 +4,7 @@ import path from "node:path";
 import { checkContract } from "./contract.ts";
 import { hashDirectory, hashSources, listFiles } from "./hash.ts";
 import { checkQuarantineTarget, formatQuarantineReport } from "./quarantine.ts";
+import { VERIFY_RUN_ID_ENV } from "./process-tree.ts";
 import { capture, freePort, runStep, type StepResult } from "./run.ts";
 import { ROOT, TEMPLATE_DIR } from "./workspace.ts";
 import { trackStepProgress } from "./verify-progress.ts";
@@ -30,7 +31,7 @@ export interface VerifyReport {
   log?: string;
 }
 
-interface Step {
+export interface Step {
   name: string;
   command: string;
   /** "root" runs at the repository root, with the same Prettier and ESLint config as CI. */
@@ -38,7 +39,7 @@ interface Step {
 }
 
 /** Cheap checks first, so a formatting slip fails in seconds instead of after the e2e run. */
-function stepsFor(dir: string): Step[] {
+export function stepsFor(dir: string): Step[] {
   const target = JSON.stringify(path.relative(ROOT, dir).split(path.sep).join("/"));
   return [
     { name: "format", command: `pnpm exec prettier --check ${target}`, cwd: "root" },
@@ -65,6 +66,12 @@ const BLOCKED_PATTERNS: readonly [RegExp, string][] = [
     "The game is missing a factory script: compare its package.json with the template.",
   ],
 ];
+
+export function collectEvidencePaths(files: readonly string[]): string[] {
+  return files
+    .filter((file) => file.endsWith(".png") && !file.split("/").includes("attachments"))
+    .map((file) => `test-results/${file}`);
+}
 
 export function reportPath(dir: string, extension: "json" | "md"): string {
   return path.join(dir, ".factory", `verify-report.${extension}`);
@@ -144,7 +151,10 @@ async function runVerification(
     for (const { name, command, cwd } of stepsFor(dir)) {
       session.step(name);
       session.progress(`▶ ${name}: ${command}`);
-      const env = name === "e2e" ? { FANPLAY_E2E_PORT: String(await freePort()) } : {};
+      const env: Record<string, string> = {
+        [VERIFY_RUN_ID_ENV]: session.status.id,
+        ...(name === "e2e" ? { FANPLAY_E2E_PORT: String(await freePort()) } : {}),
+      };
       const progress = trackStepProgress(name, (line) => {
         session.progress(line);
       });
@@ -194,9 +204,7 @@ async function runVerification(
   // Playwright clears test-results/ on each run, so its screenshots belong to this run only.
   const ranE2e = steps.some((step) => step.name === "e2e");
   const evidence = ranE2e
-    ? (await listFiles(path.join(dir, "test-results")))
-        .filter((file) => file.endsWith(".png"))
-        .map((file) => `test-results/${file}`)
+    ? collectEvidencePaths(await listFiles(path.join(dir, "test-results")))
     : [];
 
   const report: VerifyReport = {

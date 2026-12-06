@@ -167,6 +167,14 @@ export async function runQuarantineSuites(
   summaryLines.push("| Target | Quarantined Tests | Result |", "|---|---|---|");
   let failures = 0;
   for (const [target, { dir, items }] of byTarget) {
+    if (!existsSync(path.join(dir, "dist", "index.html"))) {
+      const build = await runStep("quarantine-build", "pnpm run build", dir);
+      if (build.exitCode !== 0) {
+        failures += 1;
+        summaryLines.push(`| \`${target}\` | build | FAIL (exit ${build.exitCode}) |`);
+        continue;
+      }
+    }
     const port = await freePort();
     console.log(`▶ Running ${items.length} @quarantine test(s) in ${target} …`);
     const step = await runStep("quarantine-e2e", "pnpm run test:e2e -- --grep @quarantine", dir, {
