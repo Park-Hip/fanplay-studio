@@ -3,7 +3,7 @@
 > Kế hoạch · viết 06/12/2026
 > Cơ sở: [phân tích Color Slide](../v0.2/analysis.md) · [bộ ADR](../../../engineering/adr/README.md) · [kế hoạch v0.2](../v0.2/plan.md)
 > Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../product/).
-> Trạng thái: đã chốt quyết định kiến trúc (ADR-001 đến ADR-009); chưa mở issue trên GitHub, triển khai theo đúng thứ tự 6 đợt bên dưới.
+> Trạng thái: đã chốt quyết định kiến trúc (ADR-001 đến ADR-009); đã mở 13 issue (#57 đến #69) với nhãn `factory:v0.3`, đang triển khai theo đúng thứ tự 6 đợt bên dưới.
 
 **Xóa bớt mã tự viết, dựa vào tính năng sẵn có của GitHub và Playwright, bỏ kiểm lặp trên VPS cố định, và đưa LLM ra khỏi đường chuyển trạng thái cơ học.**
 **Sau đó chạy một game đo mới trên vỏ `game-shell` với cùng 3 model và nhịp 4 issue của v0.2, rồi đo lại bằng bộ 4 KPI mới.**
@@ -69,19 +69,19 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
 
 | Mã     | Đợt | Ưu tiên | Issue | Việc                                                                                                              | Cơ sở                       | Trạng thái |
 | ------ | --- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------- |
-| V03-1  | 1   | P0      | -     | Sửa công cụ đo (`report`, `export-log`), chạy lại báo cáo v0.1 & v0.2 và đóng v0.2                                | B9, ADR-007                 | Chưa mở    |
-| V03-2  | 1   | P0      | -     | Sửa bẫy vận hành: `game.evidence()`, bỏ double build, diệt tiến trình `detached`, vá `umask 077`, xóa rác         | B2, B3, B4, B12, R11, R12   | Chưa mở    |
-| V03-3  | 1   | P0      | -     | Chốt Node 24 toàn repo, bật `erasableSyntaxOnly` và bỏ `tsx` khỏi CLI                                             | B10, ADR-008                | Chưa mở    |
-| V03-4  | 1   | P0      | -     | CI xuất artifact `e2e-evidence` và Reviewer duyệt từ bằng chứng CI thay vì chạy lại full `verify`                 | B2, ADR-003                 | Chưa mở    |
-| V03-5  | 1   | P0      | -     | ESLint: chặn ép kiểu `DebugState`, chặn `window.fetch`/`globalThis.*`, giữ `max-lines: 250` và miễn `src/data/**` | B6, R8, ADR-009             | Chưa mở    |
-| V03-6  | 2   | P0      | -     | Spike `playwright test --list --reporter=json`, thay 2 lexer viết tay, gỡ `@quarantine` và tách `gate-eval`       | B6, B10, R3, R10, ADR-008   | Chưa mở    |
-| V03-7  | 2   | P0      | -     | Tách `pr-policy` vào CI, bật review gốc + `CODEOWNERS` + Ruleset `game/*` + auto-merge + `FIX_PR`                 | B5, B6, B8, R2, ADR-004     | Chưa mở    |
-| V03-8  | 3   | P1      | -     | Spike API cục bộ OpenMausBot `0.1.195` và chốt vai trò MausBot (trực tiếp hay headless)                           | B7, ADR-005                 | Chưa mở    |
-| V03-9  | 3   | P1      | -     | Xây `pnpm factory tick <slug>` (khóa chống giao trùng + `flock`) và systemd timer 60 giây trên VPS                | B7, B8, R4, R5, R6, ADR-005 | Chưa mở    |
-| V03-10 | 4   | P1      | -     | Xây `templates/game-shell/`, `@fanplay/playables-e2e`, chuyển test hooks vào kit và migrate 2 game cũ             | B12, ADR-002                | Chưa mở    |
-| V03-11 | 4   | P1      | -     | Thêm monkey test có seed trong CI và `pnpm factory verify --fast` cho vòng lặp Builder                            | B2, ADR-003                 | Chưa mở    |
-| V03-12 | 5   | P1      | -     | Rút gọn hướng dẫn về một nguồn, bỏ nhắc đọc doc trong dispatch, dọn file lỗi thời và đo `promptBytes.stable`      | B11, ADR-006                | Chưa mở    |
-| V03-13 | 6   | P1      | -     | Chạy game đo v0.3 trên `game-shell`, playtest theo checklist, xuất log, lập `analysis.md` và cập nhật bảng        | ADR-007, ADR-009            | Chưa mở    |
+| V03-1  | 1   | P0      | #57   | Sửa công cụ đo (`report`, `export-log`), chạy lại báo cáo v0.1 & v0.2 và đóng v0.2                                | B9, ADR-007                 | Đang mở    |
+| V03-2  | 1   | P0      | #58   | Sửa bẫy vận hành: `game.evidence()`, bỏ double build, diệt tiến trình `detached`, vá `umask 077`, xóa rác         | B2, B3, B4, B12, R11, R12   | Đang mở    |
+| V03-3  | 1   | P0      | #59   | Chốt Node 24 toàn repo, bật `erasableSyntaxOnly` và bỏ `tsx` khỏi CLI                                             | B10, ADR-008                | Đang mở    |
+| V03-4  | 1   | P0      | #60   | CI xuất artifact `e2e-evidence` và Reviewer duyệt từ bằng chứng CI thay vì chạy lại full `verify`                 | B2, ADR-003                 | Đang mở    |
+| V03-5  | 1   | P0      | #61   | ESLint: chặn ép kiểu `DebugState`, chặn `window.fetch`/`globalThis.*`, giữ `max-lines: 250` và miễn `src/data/**` | B6, R8, ADR-009             | Đang mở    |
+| V03-6  | 2   | P0      | #62   | Spike `playwright test --list --reporter=json`, thay 2 lexer viết tay, gỡ `@quarantine` và tách `gate-eval`       | B6, B10, R3, R10, ADR-008   | Đang mở    |
+| V03-7  | 2   | P0      | #63   | Tách `pr-policy` vào CI, bật review gốc + `CODEOWNERS` + Ruleset `game/*` + auto-merge + `FIX_PR`                 | B5, B6, B8, R2, ADR-004     | Đang mở    |
+| V03-8  | 3   | P1      | #64   | Spike API cục bộ OpenMausBot `0.1.195` và chốt vai trò MausBot (trực tiếp hay headless)                           | B7, ADR-005                 | Đang mở    |
+| V03-9  | 3   | P1      | #65   | Xây `pnpm factory tick <slug>` (khóa chống giao trùng + `flock`) và systemd timer 60 giây trên VPS                | B7, B8, R4, R5, R6, ADR-005 | Đang mở    |
+| V03-10 | 4   | P1      | #66   | Xây `templates/game-shell/`, `@fanplay/playables-e2e`, chuyển test hooks vào kit và migrate 2 game cũ             | B12, ADR-002                | Đang mở    |
+| V03-11 | 4   | P1      | #67   | Thêm monkey test có seed trong CI và `pnpm factory verify --fast` cho vòng lặp Builder                            | B2, ADR-003                 | Đang mở    |
+| V03-12 | 5   | P1      | #68   | Rút gọn hướng dẫn về một nguồn, bỏ nhắc đọc doc trong dispatch, dọn file lỗi thời và đo `promptBytes.stable`      | B11, ADR-006                | Đang mở    |
+| V03-13 | 6   | P1      | #69   | Chạy game đo v0.3 trên `game-shell`, playtest theo checklist, xuất log, lập `analysis.md` và cập nhật bảng        | ADR-007, ADR-009            | Đang mở    |
 
 ### Chi tiết đầu ra và điều kiện xong của từng đợt
 
