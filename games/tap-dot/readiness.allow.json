@@ -4,22 +4,22 @@
     {
       "rule": "max-file-size",
       "file": "assets/phaser-*.js",
-      "reason": "Phaser 4 minified is ~1.3 MiB, a SHOULD (512 KiB) not a MUST (30 MiB); it is cached separately from game code."
+      "reason": "Policy-test Phaser 4 minified is ~1.3 MiB, a SHOULD (512 KiB) not a MUST (30 MiB); it is cached separately from game code."
     },
     {
       "rule": "no-other-save-mechanism",
       "file": "assets/phaser-*.js",
-      "reason": "Phaser's Device.Features only feature-detects localStorage (src/device/Features.js); the game saves only through playables-kit."
+      "reason": "Policy-test Phaser's Device.Features only feature-detects localStorage (src/device/Features.js); the game saves only through playables-kit."
     },
     {
       "rule": "no-page-visibility",
       "file": "assets/phaser-*.js",
-      "reason": "Phaser's VisibilityHandler emits HIDDEN/VISIBLE; src/playables-bridge.ts removes Phaser's pause handlers so only ytgame onPause/onResume pause the game (verified by e2e)."
+      "reason": "Policy-test Phaser's VisibilityHandler emits HIDDEN/VISIBLE; src/playables-bridge.ts removes Phaser's pause handlers so only ytgame onPause/onResume pause the game (verified by e2e)."
     },
     {
       "rule": "no-external-network",
       "file": "assets/phaser-*.js",
-      "reason": "phaser.io only appears in Phaser's console banner string; nothing is fetched from it."
+      "reason": "Policy-test Phaser.io only appears in Phaser's console banner string; nothing is fetched from it."
     }
   ]
 }
