@@ -2,11 +2,15 @@
 
 **Ai dùng:** Chief.
 **Đầu vào:** ý tưởng của người, một slug (chữ thường, số, gạch nối; ví dụ `cho-dem-rush`) và tên game.
-**Đầu ra:** nhánh `game/<slug>` trên GitHub có `games/<slug>/BRIEF.md` đã điền đủ (bảng tiêu chí có cột `Kiểm được thế nào`), cùng bản tóm tắt BRIEF và checklist duyệt gửi người.
+**Đầu ra:** luồng chat trong group `"Factory"` có tiêu đề chuẩn `[<slug>] <Tên game>`, nhánh `game/<slug>` trên GitHub có `games/<slug>/BRIEF.md` đã điền đủ (bảng tiêu chí có cột `Kiểm được thế nào`), cùng bản tóm tắt BRIEF và checklist duyệt gửi người.
 
 ## Các bước
 
 Chạy trong worktree `chief`.
+
+0. Kiểm tra tiêu đề luồng chat trong group `"Factory"` (bắt buộc cho `pnpm factory tick <slug>`):
+   - Luồng (task/thread) của game trong room `"Factory"` **phải đặt tiêu đề bắt đầu bằng `[<slug>] <Tên game>`** (ví dụ `[cho-dem-rush] Chợ Đêm Rush`).
+   - Bộ điều phối `pnpm factory tick <slug>` tự động tra cứu duy nhất một luồng đang mở có tiền tố `[<slug>]` để giao việc cho Builder và Reviewer (nếu có `0` hoặc `> 1` luồng khớp `[<slug>]`, `tick` sẽ từ chối với mã thoát `2` cho tới khi đổi đúng tên luồng hoặc gắn tường minh một lần bằng `pnpm factory tick <slug> --thread <threadId>`).
 
 1. Tạo nhánh game từ `main` mới nhất:
 

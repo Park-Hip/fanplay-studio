@@ -139,8 +139,22 @@ export FACTORY_REVIEWER_LOGIN="$FACTORY_REVIEWER_LOGIN"
 export FACTORY_CHIEF_MENTION="@Chief"
 export FACTORY_BUILDER_MENTION="@Builder"
 export FACTORY_REVIEWER_MENTION="@Reviewer"
+export FACTORY_CHANNEL="Factory"
+export OPENMAUSBOT_URL="http://127.0.0.1:8799"
 EOF
 chmod 644 /etc/profile.d/fanplay.sh
+
+mkdir -p /etc/fanplay
+cat > /etc/fanplay/tick.env <<EOF
+OPENMAUSBOT_URL=http://127.0.0.1:8799
+FACTORY_CHANNEL=Factory
+FACTORY_CHIEF_LOGIN=$FACTORY_CHIEF_LOGIN
+FACTORY_REVIEWER_LOGIN=$FACTORY_REVIEWER_LOGIN
+FACTORY_CHIEF_MENTION=@Chief
+FACTORY_BUILDER_MENTION=@Builder
+FACTORY_REVIEWER_MENTION=@Reviewer
+EOF
+chmod 644 /etc/fanplay/tick.env
 
 log "Caddy site $PREVIEW_HOST (shared via /etc/caddy/sites.d/*.caddy)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -180,6 +194,15 @@ chmod 644 /etc/systemd/system/caddy.service.d/fanplay.conf
 systemctl daemon-reload
 systemctl restart caddy
 
+log "Deterministic coordinator systemd units (fanplay-tick.timer, 60s)"
+for unit in fanplay-tick.service fanplay-tick.timer fanplay-tick@.service fanplay-tick@.timer; do
+  unit_src="$SCRIPT_DIR/$unit"
+  [[ -f "$unit_src" ]] || unit_src="$FACTORY_HOME/repo/deploy/vps/$unit"
+  cp "$unit_src" "/etc/systemd/system/$unit"
+  chmod 644 "/etc/systemd/system/$unit"
+done
+systemctl daemon-reload
+
 log "Firewall: SSH and HTTPS only (MausBot uses an outbound tunnel)"
 ufw allow OpenSSH
 ufw allow 80/tcp
@@ -198,4 +221,7 @@ Next, as $FACTORY_USER (sudo -iu $FACTORY_USER), follow deploy/vps/README.md:
   4. gh auth login && gh auth setup-git                      # as $FACTORY_CHIEF_LOGIN
   5. GH_CONFIG_DIR=~/.config/gh-reviewer gh auth login       # as $FACTORY_REVIEWER_LOGIN
   6. openmausbot account login && install mausbot.service    # see deploy/vps/README.md
+  7. openmausbot set-model Builder --model commandCode/deepseek/deepseek-v4.1-flash
+     && lock toolScope.deny (close_thread, coordinate_bots)
+     && sudo systemctl enable --now fanplay-tick.timer       # see deploy/vps/README.md
 EOF

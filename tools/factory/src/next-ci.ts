@@ -16,7 +16,7 @@ import {
 } from "./next-state.ts";
 import { UsageError } from "./workspace.ts";
 
-interface WorkflowRun {
+export interface WorkflowRun {
   id?: number;
   status?: string;
   conclusion: string | null;
@@ -26,7 +26,7 @@ interface WorkflowRun {
   html_url: string;
 }
 
-interface PrCheck {
+export interface PrCheck {
   name: string;
   state: string;
   link: string;
@@ -111,7 +111,7 @@ export async function validateOpenPr(
   }
 }
 
-async function fetchCiFailure(
+export async function fetchCiFailure(
   repo: string,
   run: WorkflowRun,
   fallbackJob = "check",
