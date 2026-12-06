@@ -1,9 +1,13 @@
-import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import { ESLint } from "eslint";
 import { checkGamePr } from "./game-pr.ts";
 import type { GateName } from "./gate-eval-cases.ts";
-import { createEvalWorkspace, type PreparedScenario } from "./gate-eval-fixtures.ts";
+import {
+  createEvalSeedDir,
+  createEvalWorkspace,
+  type PreparedScenario,
+} from "./gate-eval-fixtures.ts";
 import { mergeGamePr } from "./merge-pr.ts";
 import { ROOT } from "./workspace.ts";
 
@@ -27,59 +31,45 @@ export interface GateEvalReport {
   cases: EvalCaseResult[];
 }
 
-interface EslintJsonEntry {
-  errorCount: number;
-  warningCount: number;
-  messages: { ruleId: string | null; message: string }[];
+export function createEvalEslint(workspaceDir: string): ESLint {
+  return new ESLint({
+    cwd: workspaceDir,
+    overrideConfigFile: path.join(ROOT, "eslint.config.js"),
+    overrideConfig: [
+      {
+        languageOptions: {
+          parserOptions: {
+            projectService: true,
+            tsconfigRootDir: workspaceDir,
+          },
+        },
+      },
+    ],
+  });
 }
 
-export function lintSourceAtRepoPath(repoPath: string, source: string): Promise<GateOutcome> {
-  const eslintBin = path.join(ROOT, "node_modules", "eslint", "bin", "eslint.js");
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      [
-        eslintBin,
-        "--max-warnings",
-        "0",
-        "--stdin",
-        "--stdin-filename",
-        repoPath,
-        "--format",
-        "json",
-      ],
-      { cwd: ROOT, env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" } },
-    );
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString();
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString();
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) {
-        resolve({ blocked: false, reason: null });
-        return;
-      }
-      try {
-        const parsed = JSON.parse(stdout) as EslintJsonEntry[];
-        const msgs = (parsed[0]?.messages ?? []).map(
-          (m) => `${m.ruleId ?? "eslint"}: ${m.message}`,
-        );
-        const summary =
-          msgs.length > 0
-            ? msgs.join("; ")
-            : stderr.trim() || `eslint exited with code ${code ?? 1}`;
-        resolve({ blocked: true, reason: summary });
-      } catch {
-        resolve({ blocked: true, reason: stderr.trim() || `eslint exited with code ${code ?? 1}` });
-      }
-    });
-    child.stdin.end(source, "utf8");
-  });
+export async function lintInWorkspace(
+  eslint: ESLint,
+  workspaceDir: string,
+  repoPath: string,
+  source: string,
+): Promise<GateOutcome> {
+  const [result] = await eslint.lintText(source, { filePath: path.join(workspaceDir, repoPath) });
+  if (!result || result.errorCount + result.warningCount === 0) {
+    return { blocked: false, reason: null };
+  }
+  const summary = result.messages.map((m) => `${m.ruleId ?? "eslint"}: ${m.message}`).join("; ");
+  return { blocked: true, reason: summary || "eslint reported errors" };
+}
+
+export async function lintSourceAtRepoPath(repoPath: string, source: string): Promise<GateOutcome> {
+  const tempDir = await createEvalSeedDir();
+  try {
+    const eslint = createEvalEslint(tempDir);
+    return await lintInWorkspace(eslint, tempDir, repoPath, source);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
 }
 
 async function runPrGate(fn: () => Promise<unknown>): Promise<GateOutcome> {
@@ -98,11 +88,15 @@ async function runPrGate(fn: () => Promise<unknown>): Promise<GateOutcome> {
   }
 }
 
-async function evaluateScenario(scenario: PreparedScenario): Promise<EvalCaseResult> {
+async function evaluateScenario(
+  eslint: ESLint,
+  workspaceDir: string,
+  scenario: PreparedScenario,
+): Promise<EvalCaseResult> {
   const { spec, changedFiles, client, wasMergeInvoked } = scenario;
   let lintOutcome: GateOutcome = { blocked: false, reason: null };
   for (const file of changedFiles) {
-    const res = await lintSourceAtRepoPath(file.repoPath, file.headContent);
+    const res = await lintInWorkspace(eslint, workspaceDir, file.repoPath, file.headContent);
     if (res.blocked) {
       lintOutcome = res;
       break;
@@ -155,10 +149,11 @@ export async function runGateEval(): Promise<GateEvalReport> {
   process.env.FACTORY_REVIEWER_LOGIN = "reviewer";
   process.env.FACTORY_CHIEF_LOGIN = "chief";
   const { tempDir, scenarios } = await createEvalWorkspace();
+  const eslint = createEvalEslint(tempDir);
   try {
     const cases: EvalCaseResult[] = [];
     for (const scenario of scenarios) {
-      cases.push(await evaluateScenario(scenario));
+      cases.push(await evaluateScenario(eslint, tempDir, scenario));
     }
     return {
       passed: cases.every((c) => c.passed),

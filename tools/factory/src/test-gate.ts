@@ -1,5 +1,4 @@
-import { assertValidQuarantineSource } from "./quarantine.ts";
-import { extractTestTitles } from "./test-titles.ts";
+import { extractTestTitles, findForbiddenInSource } from "./test-ast.ts";
 import { UsageError } from "./workspace.ts";
 
 export { extractTestTitles };
@@ -11,8 +10,15 @@ export interface TestReplacement {
 
 export interface DiffFile {
   filename: string;
-  additions?: number;
-  patch?: string;
+  previous_filename?: string | undefined;
+  additions?: number | undefined;
+  patch?: string | undefined;
+}
+
+export interface SpecFilePair {
+  path: string;
+  baseSource: string | null;
+  headSource: string | null;
 }
 
 function validatePair(from: string, to: string, flagSyntax: boolean): TestReplacement {
@@ -67,21 +73,17 @@ export function assertUniqueReplacements(replacements: readonly TestReplacement[
   }
 }
 
-function hasE2eConfigCast(code: string, prevCode: string): boolean {
-  if (/^\s*(?:import|export)\b/.test(code)) return false;
-  if (
-    /\b(?:e2eConfig|__FANPLAY_E2E__)\b[^\n;]*?\bas\s+(?!const\b)/.test(code) ||
-    /\bas\s+(?:unknown\s+as\s+)?(?:\(\s*)?(?:typeof\s+e2eConfig|E2EConfig)\b/.test(code) ||
-    /<[^>\n]+>\s*(?:\(\s*)*(?:window\s*\.\s*)?(?:e2eConfig|__FANPLAY_E2E__)\b/.test(code) ||
-    /\bE2EConfig\s*&|&\s*E2EConfig\b/.test(code)
-  ) {
-    return true;
+export function collectSpecPaths(slug: string, files: readonly DiffFile[]): string[] {
+  const e2ePrefix = `games/${slug}/e2e/`;
+  const paths = new Set<string>([`${e2ePrefix}gameplay.spec.ts`]);
+  for (const file of files) {
+    for (const candidate of [file.filename, file.previous_filename]) {
+      if (candidate?.startsWith(e2ePrefix) && candidate.endsWith(".spec.ts")) {
+        paths.add(candidate);
+      }
+    }
   }
-  return (
-    (/\b(?:e2eConfig|__FANPLAY_E2E__)\s*\)?\s*$/.test(prevCode) &&
-      /^\s*as\s+(?!const\b)/.test(code)) ||
-    (/\bas\s*$/.test(prevCode) && /^\s*(?:\(\s*)?(?:typeof\s+e2eConfig|E2EConfig)\b/.test(code))
-  );
+  return [...paths].sort();
 }
 
 function findForbiddenAddition(
@@ -89,29 +91,14 @@ function findForbiddenAddition(
   prevLine: string,
   isE2eFile: boolean,
 ): string | null {
-  const eslintMatch = /\beslint-disable(?:-(?:next-)?line)?\b/.exec(addedLine);
-  if (eslintMatch) return eslintMatch[0];
-  const code = addedLine.replace(/\/\/.*$/, "");
-  const prevCode = prevLine.replace(/\/\/.*$/, "");
-  const direct =
-    /\b(test(?:\s*\.\s*describe)?|describe)\s*(?:\.\s*(skip|fixme|only)\b|\[\s*["'`](skip|fixme|only)["'`]\s*\])/.exec(
-      code,
-    );
-  if (direct?.[1]) {
-    return `${direct[1].replaceAll(/\s+/g, "")}.${direct[2] ?? direct[3] ?? ""}`;
-  }
-  const prevReceiver = /\b(test(?:\s*\.\s*describe)?|describe)\s*$/.exec(prevCode);
-  const chained = /^\s*\.\s*(skip|fixme|only)\b/.exec(code);
-  if (prevReceiver?.[1] && chained?.[1]) {
-    return `${prevReceiver[1].replaceAll(/\s+/g, "")}.${chained[1]}`;
-  }
-  if (hasE2eConfigCast(code, prevCode)) return "e2eConfig type cast";
-  if (
-    isE2eFile &&
-    (/\.\s*waitForTimeout\s*\(/.test(code) ||
-      (/\.\s*$/.test(prevCode) && /^\s*waitForTimeout\s*\(/.test(code)))
-  ) {
-    return "waitForTimeout";
+  const single = findForbiddenInSource(addedLine, { isE2eFile });
+  if (single) return single.label;
+  if (prevLine.trim() !== "") {
+    const multiline = findForbiddenInSource(`${prevLine}\n${addedLine}`, {
+      isE2eFile,
+      requireLine: 2,
+    });
+    if (multiline) return multiline.label;
   }
   return null;
 }
@@ -161,40 +148,74 @@ export function checkDiffAdditions(slug: string, files: readonly DiffFile[]): vo
   }
 }
 
-export function verifyGameplayTests(
-  specPath: string,
-  baseSource: string | null,
-  headSource: string | null,
+export function verifySpecFiles(
+  slug: string,
+  specs: readonly SpecFilePair[],
   replacements: readonly TestReplacement[],
 ): void {
   assertUniqueReplacements(replacements);
-  if (headSource === null) {
-    throw new UsageError(`Missing ${specPath} at PR head. Do not delete gameplay tests.`);
+  const gameplayPath = `games/${slug}/e2e/gameplay.spec.ts`;
+  const gameplayEntry = specs.find((spec) => spec.path === gameplayPath);
+  if (gameplayEntry?.headSource === null) {
+    throw new UsageError(`Missing ${gameplayPath} at PR head. Do not delete gameplay tests.`);
   }
-  assertValidQuarantineSource(headSource, specPath);
-  const baseTitles = baseSource === null ? [] : extractTestTitles(baseSource);
-  const headTitles = extractTestTitles(headSource);
-  if (headTitles.length === 0) {
-    throw new UsageError(`${specPath} must define at least one gameplay test.`);
+
+  const allHeadTitles: string[] = [];
+  const added: string[] = [];
+  const removed: { title: string; path: string }[] = [];
+
+  for (const spec of specs) {
+    if (spec.headSource !== null) {
+      const forbidden = findForbiddenInSource(spec.headSource, {
+        isE2eFile: true,
+        fileName: spec.path,
+      });
+      if (forbidden) {
+        throw new UsageError(
+          `Forbidden \`${forbidden.label}\` in ${spec.path}:${forbidden.line}. Do not skip, focus or weaken tests or lint.`,
+        );
+      }
+    }
+    const baseTitles =
+      spec.baseSource === null ? [] : extractTestTitles(spec.baseSource, spec.path);
+    const headTitles =
+      spec.headSource === null ? [] : extractTestTitles(spec.headSource, spec.path);
+    if (spec.path === gameplayPath && headTitles.length === 0) {
+      throw new UsageError(`${spec.path} must define at least one gameplay test.`);
+    }
+    allHeadTitles.push(...headTitles);
+    const fileAdded = [...headTitles];
+    for (const title of baseTitles) {
+      const index = fileAdded.indexOf(title);
+      if (index >= 0) fileAdded.splice(index, 1);
+      else removed.push({ title, path: spec.path });
+    }
+    added.push(...fileAdded);
   }
-  const added = [...headTitles];
-  const removed: string[] = [];
-  for (const title of baseTitles) {
-    const index = added.indexOf(title);
-    if (index >= 0) added.splice(index, 1);
-    else removed.push(title);
+
+  for (let i = removed.length - 1; i >= 0; i -= 1) {
+    const item = removed[i];
+    if (!item) continue;
+    const movedIndex = added.indexOf(item.title);
+    if (movedIndex >= 0) {
+      removed.splice(i, 1);
+      added.splice(movedIndex, 1);
+    }
   }
+
+  const targetLabel =
+    specs.length === 1 ? (specs[0]?.path ?? gameplayPath) : `games/${slug}/e2e/*.spec.ts`;
   for (const { from, to } of replacements) {
-    const removedIndex = removed.indexOf(from);
+    const removedIndex = removed.findIndex((item) => item.title === from);
     if (removedIndex < 0) {
       throw new UsageError(
-        `Invalid test replacement "${from} -> ${to}": "${from}" was not removed from ${specPath}.`,
+        `Invalid test replacement "${from} -> ${to}": "${from}" was not removed from ${targetLabel}.`,
       );
     }
     removed.splice(removedIndex, 1);
-    if (!headTitles.includes(to)) {
+    if (!allHeadTitles.includes(to)) {
       throw new UsageError(
-        `Invalid test replacement "${from} -> ${to}": "${to}" does not exist in ${specPath} at head.`,
+        `Invalid test replacement "${from} -> ${to}": "${to}" does not exist in ${targetLabel} at head.`,
       );
     }
     const addedIndex = added.indexOf(to);
@@ -205,10 +226,23 @@ export function verifyGameplayTests(
     }
     added.splice(addedIndex, 1);
   }
+
   if (removed.length > 0) {
-    const list = removed.map((title) => `"${title}"`).join(", ");
+    const paths = [...new Set(removed.map((item) => item.path))];
+    const where = paths.length === 1 ? (paths[0] ?? targetLabel) : paths.join(", ");
+    const list = removed.map((item) => `"${item.title}"`).join(", ");
     throw new UsageError(
-      `Deleted test(s) in ${specPath} without replacement declaration: ${list}. Keep existing tests or declare \`Test thay thế: <old> -> <new>\` via \`pnpm factory pr-body --replaced-test "<old>=><new>"\`.`,
+      `Deleted test(s) in ${where} without replacement declaration: ${list}. Keep existing tests or declare \`Test thay thế: <old> -> <new>\` via \`pnpm factory pr-body --replaced-test "<old>=><new>"\`.`,
     );
   }
+}
+
+export function verifyGameplayTests(
+  specPath: string,
+  baseSource: string | null,
+  headSource: string | null,
+  replacements: readonly TestReplacement[],
+): void {
+  const slug = /^games\/([^/]+)\//.exec(specPath)?.[1] ?? "game";
+  verifySpecFiles(slug, [{ path: specPath, baseSource, headSource }], replacements);
 }

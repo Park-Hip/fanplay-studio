@@ -13,7 +13,6 @@ import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { issueRef, writePrBody } from "./pr-body.ts";
-import { checkQuarantine, formatQuarantineReport, runQuarantineSuites } from "./quarantine.ts";
 import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
@@ -159,16 +158,6 @@ async function main(): Promise<number> {
       }
       if (drifted === 0) console.log("Contract files of every game match the template.");
       return drifted === 0 ? 0 : 1;
-    }
-    case "check-quarantine": {
-      const report = await checkQuarantine();
-      const text = formatQuarantineReport(report);
-      if (report.violations.length > 0) console.error(text);
-      else console.log(text);
-      return report.violations.length === 0 ? 0 : 1;
-    }
-    case "run-quarantine": {
-      return await runQuarantineSuites();
     }
     case "eval-gates": {
       const report = await runGateEval();

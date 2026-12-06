@@ -64,17 +64,24 @@ function fixture(
     confirmMerge?: boolean;
     baseSpec?: string | null;
     headSpec?: string | null;
+    extraBaseSpec?: string | null;
+    extraHeadSpec?: string | null;
+    extraPatch?: string;
     patch?: string;
   } = {},
 ) {
   let merged = false;
+  const hasExtra =
+    options.extraBaseSpec !== undefined ||
+    options.extraHeadSpec !== undefined ||
+    options.extraPatch !== undefined;
   function apiResponse(endpoint: string) {
     if (endpoint.endsWith("/pulls/11")) {
       return {
         state: merged ? "closed" : "open",
         merged,
         body: options.body ?? validBody,
-        changed_files: 1,
+        changed_files: hasExtra ? 2 : 1,
         user: { login: "builder" },
         base: { ref: options.base ?? "game/tap-dot", sha: base, repo: { full_name: repo } },
         head: { ref: "issue/5-tap-dot", sha: head, repo: { full_name: repo } },
@@ -84,6 +91,10 @@ function fixture(
       return encodeSpec(options.baseSpec === undefined ? defaultBaseSpec : options.baseSpec);
     if (endpoint.endsWith(`/contents/games/tap-dot/e2e/gameplay.spec.ts?ref=${head}`))
       return encodeSpec(options.headSpec === undefined ? defaultHeadSpec : options.headSpec);
+    if (endpoint.endsWith(`/contents/games/tap-dot/e2e/extra.spec.ts?ref=${base}`))
+      return encodeSpec(options.extraBaseSpec ?? null);
+    if (endpoint.endsWith(`/contents/games/tap-dot/e2e/extra.spec.ts?ref=${head}`))
+      return encodeSpec(options.extraHeadSpec ?? null);
     if (endpoint.endsWith("/issues/5"))
       return { state: "open", labels: [{ name: "game:tap-dot" }] };
     if (endpoint.includes("/actions/workflows/ci.yml/runs?")) {
@@ -120,6 +131,15 @@ function fixture(
           additions: 1,
           patch: options.patch ?? defaultPatch,
         },
+        ...(hasExtra
+          ? [
+              {
+                filename: "games/tap-dot/e2e/extra.spec.ts",
+                additions: options.extraPatch ? 1 : 0,
+                patch: options.extraPatch ?? "@@ -1 +0,0 @@\n-test('extra', fn);",
+              },
+            ]
+          : []),
       ];
     }
     if (endpoint.endsWith("/comments"))
@@ -234,6 +254,21 @@ describe("game PR gate", () => {
           headSpec: 'test("menu v2", fn);\n',
         },
         /does not exist .* at head/,
+      ],
+      [
+        {
+          extraBaseSpec: 'test("extra stage check", fn);\n',
+          extraHeadSpec: null,
+        },
+        /Deleted test\(s\) in games\/tap-dot\/e2e\/extra\.spec\.ts.*"extra stage check"/,
+      ],
+      [
+        {
+          extraBaseSpec: null,
+          extraHeadSpec: 'const u = "https://example.com"; test.skip("extra", fn);\n',
+          extraPatch: '@@ -0,0 +1 @@\n+const u = "https://example.com"; test.skip("extra", fn);',
+        },
+        /Forbidden `test\.skip`/,
       ],
     ] as const) {
       fixture(opts);
