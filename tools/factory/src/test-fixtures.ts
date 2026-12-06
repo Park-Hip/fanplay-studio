@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CONTRACT_FILES } from "./contract.ts";
+import { CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { hashDirectory, hashSources } from "./hash.ts";
 import { reportPath, type VerifyReport } from "./verify.ts";
 
@@ -15,18 +15,18 @@ export async function put(root: string, files: Record<string, string>): Promise<
 /** The smallest template `createGame` accepts, with leftovers it must not copy. */
 export async function createTemplate(dir: string): Promise<string> {
   await put(dir, {
-    "package.json": JSON.stringify({ name: "@fanplay/template-phaser", private: true }),
-    "index.html": "<!doctype html><title>Star Catcher</title>",
+    "package.json": JSON.stringify({ name: "@fanplay/template-shell", private: true }),
+    "index.html": "<!doctype html><title>Game Shell</title>",
     "src/main.ts": "export {};\n",
     "src/i18n.ts": [
       "const STRINGS = {",
-      '  en: {\n    title: "Star Catcher",\n    loading: "Loading…",\n  },',
-      '  vi: {\n    title: "Hái Sao",\n    loading: "Đang tải…",\n  },',
+      '  en: {\n    title: "Game Shell",\n    loading: "Loading…",\n  },',
+      '  vi: {\n    title: "Game Shell",\n    loading: "Đang tải…",\n  },',
       "};\n",
     ].join("\n"),
     "dist/index.html": "stale build",
     "node_modules/x/index.js": "dependency",
-    ...Object.fromEntries(CONTRACT_FILES.map((file) => [file, `// ${file}\n`])),
+    ...Object.fromEntries(CONTRACT_WRAPPERS.map((file) => [file, `// ${file}\n`])),
   });
   return dir;
 }

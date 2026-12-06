@@ -1,13 +1,15 @@
-/**
- * CONTRACT FILE: shared by every factory game. Do not edit in a game; change the template.
- */
 import { test as base, expect, type Page } from "@playwright/test";
-import type { DebugState, E2EConfig, E2EGameConfig, E2EGameShape } from "../src/test-hooks.ts";
+import type {
+  DebugState,
+  E2EConfig,
+  E2EGameConfig,
+  E2EGameShape,
+} from "@fanplay/playables-kit/test-hooks";
 import { fakeSdkScript, type FakeSdkCall, type FakeSdkConfig } from "./fake-sdk.ts";
 
 /** Playwright's fake `requestAnimationFrame` fires on 16ms tick boundaries. */
 const CLOCK_STEP_MS = 16;
-/** Far enough ahead of boot `Date.now()` that real-time asset/WebGL init can never overtake `pauseAt`. */
+/** Far enough ahead of boot `Date.now()` that real-time asset/WebGL init never overtakes `pauseAt`. */
 const CLOCK_PAUSE_BUFFER_MS = 100_000;
 /** Ten 16ms frames fill Phaser's `TimeStep.deltaHistory` (length 10) before gameplay starts. */
 const CLOCK_SETTLE_MS = CLOCK_STEP_MS * 10;
@@ -33,41 +35,43 @@ export interface DragOptions {
   durationMs?: number | undefined;
 }
 
-export interface GameDriver {
-  page: Page;
-  open<TGame extends object & E2EGameShape<TGame> = E2EGameConfig>(
-    options?: GameOptions<TGame>,
-  ): Promise<void>;
-  /**
-   * Advances simulated browser + Phaser time deterministically by `ms` milliseconds
-   * (rounded up to the 16ms RAF frame boundary), skipping intermediate WebGL draws and
-   * rendering the final frame onto the canvas.
-   */
-  advance(ms: number): Promise<void>;
-  /** Contract state: frame, paused, muted, language, plus the game-specific `game` record. */
-  state(): Promise<DebugState>;
-  /** The game-specific part of the debug state, typed by the gameplay test. */
-  gameState<T>(): Promise<T>;
-  calls(): Promise<FakeSdkCall[]>;
-  savedData(): Promise<string>;
-  tap(x: number, y: number): Promise<void>;
-  tapCenter(): Promise<void>;
-  /** Smoothly drags from `from` to `to` using touch or mouse events and settles one Phaser frame. */
-  drag(from: DragPoint, to: DragPoint, options?: DragOptions): Promise<void>;
-  sdk(action: "pause" | "resume"): Promise<void>;
-  setAudioEnabled(enabled: boolean): Promise<void>;
-  /** Saves a PNG screenshot in `test-results/` and attaches it to the Playwright report. */
-  evidence(name: string): Promise<void>;
-}
-
-interface Bounds {
+export interface Bounds {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-function evidenceFilename(name: string, seen: Map<string, number>): string {
+export interface GameDriver {
+  page: Page;
+  open<TGame extends object & E2EGameShape<TGame> = E2EGameConfig>(
+    options?: GameOptions<TGame>,
+  ): Promise<void>;
+  /** Advances simulated browser + Phaser time deterministically by `ms` milliseconds. */
+  advance(ms: number): Promise<void>;
+  /** Contract state: frame, paused, muted, language, plus the game-specific `game` record. */
+  state(): Promise<DebugState>;
+  /** The game-specific part of the debug state, typed by the gameplay test. */
+  gameState<T>(): Promise<T>;
+  /** Reads the game's live loaded save state via its registered `SaveRoundTripHook`. */
+  readSave<TSave = unknown>(): Promise<TSave>;
+  /** Triggers a sample save via the game's registered `SaveRoundTripHook` and returns it. */
+  writeSampleSave<TSave = unknown>(): Promise<TSave>;
+  calls(): Promise<FakeSdkCall[]>;
+  savedData(): Promise<string>;
+  consoleErrors(): readonly string[];
+  pageErrors(): readonly string[];
+  tap(x: number, y: number): Promise<void>;
+  tapCenter(): Promise<void>;
+  /** Smoothly drags from `from` to `to` using touch or mouse events and settles one Phaser frame. */
+  drag(from: DragPoint, to: DragPoint, options?: DragOptions): Promise<void>;
+  sdk(action: "pause" | "resume"): Promise<void>;
+  setAudioEnabled(enabled: boolean): Promise<void>;
+  /** Writes a PNG screenshot to `testInfo.outputPath()` and attaches `{ path }` to the report. */
+  evidence(name: string): Promise<string>;
+}
+
+export function evidenceFilename(name: string, seen: Map<string, number>): string {
   const stem =
     name
       .trim()
@@ -79,24 +83,7 @@ function evidenceFilename(name: string, seen: Map<string, number>): string {
   return count === 1 ? `${stem}.png` : `${stem}-${count}.png`;
 }
 
-async function resolveDragBounds(page: Page, space: "canvas" | "viewport"): Promise<Bounds> {
-  if (space === "canvas") {
-    const rect = await page.evaluate(() => {
-      const canvas = document.querySelector("canvas");
-      if (!canvas) return null;
-      const box = canvas.getBoundingClientRect();
-      return box.width > 0 && box.height > 0
-        ? { x: box.x, y: box.y, width: box.width, height: box.height }
-        : null;
-    });
-    if (rect) return rect;
-  }
-  const viewport = page.viewportSize();
-  if (!viewport) throw new Error("No canvas or viewport available for game.drag()");
-  return { x: 0, y: 0, width: viewport.width, height: viewport.height };
-}
-
-function resolvePoint(
+export function resolvePoint(
   point: DragPoint,
   bounds: Bounds,
   normalized: boolean,
@@ -116,17 +103,85 @@ function resolvePoint(
   return { x: bounds.x + point.x, y: bounds.y + point.y };
 }
 
-/**
- * Every test gets a `game` driver. Requests outside the local server are blocked and fail the
- * test: Playables forbids network calls, and assets must be bundled.
- */
+async function resolveDragBounds(page: Page, space: "canvas" | "viewport"): Promise<Bounds> {
+  if (space === "canvas") {
+    const rect = await page.evaluate(() => {
+      const canvas = document.querySelector("canvas");
+      if (!canvas) return null;
+      const box = canvas.getBoundingClientRect();
+      return box.width > 0 && box.height > 0
+        ? { x: box.x, y: box.y, width: box.width, height: box.height }
+        : null;
+    });
+    if (rect) return rect;
+  }
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("No canvas or viewport available for game.drag()");
+  return { x: 0, y: 0, width: viewport.width, height: viewport.height };
+}
+
+async function performTouchDrag(
+  page: Page,
+  advance: (ms: number) => Promise<void>,
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  steps: number,
+  perStepMs: number,
+): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const touchPoints = (x: number, y: number) => [
+    {
+      x: Math.round(x * 100) / 100,
+      y: Math.round(y * 100) / 100,
+      radiusX: 2,
+      radiusY: 2,
+      force: 1,
+    },
+  ];
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: touchPoints(start.x, start.y),
+    });
+    for (let step = 1; step <= steps; step += 1) {
+      if (perStepMs > 0) await advance(perStepMs);
+      const ratio = step / steps;
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: touchPoints(
+          start.x + (end.x - start.x) * ratio,
+          start.y + (end.y - start.y) * ratio,
+        ),
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await cdp.detach().catch(() => undefined);
+  }
+}
+
 export const test = base.extend<{ game: GameDriver }>({
   game: async ({ page }, use, testInfo) => {
     const external: string[] = [];
+    const recordedConsoleErrors: string[] = [];
+    const recordedPageErrors: string[] = [];
+
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        recordedConsoleErrors.push(msg.text());
+      }
+    });
+    page.on("pageerror", (error) => {
+      recordedPageErrors.push(error.message);
+    });
+
     await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, async (route) => {
       external.push(route.request().url());
       await route.abort();
     });
+    await page.route(/^http:\/\/127\.0\.0\.1:\d+\/favicon\.ico(?:\?.*)?$/, (route) =>
+      route.fulfill({ status: 204, body: "" }),
+    );
 
     let clockInstalled = false;
     const hasTouch = testInfo.project.use.hasTouch === true;
@@ -180,12 +235,32 @@ export const test = base.extend<{ game: GameDriver }>({
       state: () =>
         page.evaluate(() => {
           if (!window.__fanplay) throw new Error("Test hooks are not published");
-          // JSON round-trip evaluates the live getters into plain values.
           return JSON.parse(JSON.stringify(window.__fanplay)) as DebugState;
         }),
       gameState: async <T>() => (await driver.state()).game as T,
+      readSave: <TSave = unknown>() =>
+        page.evaluate(() => {
+          if (!window.__fanplaySave) {
+            throw new Error(
+              "Save round-trip hook is not registered: call registerSaveRoundTrip() or pass `save` to publishDebugState().",
+            );
+          }
+          return JSON.parse(JSON.stringify(window.__fanplaySave.readSave())) as TSave;
+        }),
+      writeSampleSave: <TSave = unknown>() =>
+        page.evaluate(async () => {
+          if (!window.__fanplaySave) {
+            throw new Error(
+              "Save round-trip hook is not registered: call registerSaveRoundTrip() or pass `save` to publishDebugState().",
+            );
+          }
+          const written = await window.__fanplaySave.writeSampleSave();
+          return JSON.parse(JSON.stringify(written)) as TSave;
+        }),
       calls: () => page.evaluate(() => window.__ytgameFake?.calls ?? []),
       savedData: () => page.evaluate(() => window.__ytgameFake?.savedData ?? ""),
+      consoleErrors: () => [...recordedConsoleErrors],
+      pageErrors: () => [...recordedPageErrors],
       async tap(x, y) {
         if (hasTouch) await page.touchscreen.tap(x, y);
         else await page.mouse.click(x, y);
@@ -213,39 +288,7 @@ export const test = base.extend<{ game: GameDriver }>({
         const perStepMs = durationMs > 0 ? durationMs / steps : 0;
 
         if (hasTouch) {
-          const cdp = await page.context().newCDPSession(page);
-          const touchPoints = (x: number, y: number) => [
-            {
-              x: Math.round(x * 100) / 100,
-              y: Math.round(y * 100) / 100,
-              radiusX: 2,
-              radiusY: 2,
-              force: 1,
-            },
-          ];
-          try {
-            await cdp.send("Input.dispatchTouchEvent", {
-              type: "touchStart",
-              touchPoints: touchPoints(start.x, start.y),
-            });
-            for (let step = 1; step <= steps; step += 1) {
-              if (perStepMs > 0) await driver.advance(perStepMs);
-              const ratio = step / steps;
-              await cdp.send("Input.dispatchTouchEvent", {
-                type: "touchMove",
-                touchPoints: touchPoints(
-                  start.x + (end.x - start.x) * ratio,
-                  start.y + (end.y - start.y) * ratio,
-                ),
-              });
-            }
-            await cdp.send("Input.dispatchTouchEvent", {
-              type: "touchEnd",
-              touchPoints: [],
-            });
-          } finally {
-            await cdp.detach().catch(() => undefined);
-          }
+          await performTouchDrag(page, (ms) => driver.advance(ms), start, end, steps, perStepMs);
         } else {
           await page.mouse.move(start.x, start.y);
           await page.mouse.down();
@@ -268,12 +311,14 @@ export const test = base.extend<{ game: GameDriver }>({
         const path = testInfo.outputPath(evidenceFilename(name, evidenceCounts));
         await page.screenshot({ path });
         await testInfo.attach(name, { path, contentType: "image/png" });
+        return path;
       },
     };
 
     await use(driver);
-    // The SDK route is registered last, so Playwright serves it before the catch-all sees it.
     expect(external, "the game made network requests outside its bundle").toEqual([]);
+    expect(recordedPageErrors, "the game threw uncaught page errors").toEqual([]);
+    expect(recordedConsoleErrors, "the game logged console errors").toEqual([]);
   },
 });
 

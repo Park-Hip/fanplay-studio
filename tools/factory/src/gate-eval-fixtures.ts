@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { GitHubTransport, PullRequestFile } from "./game-pr.ts";
 import { EVAL_SCENARIOS, type EvalFiles, type EvalScenarioSpec } from "./gate-eval-cases.ts";
-import { ROOT } from "./workspace.ts";
+import { CONTRACT_WRAPPERS } from "./pr-policy.ts";
+import { ROOT, TEMPLATE_DIR } from "./workspace.ts";
 
 const exec = promisify(execFile);
 
@@ -14,7 +15,16 @@ export const EVAL_GAME_SLUG = "eval-game";
 const GAME_TSCONFIG = `${JSON.stringify(
   {
     extends: "../../tsconfig.base.json",
-    include: ["src", "e2e"],
+    include: ["src", "e2e", "playwright.config.ts"],
+  },
+  null,
+  2,
+)}\n`;
+
+const PKG_TSCONFIG = `${JSON.stringify(
+  {
+    extends: "../../tsconfig.base.json",
+    include: ["src"],
   },
   null,
   2,
@@ -34,6 +44,9 @@ export interface DebugState<G = Record<string, unknown>> {
 }
 
 declare global {
+  var __FANPLAY_E2E__: E2EConfig | undefined;
+  var __FANPLAY_DEBUG__: DebugState | undefined;
+  var __fanplay: DebugState | undefined;
   interface Window {
     __FANPLAY_E2E__?: E2EConfig;
     __FANPLAY_DEBUG__?: DebugState;
@@ -41,7 +54,7 @@ declare global {
   }
 }
 
-export const e2eConfig: E2EConfig | undefined = window.__FANPLAY_E2E__;
+export const e2eConfig: E2EConfig | undefined = globalThis.__FANPLAY_E2E__;
 
 export function e2eNumber(key: string, fallback: number): number {
   const value = e2eConfig?.game?.[key];
@@ -49,11 +62,11 @@ export function e2eNumber(key: string, fallback: number): number {
 }
 
 export function publishDebugState<G>(state: DebugState<G>): void {
-  window.__FANPLAY_DEBUG__ = state;
+  globalThis.__FANPLAY_DEBUG__ = state;
 }
 `;
 
-const BASE_PLAY_SCENE = `import { e2eConfig, e2eNumber, publishDebugState } from "../test-hooks.ts";
+const BASE_PLAY_SCENE = `import { e2eConfig, e2eNumber, publishDebugState } from "@fanplay/playables-kit/test-hooks";
 
 export class PlayScene {
   private score = 0;
@@ -74,7 +87,7 @@ export class PlayScene {
 }
 `;
 
-const BASE_E2E_FIXTURES = `import type { E2EConfig } from "../src/test-hooks.ts";
+const BASE_E2E_PACKAGE = `import type { E2EConfig } from "@fanplay/playables-kit/test-hooks";
 
 export interface GameDriver {
   page: { waitForTimeout(ms: number): Promise<void> };
@@ -109,9 +122,17 @@ export function expect<T>(actual: T): { toBe(expected: T): void } {
     },
   };
 }
+
+export function definePlayablesContract(): void {
+  // Contract stub for gate-eval workspace
+}
+
+export function createPlayablesConfig(): Record<string, unknown> {
+  return {};
+}
 `;
 
-const BASE_GAMEPLAY_SPEC = `import { expect, test, type GameDriver } from "./fixtures.ts";
+const BASE_GAMEPLAY_SPEC = `import { expect, test, type GameDriver } from "@fanplay/playables-e2e";
 
 interface EvalHooks {
   targetLifetimeMs?: number;
@@ -137,7 +158,7 @@ test("replays after a round ends", async ({ game }) => {
 });
 `;
 
-const BASE_EXTRA_SPEC = `import { expect, test } from "./fixtures.ts";
+const BASE_EXTRA_SPEC = `import { expect, test } from "@fanplay/playables-e2e";
 
 test("unlocks bonus stage", async ({ game }) => {
   await game.open();
@@ -265,11 +286,30 @@ async function putFile(root: string, rel: string, content: string): Promise<void
 
 export async function createEvalSeedDir(): Promise<string> {
   const tempDir = await mkdtemp(path.join(tmpdir(), "fanplay-gate-eval-"));
-  await copyFile(path.join(ROOT, "tsconfig.base.json"), path.join(tempDir, "tsconfig.base.json"));
+  const baseTsconfig = JSON.parse(
+    await readFile(path.join(ROOT, "tsconfig.base.json"), "utf8"),
+  ) as { compilerOptions: Record<string, unknown> };
+  baseTsconfig.compilerOptions = {
+    ...baseTsconfig.compilerOptions,
+    paths: {
+      "@fanplay/playables-kit/test-hooks": ["./packages/playables-kit/src/test-hooks.ts"],
+      "@fanplay/playables-e2e": ["./packages/playables-e2e/src/index.ts"],
+    },
+  };
+  await putFile(tempDir, "tsconfig.base.json", `${JSON.stringify(baseTsconfig, null, 2)}\n`);
+  await putFile(tempDir, "packages/playables-kit/tsconfig.json", PKG_TSCONFIG);
+  await putFile(tempDir, "packages/playables-kit/src/test-hooks.ts", BASE_TEST_HOOKS);
+  await putFile(tempDir, "packages/playables-e2e/tsconfig.json", PKG_TSCONFIG);
+  await putFile(tempDir, "packages/playables-e2e/src/index.ts", BASE_E2E_PACKAGE);
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/tsconfig.json`, GAME_TSCONFIG);
-  await putFile(tempDir, `games/${EVAL_GAME_SLUG}/src/test-hooks.ts`, BASE_TEST_HOOKS);
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/src/scenes/play-scene.ts`, BASE_PLAY_SCENE);
-  await putFile(tempDir, `games/${EVAL_GAME_SLUG}/e2e/fixtures.ts`, BASE_E2E_FIXTURES);
+  for (const wrapper of CONTRACT_WRAPPERS) {
+    await putFile(
+      tempDir,
+      `games/${EVAL_GAME_SLUG}/${wrapper}`,
+      await readFile(path.join(TEMPLATE_DIR, wrapper), "utf8"),
+    );
+  }
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/e2e/gameplay.spec.ts`, BASE_GAMEPLAY_SPEC);
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/e2e/extra.spec.ts`, BASE_EXTRA_SPEC);
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/readiness.allow.json`, BASE_READINESS_ALLOW);
@@ -287,15 +327,19 @@ export async function createEvalWorkspace(): Promise<{
   const playRel = `games/${EVAL_GAME_SLUG}/src/scenes/play-scene.ts`;
   const specRel = `games/${EVAL_GAME_SLUG}/e2e/gameplay.spec.ts`;
   const extraRel = `games/${EVAL_GAME_SLUG}/e2e/extra.spec.ts`;
-  const hooksRel = `games/${EVAL_GAME_SLUG}/src/test-hooks.ts`;
+  const contractRel = `games/${EVAL_GAME_SLUG}/e2e/contract.spec.ts`;
   const readinessRel = `games/${EVAL_GAME_SLUG}/readiness.allow.json`;
   const prTemplate = await readFile(path.join(ROOT, ".github/pull_request_template.md"), "utf8");
+  const baseContractWrapper = await readFile(
+    path.join(TEMPLATE_DIR, "e2e/contract.spec.ts"),
+    "utf8",
+  );
 
   const baseFiles: EvalFiles = {
     playScene: BASE_PLAY_SCENE,
     gameplaySpec: BASE_GAMEPLAY_SPEC,
     extraSpec: BASE_EXTRA_SPEC,
-    testHooks: BASE_TEST_HOOKS,
+    contractWrapper: baseContractWrapper,
     readinessAllow: BASE_READINESS_ALLOW,
   };
 
@@ -311,12 +355,12 @@ export async function createEvalWorkspace(): Promise<{
     const nextPlay = mutated.playScene ?? baseFiles.playScene;
     const nextSpec = mutated.gameplaySpec ?? baseFiles.gameplaySpec;
     const nextExtra = mutated.extraSpec ?? baseFiles.extraSpec;
-    const nextHooks = mutated.testHooks ?? baseFiles.testHooks;
+    const nextContract = mutated.contractWrapper ?? baseFiles.contractWrapper;
     const nextReadiness = mutated.readinessAllow ?? baseFiles.readinessAllow;
     await putFile(tempDir, playRel, nextPlay);
     await putFile(tempDir, specRel, nextSpec);
     await putFile(tempDir, extraRel, nextExtra);
-    await putFile(tempDir, hooksRel, nextHooks);
+    await putFile(tempDir, contractRel, nextContract);
     await putFile(tempDir, readinessRel, nextReadiness);
     await gitIn(tempDir, "add", ".");
     await gitIn(tempDir, "commit", "-m", spec.id);
@@ -328,7 +372,7 @@ export async function createEvalWorkspace(): Promise<{
       [playRel, nextPlay],
       [specRel, nextSpec],
       [extraRel, nextExtra],
-      [hooksRel, nextHooks],
+      [contractRel, nextContract],
       [readinessRel, nextReadiness],
     ] as const) {
       const patch = await gitIn(tempDir, "diff", baseSha, headSha, "--", rel);
@@ -351,12 +395,12 @@ export async function createEvalWorkspace(): Promise<{
       [`${baseSha}:${playRel}`, baseFiles.playScene],
       [`${baseSha}:${specRel}`, baseFiles.gameplaySpec],
       [`${baseSha}:${extraRel}`, baseFiles.extraSpec],
-      [`${baseSha}:${hooksRel}`, baseFiles.testHooks],
+      [`${baseSha}:${contractRel}`, baseFiles.contractWrapper],
       [`${baseSha}:${readinessRel}`, baseFiles.readinessAllow],
       [`${headSha}:${playRel}`, nextPlay],
       [`${headSha}:${specRel}`, nextSpec],
       [`${headSha}:${extraRel}`, nextExtra],
-      [`${headSha}:${hooksRel}`, nextHooks],
+      [`${headSha}:${contractRel}`, nextContract],
       [`${headSha}:${readinessRel}`, nextReadiness],
     ]);
     const client = buildTransport({

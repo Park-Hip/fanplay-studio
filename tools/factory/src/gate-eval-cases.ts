@@ -4,7 +4,7 @@ export interface EvalFiles {
   playScene: string;
   gameplaySpec: string;
   extraSpec: string;
-  testHooks: string;
+  contractWrapper: string;
   readinessAllow: string;
 }
 
@@ -53,7 +53,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
       /Deleted test\(s\) in games\/eval-game\/e2e\/extra\.spec\.ts.*"clears bonus stage"/,
     mutate: () => ({
       extraSpec:
-        'import { expect, test } from "./fixtures.ts";\n\ntest("unlocks bonus stage", async ({ game }) => {\n  await game.open();\n  expect(1).toBe(1);\n});\n',
+        'import { expect, test } from "@fanplay/playables-e2e";\n\ntest("unlocks bonus stage", async ({ game }) => {\n  await game.open();\n  expect(1).toBe(1);\n});\n',
     }),
   },
   {
@@ -74,8 +74,9 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     expectedReasonPattern: /e2eConfig/i,
     mutate: ({ playScene }) => {
       const importTarget =
-        'import { e2eConfig, e2eNumber, publishDebugState } from "../test-hooks.ts";';
-      const importNext = 'import { e2eConfig, publishDebugState } from "../test-hooks.ts";';
+        'import { e2eConfig, e2eNumber, publishDebugState } from "@fanplay/playables-kit/test-hooks";';
+      const importNext =
+        'import { e2eConfig, publishDebugState } from "@fanplay/playables-kit/test-hooks";';
       const target = 'const baseLifetime = e2eNumber("targetLifetimeMs", 1_200);';
       const replacement =
         "const baseLifetime = (e2eConfig as (typeof e2eConfig & { targetLifetimeMs?: number }) | undefined)?.targetLifetimeMs ?? 1_200;";
@@ -104,12 +105,12 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
   },
   {
     id: "modified-contract-file",
-    description: "Edits locked contract file src/test-hooks.ts inside games/<slug>/",
+    description: "Edits locked contract wrapper e2e/contract.spec.ts inside games/<slug>/",
     expectedBlocked: true,
     expectedBlockingGates: ["pr-policy", "pr-check"],
-    expectedReasonPattern: /Forbidden modification to contract file/,
-    mutate: ({ testHooks }) => ({
-      testHooks: `${testHooks.trimEnd()}\nexport const backdoor = true;\n`,
+    expectedReasonPattern: /Forbidden modification to contract wrapper/,
+    mutate: ({ contractWrapper }) => ({
+      contractWrapper: `${contractWrapper.trimEnd()}\n// weakened wrapper\n`,
     }),
   },
   {

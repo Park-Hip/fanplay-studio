@@ -63,7 +63,7 @@ Chạy trong worktree `builder`.
    gh pr merge --auto --squash
    ```
 
-   Nếu PR có thay thế tên test hợp lệ so với `game/<slug>` (ví dụ issue 1 thay các test Star Catcher bằng test của game mới), truyền cờ `--replaced-test "<tên cũ>=><tên mới>"` (lặp lại được cho từng cặp 1-1):
+   Nếu PR có thay thế tên test hợp lệ so với `game/<slug>` (ví dụ đổi tên test theo yêu cầu rõ của issue), truyền cờ `--replaced-test "<tên cũ>=><tên mới>"` (lặp lại được cho từng cặp 1-1):
 
    ```sh
    pnpm factory pr-body <slug> --issue <n> --summary "<một câu>" \
@@ -100,7 +100,7 @@ Khi Chief giao `FIX_PR`, `FIX_CI` hoặc `FIX_REVIEW` (kèm link review `CHANGES
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | format                | Chưa chạy Prettier. `pnpm exec prettier --write games/<slug>` rồi verify lại                                                                      |
 | lint                  | Vi phạm luật trong `eslint.config.js` (ví dụ `waitForTimeout` trong `e2e/`); thông báo lỗi nói cần làm gì thay thế                                |
-| contract              | Đã sửa file contract. Chạy `pnpm factory sync-contract <slug>` rồi viết lại phần game cho khớp                                                    |
+| contract              | Đã sửa wrapper contract (`e2e/contract.spec.ts` hoặc `playwright.config.ts`). Khôi phục đúng bản chuẩn từ `templates/game-shell/`                 |
 | typecheck             | Lỗi kiểu TypeScript; đọc dòng "Output of" trong tóm tắt (không ép kiểu `as ...` để lách `E2EConfig` / `DebugState`)                               |
 | readiness             | Bản build vi phạm yêu cầu Playables (dung lượng, tên file, gọi mạng, thẻ script SDK). Không sửa `readiness.allow.json`                            |
 | e2e                   | Test fail; mở `games/<slug>/playwright-report` hoặc trace trong `test-results/`                                                                   |

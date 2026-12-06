@@ -7,20 +7,24 @@ import tseslint from "typescript-eslint";
 const GAME_SOURCES = ["games/*/src/**/*.ts", "templates/*/src/**/*.ts"];
 /** Static game data (levels, questions, config tables): exempt from the 250-line cap (ADR-009). */
 const GAME_DATA_SOURCES = ["games/*/src/data/**/*.ts", "templates/*/src/data/**/*.ts"];
-const TEST_HOOK_SOURCES = ["games/*/src/test-hooks.ts", "templates/*/src/test-hooks.ts"];
-const E2E_SOURCES = ["games/*/e2e/**/*.ts", "templates/*/e2e/**/*.ts"];
-const E2E_FIXTURE_SOURCES = ["games/*/e2e/fixtures.ts", "templates/*/e2e/fixtures.ts"];
+const TEST_HOOK_SOURCES = ["packages/playables-kit/src/test-hooks.ts"];
+const E2E_SOURCES = [
+  "games/*/e2e/**/*.ts",
+  "templates/*/e2e/**/*.ts",
+  "packages/playables-e2e/src/**/*.ts",
+];
+const E2E_FIXTURE_SOURCES = ["packages/playables-e2e/src/fixtures.ts"];
 
 const E2E_CONFIG_CAST_SELECTORS = [
   {
     selector: "TSAsExpression:has(Identifier[name=/^(e2eConfig|__FANPLAY_E2E__|E2EConfig)$/])",
     message:
-      "Do not type-cast e2eConfig or E2EConfig. Pass typed game hooks via `game.open<MyHooks>({ hooks: { game: { ... } } })` and read them with `e2eNumber` / `e2eBoolean` / `e2eString` from `src/test-hooks.ts`.",
+      "Do not type-cast e2eConfig or E2EConfig. Pass typed game hooks via `game.open<MyHooks>({ hooks: { game: { ... } } })` and read them with `e2eNumber` / `e2eBoolean` / `e2eString` from `@fanplay/playables-kit/test-hooks`.",
   },
   {
     selector: "TSTypeAssertion:has(Identifier[name=/^(e2eConfig|__FANPLAY_E2E__|E2EConfig)$/])",
     message:
-      "Do not type-cast e2eConfig or E2EConfig. Pass typed game hooks via `game.open<MyHooks>({ hooks: { game: { ... } } })` and read them with `e2eNumber` / `e2eBoolean` / `e2eString` from `src/test-hooks.ts`.",
+      "Do not type-cast e2eConfig or E2EConfig. Pass typed game hooks via `game.open<MyHooks>({ hooks: { game: { ... } } })` and read them with `e2eNumber` / `e2eBoolean` / `e2eString` from `@fanplay/playables-kit/test-hooks`.",
   },
   {
     selector: "TSIntersectionType:has(TSTypeReference Identifier[name='E2EConfig'])",
@@ -181,7 +185,13 @@ const gameRules = {
           message: "A game is self-contained: it may not import another game or leave its folder.",
         },
         {
-          group: ["@fanplay/readiness-check", "@fanplay/factory", "@playwright/*", "vitest"],
+          group: [
+            "@fanplay/readiness-check",
+            "@fanplay/factory",
+            "@fanplay/playables-e2e",
+            "@playwright/*",
+            "vitest",
+          ],
           message: "Tooling is not part of the shipped game.",
         },
       ],
@@ -231,14 +241,17 @@ export default tseslint.config(
     },
   },
   {
-    // Contract test-hooks file may read/publish `__FANPLAY_*` / `__fanplay*` hooks on `globalThis`, while forbidden APIs stay blocked.
+    // Shared test-hooks module in playables-kit ships in game bundles: enforce game browser rules
+    // while allowing it to read/publish `__FANPLAY_*` / `__fanplay*` hooks on `globalThis`.
     files: TEST_HOOK_SOURCES,
+    languageOptions: { globals: globals.browser },
     rules: {
+      ...gameRules,
       "no-restricted-syntax": [
         "error",
         ...BASE_GAME_SYNTAX_SELECTORS,
         {
-          selector: `MemberExpression[object.name='globalThis']:not([computed=false][property.name=/^(__FANPLAY_E2E__|__FANPLAY_DEBUG__|__fanplay|__fanplayRunner|${RESTRICTED_API_NAME_PATTERN.slice(1, -1)})$/])`,
+          selector: `MemberExpression[object.name='globalThis']:not([computed=false][property.name=/^(__FANPLAY_E2E__|__FANPLAY_DEBUG__|__fanplay|__fanplayRunner|__fanplaySave|${RESTRICTED_API_NAME_PATTERN.slice(1, -1)})$/])`,
           message:
             "test-hooks.ts may only access `__FANPLAY_*` / `__fanplay*` hooks on `globalThis`.",
         },
@@ -258,7 +271,7 @@ export default tseslint.config(
         {
           property: "waitForTimeout",
           message:
-            "Do not wait on wall-clock time in E2E tests. Use `await game.advance(ms)` from `./fixtures.ts` to advance deterministic game time.",
+            "Do not wait on wall-clock time in E2E tests. Use `await game.advance(ms)` from `@fanplay/playables-e2e` to advance deterministic game time.",
         },
       ],
       "no-restricted-syntax": ["error", ...E2E_CAST_SELECTORS],

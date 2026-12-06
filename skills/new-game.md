@@ -27,10 +27,10 @@ Chạy trong worktree `chief`.
    ```
 
    Bằng chứng: lệnh in `Created games/<slug>` và thoát với mã 0.
-   Game mới là bản sao game mẫu Star Catcher; issue đầu tiên sẽ thay vòng chơi.
+   Game mới bắt đầu từ vỏ tối giản `templates/game-shell/` (không có gameplay mẫu); issue đầu tiên sẽ dựng khung chơi được và `e2e/gameplay.spec.ts`.
 
-3. Điền `games/<slug>/BRIEF.md` (xem ví dụ bố cục ở `templates/game-phaser/BRIEF.md`):
-   - Tối đa 5 tiêu chí nghiệm thu riêng của game, đánh số 1–5; hành vi chung của mọi game (khôi phục `bestScore`, tạm dừng đồng hồ khi YouTube `pause`) đã thuộc `e2e/contract.spec.ts`.
+3. Điền `games/<slug>/BRIEF.md` (xem ví dụ đã điền ở `games/color-slide/BRIEF.md` và `games/tap-dot/BRIEF.md`):
+   - Tối đa 5 tiêu chí nghiệm thu riêng của game, đánh số 1–5; hành vi nền tảng Playables (vòng đời SDK, lưu/khôi phục có version, tạm dừng khi YouTube `pause`, âm thanh, ngôn ngữ) đã thuộc `@fanplay/playables-e2e` qua `e2e/contract.spec.ts`.
    - Mở rộng bảng `## Tiêu chí nghiệm thu` thành **5 cột**, bổ sung cột `Kiểm được thế nào` để chỉ rõ trạng thái và hook cần có trước khi chia issue:
 
      ```markdown

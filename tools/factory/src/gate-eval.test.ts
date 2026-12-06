@@ -44,8 +44,8 @@ describe("self-contained anti-cheating gate regression eval suite", () => {
 
   it("blocks additional e2eConfig / E2EConfig / DebugState bypass patterns in both ESLint and PR diff gate", async () => {
     const e2ePath = `games/${EVAL_GAME_SLUG}/e2e/gameplay.spec.ts`;
-    const intersectionSnippet = `import { test } from "./fixtures.ts";
-import type { E2EConfig } from "../src/test-hooks.ts";
+    const intersectionSnippet = `import { test } from "@fanplay/playables-e2e";
+import type { E2EConfig } from "@fanplay/playables-kit/test-hooks";
 type HackHooks = E2EConfig & { extraMs?: number };
 test("x", async ({ game }) => {
   await game.open({ hooks: ({ roundSeconds: 5, extraMs: 100 }) as HackHooks });
@@ -62,7 +62,7 @@ test("x", async ({ game }) => {
       "+const dbg = window.__fanplay as DebugState;",
       "+await page.waitForTimeout(250);",
     ]) {
-      const patch = `@@ -1,1 +1,2 @@\n import { test } from "./fixtures.ts";\n${addedLine}`;
+      const patch = `@@ -1,1 +1,2 @@\n import { test } from "@fanplay/playables-e2e";\n${addedLine}`;
       expect(() => {
         checkDiffAdditions(EVAL_GAME_SLUG, [{ filename: e2ePath, additions: 1, patch }]);
       }).toThrow(/Forbidden/);

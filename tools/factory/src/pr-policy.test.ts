@@ -7,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkGamePr } from "./game-pr.ts";
 import { api, apiPages, gh, git, repoName } from "./github.ts";
 import { buildPrBody, defaultPrBodyPath, parsePrBody, readPrBody, writePrBody } from "./pr-body.ts";
-import { checkPrPolicy } from "./pr-policy.ts";
+import { checkPrPolicy, CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import type { VerifyReport } from "./verify.ts";
+import { TEMPLATE_DIR } from "./workspace.ts";
 
 vi.mock("./github.ts");
 vi.mock("./verified-build.ts");
@@ -231,7 +232,13 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
       "games/tap-dot/e2e/extra.spec.ts",
       'test("clears bonus", async () => {});\n',
     );
-    await writeRepoFile(workDir, "games/tap-dot/e2e/contract.spec.ts", "// locked contract\n");
+    for (const wrapper of CONTRACT_WRAPPERS) {
+      await writeRepoFile(
+        workDir,
+        `games/tap-dot/${wrapper}`,
+        await readFile(path.join(TEMPLATE_DIR, wrapper), "utf8"),
+      );
+    }
     await writeRepoFile(workDir, "games/tap-dot/readiness.allow.json", '{"acknowledged":[]}\n');
     await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 1;\n");
     await gitIn(workDir, "add", ".");
@@ -359,6 +366,23 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
       }),
     ).rejects.toThrow(/outside its scope: tools\/hack\.ts/);
 
+    const e2ePkgSha = await commitMutation(
+      "issue/5-tap-dot",
+      "packages/playables-e2e/src/contract.ts",
+      "export const weakened = true;\n",
+    );
+    await expect(
+      checkPrPolicy({
+        cwd: workDir,
+        repo,
+        baseRef: "game/tap-dot",
+        headRef: "issue/5-tap-dot",
+        baseSha,
+        headSha: e2ePkgSha,
+        body: makeBody(e2ePkgSha),
+      }),
+    ).rejects.toThrow(/outside its scope: packages\/playables-e2e\/src\/contract\.ts/);
+
     const contractSha = await commitMutation(
       "issue/5-tap-dot",
       "games/tap-dot/e2e/contract.spec.ts",
@@ -374,7 +398,51 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
         headSha: contractSha,
         body: makeBody(contractSha),
       }),
-    ).rejects.toThrow(/Forbidden modification to contract file/);
+    ).rejects.toThrow(
+      /Forbidden modification to contract wrapper games\/tap-dot\/e2e\/contract\.spec\.ts/,
+    );
+
+    const playwrightConfigSha = await commitMutation(
+      "issue/5-tap-dot",
+      "games/tap-dot/playwright.config.ts",
+      "// edited config\n",
+    );
+    await expect(
+      checkPrPolicy({
+        cwd: workDir,
+        repo,
+        baseRef: "game/tap-dot",
+        headRef: "issue/5-tap-dot",
+        baseSha,
+        headSha: playwrightConfigSha,
+        body: makeBody(playwrightConfigSha),
+      }),
+    ).rejects.toThrow(
+      /Forbidden modification to contract wrapper games\/tap-dot\/playwright\.config\.ts/,
+    );
+
+    // Even if the base branch already had a non-matching wrapper, pr-policy verifies head against templates/game-shell.
+    await gitIn(workDir, "checkout", "-B", "game/drifted-base", baseSha);
+    await writeRepoFile(workDir, "games/tap-dot/playwright.config.ts", "// drifted on base\n");
+    await gitIn(workDir, "add", ".");
+    await gitIn(workDir, "commit", "-m", "drifted base");
+    const driftedBaseSha = await gitIn(workDir, "rev-parse", "HEAD");
+    await gitIn(workDir, "checkout", "-B", "issue/5-tap-dot", driftedBaseSha);
+    await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 99;\n");
+    await gitIn(workDir, "add", ".");
+    await gitIn(workDir, "commit", "-m", "touch src on drifted base");
+    const driftedHeadSha = await gitIn(workDir, "rev-parse", "HEAD");
+    await expect(
+      checkPrPolicy({
+        cwd: workDir,
+        repo,
+        baseRef: "game/tap-dot",
+        headRef: "issue/5-tap-dot",
+        baseSha: driftedBaseSha,
+        headSha: driftedHeadSha,
+        body: makeBody(driftedHeadSha),
+      }),
+    ).rejects.toThrow(/does not match templates\/game-shell\/playwright\.config\.ts/);
 
     const readinessSha = await commitMutation(
       "issue/5-tap-dot",

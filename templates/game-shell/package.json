@@ -1,8 +1,8 @@
 {
-  "name": "@fanplay/template-phaser",
+  "name": "@fanplay/template-shell",
   "version": "0.1.0",
   "private": true,
-  "description": "Template every factory game starts from: Phaser + playables-kit + verification.",
+  "description": "Minimal Playables shell every factory game starts from: Phaser + playables-kit + shared E2E contract.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,7 @@
     "phaser": "^4.2.1"
   },
   "devDependencies": {
+    "@fanplay/playables-e2e": "workspace:*",
     "@fanplay/readiness-check": "workspace:*",
     "@playwright/test": "^1.65.2",
     "vite": "^8.4.0"

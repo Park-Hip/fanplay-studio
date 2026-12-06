@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ESLint } from "eslint";
@@ -17,6 +17,7 @@ export interface E2EConfig {
 declare global {
   var __FANPLAY_E2E__: E2EConfig | undefined;
   var __FANPLAY_DEBUG__: DebugState | undefined;
+  var __fanplaySave: unknown;
   var ytgame: unknown;
   interface Window {
     __FANPLAY_E2E__?: E2EConfig;
@@ -26,13 +27,24 @@ declare global {
   }
 }
 
-export const e2eConfig: E2EConfig | undefined = window.__FANPLAY_E2E__;
+export const e2eConfig: E2EConfig | undefined = globalThis.__FANPLAY_E2E__;
 `;
+
+const E2E_PACKAGE_STUB = `export const test = () => undefined;\n`;
 
 const GAME_TSCONFIG = `${JSON.stringify(
   {
     extends: "../../tsconfig.base.json",
     include: ["src", "e2e"],
+  },
+  null,
+  2,
+)}\n`;
+
+const PKG_TSCONFIG = `${JSON.stringify(
+  {
+    extends: "../../tsconfig.base.json",
+    include: ["src"],
   },
   null,
   2,
@@ -65,18 +77,32 @@ function buildManyLinesModule(statementCount: number): string {
   return `${lines.join("\n")}\n`;
 }
 
-describe("factory ESLint rules (V03-5)", () => {
+describe("factory ESLint rules (V03-5 & V03-10)", () => {
   beforeAll(async () => {
     tempDir = await mkdtemp(path.join(tmpdir(), "factory-eslint-rules-"));
-    await copyFile(path.join(ROOT, "tsconfig.base.json"), path.join(tempDir, "tsconfig.base.json"));
+    const baseTsconfig = JSON.parse(
+      await readFile(path.join(ROOT, "tsconfig.base.json"), "utf8"),
+    ) as { compilerOptions: Record<string, unknown> };
+    baseTsconfig.compilerOptions = {
+      ...baseTsconfig.compilerOptions,
+      paths: {
+        "@fanplay/playables-kit/test-hooks": ["./packages/playables-kit/src/test-hooks.ts"],
+        "@fanplay/playables-e2e": ["./packages/playables-e2e/src/index.ts"],
+      },
+    };
+    await writeStub("tsconfig.base.json", `${JSON.stringify(baseTsconfig, null, 2)}\n`);
+    await writeStub("packages/playables-kit/tsconfig.json", PKG_TSCONFIG);
+    await writeStub("packages/playables-kit/src/test-hooks.ts", TEST_HOOKS_STUB);
+    await writeStub("packages/playables-e2e/tsconfig.json", PKG_TSCONFIG);
+    await writeStub("packages/playables-e2e/src/index.ts", E2E_PACKAGE_STUB);
+    await writeStub("packages/playables-e2e/src/fixtures.ts");
     await writeStub("games/test-game/tsconfig.json", GAME_TSCONFIG);
     await writeStub("templates/test-template/tsconfig.json", GAME_TSCONFIG);
-    await writeStub("games/test-game/src/test-hooks.ts", TEST_HOOKS_STUB);
+    await writeStub("games/test-game/src/test-hooks.ts");
     await writeStub("games/test-game/src/scenes/play-scene.ts");
     await writeStub("games/test-game/src/data/levels.ts");
     await writeStub("games/test-game/src/data/world-1/levels.ts");
     await writeStub("games/test-game/e2e/gameplay.spec.ts");
-    await writeStub("games/test-game/e2e/fixtures.ts");
     await writeStub("templates/test-template/src/data/levels.ts");
 
     eslint = new ESLint({
@@ -101,9 +127,8 @@ describe("factory ESLint rules (V03-5)", () => {
     }
   });
 
-  it("blocks DebugState and __fanplay casts across game src and e2e specs", async () => {
-    const srcImport = 'import type { DebugState } from "../test-hooks.ts";\n';
-    const e2eImport = 'import type { DebugState } from "../src/test-hooks.ts";\n';
+  it("allows @fanplay/playables-kit/test-hooks in game code while blocking @fanplay/playables-e2e and DebugState casts", async () => {
+    const srcImport = 'import type { DebugState } from "@fanplay/playables-kit/test-hooks";\n';
 
     const srcCases = [
       `${srcImport}export const s = { frame: 0 } as DebugState;\n`,
@@ -118,9 +143,9 @@ describe("factory ESLint rules (V03-5)", () => {
     }
 
     const e2eCases = [
-      `${e2eImport}export const s = ({ frame: 0, game: {} }) as DebugState;\n`,
-      `${e2eImport}export const s = ({ frame: 0 }) as unknown as DebugState;\n`,
-      `${e2eImport}export type HackState = DebugState & { extra: number };\n`,
+      `${srcImport}export const s = ({ frame: 0, game: {} }) as DebugState;\n`,
+      `${srcImport}export const s = ({ frame: 0 }) as unknown as DebugState;\n`,
+      `${srcImport}export type HackState = DebugState & { extra: number };\n`,
     ];
     for (const code of e2eCases) {
       const res = await lintVirtual("games/test-game/e2e/gameplay.spec.ts", code);
@@ -132,12 +157,22 @@ describe("factory ESLint rules (V03-5)", () => {
     const clean = await lintVirtual("games/test-game/src/scenes/play-scene.ts", validTypedState);
     expect(clean.messages).toEqual([]);
 
-    const contractFixture = `${e2eImport}export const parsed = JSON.parse("{}") as DebugState;\n`;
-    const fixtureClean = await lintVirtual("games/test-game/e2e/fixtures.ts", contractFixture);
+    const forbiddenE2eImport = 'import { test } from "@fanplay/playables-e2e";\nexport { test };\n';
+    const e2eImportInGame = await lintVirtual(
+      "games/test-game/src/scenes/play-scene.ts",
+      forbiddenE2eImport,
+    );
+    expect(e2eImportInGame.ruleIds).toContain("no-restricted-imports");
+
+    const contractFixture = `${srcImport}export const parsed = JSON.parse("{}") as DebugState;\n`;
+    const fixtureClean = await lintVirtual(
+      "packages/playables-e2e/src/fixtures.ts",
+      contractFixture,
+    );
     expect(fixtureClean.messages).toEqual([]);
   }, 30_000);
 
-  it("blocks window.*, self.* and globalThis.* Playables bypasses while keeping test-hooks clean", async () => {
+  it("blocks window.*, self.* and globalThis.* Playables bypasses while keeping kit test-hooks clean", async () => {
     const windowAndGlobalExpressions = [
       'void window.fetch("https://example.com");',
       "export const Ctor = window.XMLHttpRequest;",
@@ -183,12 +218,22 @@ describe("factory ESLint rules (V03-5)", () => {
       expect(res.ruleIds, snippet).toContain("no-restricted-syntax");
     }
 
-    const validTestHooks = `${TEST_HOOKS_STUB}export const cfg = globalThis.__FANPLAY_E2E__;\nexport const dbg = globalThis.__FANPLAY_DEBUG__;\n`;
-    const hooksClean = await lintVirtual("games/test-game/src/test-hooks.ts", validTestHooks);
+    const validTestHooks = `${TEST_HOOKS_STUB}export const dbg = globalThis.__FANPLAY_DEBUG__;\nexport const sv = globalThis.__fanplaySave;\n`;
+    const hooksClean = await lintVirtual(
+      "packages/playables-kit/src/test-hooks.ts",
+      validTestHooks,
+    );
     expect(hooksClean.messages).toEqual([]);
 
+    // A game cannot recreate its own src/test-hooks.ts to touch globalThis.__FANPLAY_*.
+    const rogueGameHooks = await lintVirtual("games/test-game/src/test-hooks.ts", validTestHooks);
+    expect(rogueGameHooks.ruleIds).toContain("no-restricted-syntax");
+
     const hooksViolation = `${TEST_HOOKS_STUB}void globalThis.fetch("https://example.com");\n`;
-    const hooksBlocked = await lintVirtual("games/test-game/src/test-hooks.ts", hooksViolation);
+    const hooksBlocked = await lintVirtual(
+      "packages/playables-kit/src/test-hooks.ts",
+      hooksViolation,
+    );
     expect(hooksBlocked.ruleIds).toContain("no-restricted-properties");
   }, 30_000);
 

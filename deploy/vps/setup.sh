@@ -87,9 +87,9 @@ if [[ ! -d "$FACTORY_HOME/repo/.git" ]]; then
 fi
 as_factory "cd '$FACTORY_HOME/repo' && git fetch origin && pnpm install"
 # Chromium for Playwright, with the system libraries it needs (installed as root).
-# @playwright/test lives in @fanplay/template-phaser rather than the workspace root.
-(cd "$FACTORY_HOME/repo" && pnpm --filter @fanplay/template-phaser exec playwright install-deps chromium)
-as_factory "cd '$FACTORY_HOME/repo' && pnpm --filter @fanplay/template-phaser exec playwright install chromium"
+# @playwright/test lives in @fanplay/playables-e2e rather than the workspace root.
+(cd "$FACTORY_HOME/repo" && pnpm --filter @fanplay/playables-e2e exec playwright install-deps chromium)
+as_factory "cd '$FACTORY_HOME/repo' && pnpm --filter @fanplay/playables-e2e exec playwright install chromium"
 for w in chief builder review; do
   if [[ ! -d "$FACTORY_HOME/worktrees/$w" ]]; then
     as_factory "cd '$FACTORY_HOME/repo' && git worktree add --detach '$FACTORY_HOME/worktrees/$w' origin/main"

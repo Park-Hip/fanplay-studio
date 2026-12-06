@@ -6,15 +6,16 @@ Vai trò cụ thể của từng bot nằm trong `bots/`, quy trình lặp lại
 
 ## Bản đồ repo
 
-| Đường dẫn                   | Là gì                                                                 | Ai được sửa                         |
-| --------------------------- | --------------------------------------------------------------------- | ----------------------------------- |
-| `games/<slug>/`             | Một game, tự chứa hoàn toàn                                           | Builder được giao game đó           |
-| `templates/game-phaser/`    | Khung mọi game bắt đầu từ đó, kèm các file contract                   | Chỉ khi task nói rõ là sửa template |
-| `packages/playables-kit/`   | Lớp bọc YouTube Playables SDK: vòng đời, lưu game, âm thanh, ngôn ngữ | Chỉ khi task nói rõ                 |
-| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                  | Chỉ khi task nói rõ                 |
-| `tools/factory/`            | CLI `pnpm factory`: tạo, kiểm chứng, đóng gói game                    | Chỉ khi task nói rõ                 |
-| `bots/`, `skills/`          | Mô tả vai trò bot và quy trình                                        | Con người, hoặc bot khi được giao   |
-| `docs/`                     | Đề xuất sản phẩm và tài liệu vận hành                                 | Con người, hoặc bot khi được giao   |
+| Đường dẫn                   | Là gì                                                                               | Ai được sửa                         |
+| --------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------- |
+| `games/<slug>/`             | Một game, tự chứa hoàn toàn                                                         | Builder được giao game đó           |
+| `templates/game-shell/`     | Vỏ tối giản mọi game bắt đầu từ đó, không có gameplay mẫu, kèm wrapper contract     | Chỉ khi task nói rõ là sửa template |
+| `packages/playables-kit/`   | Lớp bọc YouTube Playables SDK (vòng đời, lưu game, âm thanh, ngôn ngữ) + test-hooks | Chỉ khi task nói rõ                 |
+| `packages/playables-e2e/`   | Fake SDK, Playwright fixtures, cấu hình và bộ Playables contract E2E dùng chung     | Chỉ khi task nói rõ                 |
+| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                                | Chỉ khi task nói rõ                 |
+| `tools/factory/`            | CLI `pnpm factory`: tạo, kiểm chứng, đóng gói game                                  | Chỉ khi task nói rõ                 |
+| `bots/`, `skills/`          | Mô tả vai trò bot và quy trình                                                      | Con người, hoặc bot khi được giao   |
+| `docs/`                     | Đề xuất sản phẩm và tài liệu vận hành                                               | Con người, hoặc bot khi được giao   |
 
 Tên thư mục và tên file dùng tiếng Anh, viết thường, nối bằng gạch ngang (`analysis.md`, không `phan-tich.md`); nội dung tài liệu vẫn viết tiếng Việt.
 
@@ -32,8 +33,6 @@ pnpm factory pr-check <pr> [--allow-merged]                                  # k
 pnpm factory tick <slug> [--thread <id>] [--dry-run] [--json]                # đối soát 1 game từ GitHub và giao việc qua OpenMausBot API cục bộ (không chờ CI)
 pnpm factory tick --all [--dry-run] [--json]                                 # đối soát mọi nhánh game/* đang mở (chạy qua systemd timer 60s)
 pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]       # kiểm tra / chờ CI tương tác và in khối bàn giao chẩn đoán
-pnpm factory sync-contract <slug>                                            # chép lại các file contract từ template vào game
-pnpm factory check-contracts                                                 # kiểm file contract của mọi game khớp với template
 pnpm factory package <slug>                                                  # ZIP đúng bản build đã PASS
 pnpm factory preview <slug>                                                  # đăng bản build đã PASS lên trang chơi thử (cần FACTORY_PREVIEW_DIR)
 pnpm factory list                                                            # danh sách game và kết quả verify gần nhất
@@ -49,8 +48,8 @@ Lần đầu trên máy mới cần `pnpm exec playwright install chromium`.
    Nói "đã test" mà không có bằng chứng thì coi là BLOCKED.
 2. **Một người viết cho mỗi nhánh.** Mỗi bot làm trong worktree riêng của mình; mỗi nhánh `issue/*` do đúng một Builder sửa.
    Không sửa nhánh hay game của bot khác.
-3. **Không sửa file contract trong game.** `src/test-hooks.ts`, `e2e/fake-sdk.ts`, `e2e/fixtures.ts`, `e2e/contract.spec.ts`, `playwright.config.ts` phải giống hệt template; `verify` sẽ FAIL nếu khác.
-   Muốn đổi thì đề xuất sửa template.
+3. **Không sửa wrapper contract trong game.** `e2e/contract.spec.ts` và `playwright.config.ts` trong `games/<slug>/` chỉ là wrapper mỏng gọi `@fanplay/playables-e2e` và phải giống hệt `templates/game-shell/`; `pr-policy` và `verify` sẽ chặn nếu sửa hoặc lệch chuẩn.
+   Muốn đổi contract, fixtures hay test hooks thì đề xuất sửa `@fanplay/playables-e2e`, `@fanplay/playables-kit/test-hooks` hoặc `templates/game-shell/`.
 4. **Không làm yếu kiểm tra để cho qua.** Không xoá test, không thêm `eslint-disable`, không thêm mục vào `readiness.allow.json`, không nới giới hạn.
    Nếu một luật sai, dừng lại và báo con người.
 5. **Không làm việc không đảo ngược được.** Không merge hay push vào `main`, không nộp lên Developer Portal, không gửi gì cho creator, không xoá dữ liệu.

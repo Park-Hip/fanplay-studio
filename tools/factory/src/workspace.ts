@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../../..");
-export const TEMPLATE_DIR = path.join(ROOT, "templates", "game-phaser");
+export const TEMPLATE_DIR = path.join(ROOT, "templates", "game-shell");
 export const GAMES_DIR = path.join(ROOT, "games");
 
 /** Lowercase words joined by single hyphens, 3-40 characters. Becomes a folder and package name. */

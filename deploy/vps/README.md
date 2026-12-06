@@ -25,7 +25,7 @@ sudo bash setup.sh
 Script chạy an toàn nhiều lần và làm tự động:
 
 - Cài Node 24, pnpm, `gh`, Caddy, `python3-pil`, Claude Code, `@anthropic-ai/claude-agent-sdk` (bắt buộc cho bot Claude trên `openmausbot 0.1.195`), Codex CLI, Command Code CLI và `openmausbot`.
-- Cài Chromium và thư viện hệ thống qua `pnpm --filter @fanplay/template-phaser exec playwright ...` (vì `@playwright/test` nằm ở package template, không nằm ở root).
+- Cài Chromium và thư viện hệ thống qua `pnpm --filter @fanplay/playables-e2e exec playwright ...` (vì `@playwright/test` nằm ở package `@fanplay/playables-e2e`, không nằm ở root).
 - Tạo user `factory`, clone repo vào `/srv/fanplay/repo`, dựng 3 worktree `/srv/fanplay/worktrees/{chief,builder,review}`.
 - Cài wrapper `/home/factory/.local/bin/gh` tự chuyển `GH_CONFIG_DIR=~/.config/gh-reviewer` khi chạy trong `/srv/fanplay/worktrees/review` (hoạt động độc lập với engine Claude/Codex/Command Code), khoá quyền `0700` cho `~/.config/gh*`, nạp sẵn các biến môi trường vào `/etc/profile.d/fanplay.sh` và `/etc/fanplay/tick.env`, đồng thời chép sẵn các unit điều phối `fanplay-tick.service`, `fanplay-tick.timer`, `fanplay-tick@.service`, `fanplay-tick@.timer` vào `/etc/systemd/system/`.
 - Kiểm tra `PUBLIC_IP` hợp lệ trước khi cấu hình preview (có thể truyền tay `sudo PUBLIC_IP=<ipv4> bash setup.sh`), bọc `(umask 077; ...)` khi ghi `/etc/caddy/preview.env` và `/root/preview-password.txt`, ghi site preview vào `/etc/caddy/sites.d/fanplay-preview.caddy` và nạp qua `import /etc/caddy/sites.d/*.caddy` trong `/etc/caddy/Caddyfile` — **không ghi đè** các site khác nếu VPS chạy chung dịch vụ.

@@ -1,15 +1,16 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkContract } from "./contract.ts";
 import { hashDirectory } from "./hash.ts";
 import { createGame, shouldCopy } from "./new-game.ts";
 import { packageGame } from "./package-game.ts";
+import { checkContractWrappers } from "./pr-policy.ts";
 import { createTemplate, markVerified, put } from "./test-fixtures.ts";
 import type { VerifyReport } from "./verify.ts";
-import { assertSlug, listGames, UsageError } from "./workspace.ts";
+import { assertSlug, listGames, TEMPLATE_DIR, UsageError } from "./workspace.ts";
 
 let work: string;
 let template: string;
@@ -89,9 +90,30 @@ describe("createGame", () => {
       'title: "Chợ Đêm <Rush>",',
     ]);
     expect(strings).toContain('loading: "Đang tải…",');
-    expect(await checkContract(target, template)).toEqual([]);
+    expect(await checkContractWrappers(target, template)).toEqual([]);
     await expect(readFile(path.join(target, "dist", "index.html"))).rejects.toThrow();
     await expect(readFile(path.join(target, "node_modules", "x", "index.js"))).rejects.toThrow();
+  });
+
+  it("scaffolds from templates/game-shell without sample gameplay or gameplay.spec.ts", async () => {
+    const target = path.join(work, "games", "smoke-shell");
+    await createGame({
+      slug: "smoke-shell",
+      title: "Smoke Shell",
+      targetDir: target,
+      now: new Date("2026-12-06T00:00:00Z"),
+    });
+
+    expect(existsSync(path.join(target, "e2e", "gameplay.spec.ts"))).toBe(false);
+    expect(existsSync(path.join(target, "src", "test-hooks.ts"))).toBe(false);
+    expect(existsSync(path.join(target, "e2e", "fake-sdk.ts"))).toBe(false);
+    expect(existsSync(path.join(target, "e2e", "fixtures.ts"))).toBe(false);
+    expect(await checkContractWrappers(target, TEMPLATE_DIR)).toEqual([]);
+    expect(JSON.parse(await readFile(path.join(target, "game.json"), "utf8"))).toMatchObject({
+      slug: "smoke-shell",
+      title: "Smoke Shell",
+      template: "game-shell",
+    });
   });
 
   it("refuses to overwrite an existing game", async () => {
@@ -130,21 +152,21 @@ describe("listGames", () => {
   });
 });
 
-describe("checkContract", () => {
-  it("reports modified and missing contract files", async () => {
+describe("checkContractWrappers", () => {
+  it("reports modified and missing thin contract wrappers", async () => {
     const game = await newGame();
     await writeFile(path.join(game, "e2e/contract.spec.ts"), "// weakened\n");
-    await rm(path.join(game, "src/test-hooks.ts"));
-    expect(await checkContract(game, template)).toEqual([
-      { file: "src/test-hooks.ts", problem: "missing" },
+    await rm(path.join(game, "playwright.config.ts"));
+    expect(await checkContractWrappers(game, template)).toEqual([
       { file: "e2e/contract.spec.ts", problem: "modified" },
+      { file: "playwright.config.ts", problem: "missing" },
     ]);
   });
 
   it("ignores line-ending differences", async () => {
     const game = await newGame();
-    await writeFile(path.join(game, "e2e/fixtures.ts"), "// e2e/fixtures.ts\r\n");
-    expect(await checkContract(game, template)).toEqual([]);
+    await writeFile(path.join(game, "playwright.config.ts"), "// playwright.config.ts\r\n");
+    expect(await checkContractWrappers(game, template)).toEqual([]);
   });
 });
 

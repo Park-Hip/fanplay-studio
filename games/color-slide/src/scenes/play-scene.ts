@@ -7,7 +7,7 @@ import { stringsFor } from "../i18n.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
 import { levelByNumber, LEVELS, TOTAL_LEVELS, type Level, type Piece } from "../levels.ts";
 import { bestMovesFor, levelsClearedIn, recordClear } from "../progress.ts";
-import { e2eNumber, publishDebugState } from "../test-hooks.ts";
+import { e2eNumber, publishDebugState } from "@fanplay/playables-kit/test-hooks";
 import { RULES } from "../theme.ts";
 import { pixelRatio } from "../viewport.ts";
 
@@ -236,7 +236,7 @@ export class PlayScene extends Phaser.Scene {
         boardOrigin: cssPoint({ x: this.board.bounds.x, y: this.board.bounds.y }),
       };
     };
-    publishDebugState(
+    publishDebugState<SaveData>(
       {
         get frame() {
           return phaser.loop.frame;
@@ -252,7 +252,18 @@ export class PlayScene extends Phaser.Scene {
           return gameState();
         },
       },
-      this.game,
+      {
+        game: this.game,
+        save: {
+          read: () => ({ ...this.save, bestMoves: [...this.save.bestMoves] }),
+          writeSample: async () => {
+            const next = recordClear(this.save, 1, this.level.par).save;
+            this.save = next;
+            await kit.save.save(next);
+            return { ...next, bestMoves: [...next.bestMoves] };
+          },
+        },
+      },
     );
   }
 }

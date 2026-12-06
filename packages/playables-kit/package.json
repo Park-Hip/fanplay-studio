@@ -5,7 +5,8 @@
   "description": "Typed wrapper around the YouTube Playables SDK that bakes in the certification requirements.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test-hooks": "./src/test-hooks.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
