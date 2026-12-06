@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { processExists } from "./process-tree.ts";
+import { processExists, stopProcessTree } from "./process-tree.ts";
 import { UsageError } from "./workspace.ts";
 
 export interface VerifyStatus {
@@ -176,14 +176,28 @@ export async function stopVerify(dir: string): Promise<VerifyStatus | undefined>
   if (!processExists(owner.pid)) {
     const status = readVerifyStatus(dir);
     const workerPid = status?.id === owner.id ? status.workerPid : null;
-    const until = Date.now() + 10_000;
-    while (workerPid && processExists(workerPid) && Date.now() < until) await delay(100);
+    await stopProcessTree(workerPid ?? 0, {
+      runId: owner.id,
+      excludePids: [process.pid],
+    });
     if (workerPid && processExists(workerPid)) {
       throw new UsageError(
         "The abandoned run's worker is still cleaning up. Check verify-status before retrying.",
       );
     }
-    unlinkSync(lock);
+    if (status?.id === owner.id) {
+      const settled: VerifyStatus = {
+        ...status,
+        state: "BLOCKED",
+        workerPid: null,
+        updatedAt: new Date().toISOString(),
+        reason: "Verify owner exited before recording a result; orphaned worker stopped.",
+      };
+      const temporary = filename(dir, `verify-status-${owner.id}.tmp`);
+      writeFileSync(temporary, `${JSON.stringify(settled, null, 2)}\n`);
+      renameSync(temporary, filename(dir, "verify-status.json"));
+    }
+    if (existsSync(lock)) unlinkSync(lock);
     return readVerifyStatus(dir);
   }
   const cancelFile = filename(dir, `verify-cancel-${owner.id}`);

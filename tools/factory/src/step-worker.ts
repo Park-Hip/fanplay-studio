@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { processExists, stopProcessTree } from "./process-tree.ts";
+import { processExists, stopProcessTree, VERIFY_RUN_ID_ENV } from "./process-tree.ts";
 
 const [command, cwd, timeout] = process.argv.slice(2);
 if (!command || !cwd || !process.send) throw new Error("A step worker requires an IPC parent");
@@ -19,6 +19,7 @@ let termination: "cancelled" | "timeout" | undefined;
 let stopping: Promise<void> | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let finished = false;
+const runId = process.env[VERIFY_RUN_ID_ENV];
 const ownerPid = process.ppid;
 const ownerCheck = setInterval(() => {
   if (!processExists(ownerPid)) stop("cancelled");
@@ -27,7 +28,7 @@ const ownerCheck = setInterval(() => {
 function stop(reason: "cancelled" | "timeout"): void {
   if (finished || stopping) return;
   termination = reason;
-  stopping = child.pid ? stopProcessTree(child.pid) : Promise.resolve();
+  stopping = stopProcessTree(child.pid ?? 0, { runId });
   void stopping.catch((error: unknown) => {
     send({ type: "output", text: `Process cleanup failed: ${String(error)}\n` });
     process.exitCode = 1;
@@ -56,8 +57,8 @@ child.on("error", (error) => {
   send({ type: "output", text: `${error.message}\n` });
 });
 child.on("exit", () => {
-  if (!stopping && child.pid && process.platform !== "win32") {
-    stopping = stopProcessTree(child.pid);
+  if (!stopping && process.platform !== "win32") {
+    stopping = stopProcessTree(child.pid ?? 0, { runId });
   }
 });
 child.on("close", (code) => {

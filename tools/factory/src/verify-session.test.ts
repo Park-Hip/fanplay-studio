@@ -1,7 +1,10 @@
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
+import { processExists } from "./process-tree.ts";
 import { readVerifyStatus, startVerifySession, stopVerify } from "./verify-session.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import { hashDirectory, hashSources } from "./hash.ts";
@@ -107,3 +110,47 @@ it("does not revive an older PASS after an incomplete verify releases its lock",
   session.finish("BLOCKED", "Owner exited during preflight");
   await expect(assertVerifiedBuild(dir, "test")).rejects.toThrow(/incomplete|BLOCKED/);
 });
+
+it("terminates an orphaned workerPid and releases the lock when the owner is already dead", async () => {
+  const dir = await fixture();
+  const session = startVerifySession(dir, "test", 10_000);
+  sessions.push(session);
+  const orphan = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+    detached: process.platform !== "win32",
+    stdio: "ignore",
+    windowsHide: true,
+    env: { ...process.env, FANPLAY_VERIFY_RUN_ID: session.status.id },
+  });
+  orphan.unref();
+  if (!orphan.pid) throw new Error("Failed to spawn orphan worker");
+
+  try {
+    session.worker(orphan.pid);
+    expect(processExists(orphan.pid)).toBe(true);
+    const deadOwnerPid = 2_147_483_647;
+    await writeFile(
+      path.join(dir, ".factory/verify.lock"),
+      JSON.stringify({ id: session.status.id, pid: deadOwnerPid }),
+    );
+    await writeFile(
+      path.join(dir, ".factory/verify-status.json"),
+      JSON.stringify({ ...session.status, pid: deadOwnerPid, workerPid: orphan.pid }),
+    );
+
+    const stopped = await stopVerify(dir);
+    expect(stopped?.state).toBe("BLOCKED");
+    expect(stopped?.workerPid).toBeNull();
+    expect(existsSync(path.join(dir, ".factory/verify.lock"))).toBe(false);
+    await expect.poll(() => processExists(orphan.pid ?? 0), { timeout: 3000 }).toBe(false);
+    // Mark in-memory session as settled so afterEach does not unlink an already-removed lock.
+    session.status.state = "BLOCKED";
+  } finally {
+    if (orphan.pid && processExists(orphan.pid)) {
+      try {
+        orphan.kill("SIGKILL");
+      } catch {
+        // Already exited.
+      }
+    }
+  }
+}, 15_000);

@@ -25,7 +25,7 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-async function previewFixture() {
+async function previewFixture(options: { detached?: boolean } = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), "factory-run-tree-"));
   dirs.push(dir);
   const script = path.join(dir, "preview.cjs");
@@ -37,22 +37,39 @@ async function previewFixture() {
 const { createServer } = require('node:http');
 const { writeFileSync } = require('node:fs');
 if (process.argv[2] === 'worker') {
-  spawn(process.execPath, [__filename, 'server', process.argv[3], String(process.pid)], { stdio: 'inherit' });
+  const detached = process.argv[4] === 'detached';
+  const child = spawn(
+    process.execPath,
+    [__filename, 'server', process.argv[3], String(process.pid)],
+    detached
+      ? { detached: true, stdio: 'ignore', windowsHide: true }
+      : { stdio: 'inherit', windowsHide: true },
+  );
+  if (detached) child.unref();
   setInterval(() => {}, 1000);
 } else {
   const server = createServer((_, response) => response.end('preview'));
   server.listen(0, '127.0.0.1', () => {
-    writeFileSync(process.argv[3], JSON.stringify({ port: server.address().port, worker: Number(process.argv[4]), server: process.pid }));
-    console.log('preview ready');
+    writeFileSync(
+      process.argv[3],
+      JSON.stringify({
+        port: server.address().port,
+        worker: Number(process.argv[4]),
+        server: process.pid,
+        runId: process.env.FANPLAY_VERIFY_RUN_ID ?? null,
+      }),
+    );
+    if (process.stdout.writable) console.log('preview ready');
   });
 }
 `,
   );
-  return { dir, ready, command: `"${process.execPath}" "${script}" worker "${ready}"` };
+  const mode = options.detached ? "detached" : "attached";
+  return { dir, ready, command: `"${process.execPath}" "${script}" worker "${ready}" ${mode}` };
 }
 
 async function waitForPreview(ready: string) {
-  let preview: { port: number; worker: number; server: number } | undefined;
+  let preview: { port: number; worker: number; server: number; runId: string | null } | undefined;
   await expect
     .poll(
       async () => {
@@ -83,7 +100,7 @@ async function expectStopped(port: number) {
           return false;
         }
       },
-      { timeout: 4000 },
+      { timeout: 8000 },
     )
     .toBe(false);
 }
@@ -96,10 +113,42 @@ it("cancels a command and its preview server without leaving the server listenin
     signal: controller.signal,
   });
   const preview = await waitForPreview(fixture.ready);
+  expect(preview.runId).toMatch(/^[0-9a-f-]{36}$/i);
   controller.abort();
   await expectStopped(preview.port);
   expect((await running).exitCode).not.toBe(0);
 }, 15_000);
+
+it("cleans up a detached child listener in its own PGID without affecting other runs", async () => {
+  const detachedFixture = await previewFixture({ detached: true });
+  const unrelatedFixture = await previewFixture({ detached: true });
+  const detachedController = new AbortController();
+  const unrelatedController = new AbortController();
+  const detachedRun = runStep("e2e", detachedFixture.command, detachedFixture.dir, {
+    quiet: true,
+    env: { FANPLAY_VERIFY_RUN_ID: "run-detached-target" },
+    signal: detachedController.signal,
+  });
+  const unrelatedRun = runStep("other", unrelatedFixture.command, unrelatedFixture.dir, {
+    quiet: true,
+    env: { FANPLAY_VERIFY_RUN_ID: "run-detached-unrelated" },
+    signal: unrelatedController.signal,
+  });
+  try {
+    const targetPreview = await waitForPreview(detachedFixture.ready);
+    const otherPreview = await waitForPreview(unrelatedFixture.ready);
+    expect(targetPreview.runId).toBe("run-detached-target");
+    expect(otherPreview.runId).toBe("run-detached-unrelated");
+
+    detachedController.abort();
+    await expectStopped(targetPreview.port);
+    expect((await detachedRun).exitCode).not.toBe(0);
+    expect(await (await fetch(`http://127.0.0.1:${otherPreview.port}`)).text()).toBe("preview");
+  } finally {
+    unrelatedController.abort();
+    await unrelatedRun;
+  }
+}, 20_000);
 
 it("reaps the preview after its owner is forcibly killed and leaves an unrelated run alive", async () => {
   const orphan = await previewFixture();

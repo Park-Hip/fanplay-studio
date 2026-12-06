@@ -1,5 +1,7 @@
 import { fork } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
+import { VERIFY_RUN_ID_ENV } from "./process-tree.ts";
 
 export interface StepResult {
   name: string;
@@ -41,8 +43,15 @@ export function runStep(
     });
   }
   return new Promise((resolve) => {
+    const explicitRunId = options.env?.[VERIFY_RUN_ID_ENV]?.trim();
+    const runId = explicitRunId && explicitRunId.length > 0 ? explicitRunId : randomUUID();
     // Plain text: bots and reports read this output, and escape codes are noise to both.
-    const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: "1", ...options.env };
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      NO_COLOR: "1",
+      ...options.env,
+      [VERIFY_RUN_ID_ENV]: runId,
+    };
     delete env.FORCE_COLOR;
     const child = fork(
       new URL("./step-worker.ts", import.meta.url),

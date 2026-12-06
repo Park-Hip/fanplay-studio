@@ -18,6 +18,21 @@ export interface GameOptions<TGame extends object & E2EGameShape<TGame> = E2EGam
   hooks?: E2EConfig<TGame> | undefined;
 }
 
+/** Canvas/viewport CSS-pixel coordinates (`{ x, y }`) or `[0..1]` normalized ratios (`{ rx, ry }`). */
+export type DragPoint =
+  { readonly x: number; readonly y: number } | { readonly rx: number; readonly ry: number };
+
+export interface DragOptions {
+  /** Number of intermediate pointer-move steps from `from` to `to` (default: `8`). */
+  steps?: number | undefined;
+  /** Interpret `{ x, y }` coordinates as `[0..1]` ratios of the target bounds. */
+  normalized?: boolean | undefined;
+  /** Coordinate frame for `{ x, y }` or normalized ratios (default: `"canvas"`). */
+  space?: "canvas" | "viewport" | undefined;
+  /** Simulated game time in ms to advance across the drag before releasing (default: `0`). */
+  durationMs?: number | undefined;
+}
+
 export interface GameDriver {
   page: Page;
   open<TGame extends object & E2EGameShape<TGame> = E2EGameConfig>(
@@ -37,10 +52,68 @@ export interface GameDriver {
   savedData(): Promise<string>;
   tap(x: number, y: number): Promise<void>;
   tapCenter(): Promise<void>;
+  /** Smoothly drags from `from` to `to` using touch or mouse events and settles one Phaser frame. */
+  drag(from: DragPoint, to: DragPoint, options?: DragOptions): Promise<void>;
   sdk(action: "pause" | "resume"): Promise<void>;
   setAudioEnabled(enabled: boolean): Promise<void>;
-  /** Saves a screenshot as test evidence. */
+  /** Saves a PNG screenshot in `test-results/` and attaches it to the Playwright report. */
   evidence(name: string): Promise<void>;
+}
+
+interface Bounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function evidenceFilename(name: string, seen: Map<string, number>): string {
+  const stem =
+    name
+      .trim()
+      .replace(/\.png$/i, "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^[.-]+|[.-]+$/g, "") || "evidence";
+  const count = (seen.get(stem) ?? 0) + 1;
+  seen.set(stem, count);
+  return count === 1 ? `${stem}.png` : `${stem}-${count}.png`;
+}
+
+async function resolveDragBounds(page: Page, space: "canvas" | "viewport"): Promise<Bounds> {
+  if (space === "canvas") {
+    const rect = await page.evaluate(() => {
+      const canvas = document.querySelector("canvas");
+      if (!canvas) return null;
+      const box = canvas.getBoundingClientRect();
+      return box.width > 0 && box.height > 0
+        ? { x: box.x, y: box.y, width: box.width, height: box.height }
+        : null;
+    });
+    if (rect) return rect;
+  }
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("No canvas or viewport available for game.drag()");
+  return { x: 0, y: 0, width: viewport.width, height: viewport.height };
+}
+
+function resolvePoint(
+  point: DragPoint,
+  bounds: Bounds,
+  normalized: boolean,
+): { x: number; y: number } {
+  if ("rx" in point) {
+    if (!Number.isFinite(point.rx) || !Number.isFinite(point.ry)) {
+      throw new RangeError("game.drag() requires finite normalized coordinates");
+    }
+    return { x: bounds.x + point.rx * bounds.width, y: bounds.y + point.ry * bounds.height };
+  }
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+    throw new RangeError("game.drag() requires finite coordinates");
+  }
+  if (normalized) {
+    return { x: bounds.x + point.x * bounds.width, y: bounds.y + point.y * bounds.height };
+  }
+  return { x: bounds.x + point.x, y: bounds.y + point.y };
 }
 
 /**
@@ -57,6 +130,7 @@ export const test = base.extend<{ game: GameDriver }>({
 
     let clockInstalled = false;
     const hasTouch = testInfo.project.use.hasTouch === true;
+    const evidenceCounts = new Map<string, number>();
     const driver: GameDriver = {
       page,
       async open(options: GameOptions = {}) {
@@ -122,11 +196,78 @@ export const test = base.extend<{ game: GameDriver }>({
         if (!viewport) throw new Error("No viewport");
         await driver.tap(viewport.width / 2, viewport.height / 2);
       },
+      async drag(from, to, options = {}) {
+        const rawSteps = options.steps ?? 8;
+        if (!Number.isFinite(rawSteps) || rawSteps < 1) {
+          throw new RangeError(`game.drag() requires steps >= 1, got ${rawSteps}`);
+        }
+        const steps = Math.trunc(rawSteps);
+        const durationMs = options.durationMs ?? 0;
+        if (!Number.isFinite(durationMs) || durationMs < 0) {
+          throw new RangeError(`game.drag() requires durationMs >= 0, got ${durationMs}`);
+        }
+        const bounds = await resolveDragBounds(page, options.space ?? "canvas");
+        const normalized = options.normalized === true;
+        const start = resolvePoint(from, bounds, normalized);
+        const end = resolvePoint(to, bounds, normalized);
+        const perStepMs = durationMs > 0 ? durationMs / steps : 0;
+
+        if (hasTouch) {
+          const cdp = await page.context().newCDPSession(page);
+          const touchPoints = (x: number, y: number) => [
+            {
+              x: Math.round(x * 100) / 100,
+              y: Math.round(y * 100) / 100,
+              radiusX: 2,
+              radiusY: 2,
+              force: 1,
+            },
+          ];
+          try {
+            await cdp.send("Input.dispatchTouchEvent", {
+              type: "touchStart",
+              touchPoints: touchPoints(start.x, start.y),
+            });
+            for (let step = 1; step <= steps; step += 1) {
+              if (perStepMs > 0) await driver.advance(perStepMs);
+              const ratio = step / steps;
+              await cdp.send("Input.dispatchTouchEvent", {
+                type: "touchMove",
+                touchPoints: touchPoints(
+                  start.x + (end.x - start.x) * ratio,
+                  start.y + (end.y - start.y) * ratio,
+                ),
+              });
+            }
+            await cdp.send("Input.dispatchTouchEvent", {
+              type: "touchEnd",
+              touchPoints: [],
+            });
+          } finally {
+            await cdp.detach().catch(() => undefined);
+          }
+        } else {
+          await page.mouse.move(start.x, start.y);
+          await page.mouse.down();
+          for (let step = 1; step <= steps; step += 1) {
+            if (perStepMs > 0) await driver.advance(perStepMs);
+            const ratio = step / steps;
+            await page.mouse.move(
+              start.x + (end.x - start.x) * ratio,
+              start.y + (end.y - start.y) * ratio,
+            );
+          }
+          await page.mouse.up();
+        }
+        await page.clock.runFor(CLOCK_STEP_MS);
+      },
       sdk: (action) => page.evaluate((a) => window.__ytgameFake?.[a](), action),
       setAudioEnabled: (enabled) =>
         page.evaluate((e) => window.__ytgameFake?.setAudioEnabled(e), enabled),
       async evidence(name) {
-        await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+        const path = testInfo.outputPath(evidenceFilename(name, evidenceCounts));
+        await page.screenshot({ path });
+        await testInfo.attach(name, { path, contentType: "image/png" });
       },
     };
 

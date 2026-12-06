@@ -1,6 +1,15 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { withTitle } from "./new-game.ts";
-import { formatVerifyReport, formatVerifySummary, type VerifyReport } from "./verify.ts";
+import {
+  collectEvidencePaths,
+  formatVerifyReport,
+  formatVerifySummary,
+  stepsFor,
+  type VerifyReport,
+} from "./verify.ts";
+import { gameDir, listGames, ROOT, TEMPLATE_DIR } from "./workspace.ts";
 
 function failedReport(): VerifyReport {
   return {
@@ -84,5 +93,59 @@ describe("withTitle", () => {
 
   it("fails when the template has no title string", () => {
     expect(() => withTitle("const STRINGS = {};", "X")).toThrow(/no `title/);
+  });
+});
+
+describe("build-once contract (ADR-003)", () => {
+  it("runs `build` exactly once before `readiness` and `e2e` in verify steps", () => {
+    const steps = stepsFor(path.join(ROOT, "games", "tap-dot"));
+    const buildSteps = steps.filter((step) => /\bbuild\b/.test(step.command));
+    expect(buildSteps).toHaveLength(1);
+    expect(buildSteps[0]?.name).toBe("build");
+    const names = steps.map((step) => step.name);
+    expect(names.indexOf("build")).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf("build")).toBeLessThan(names.indexOf("readiness"));
+    expect(names.indexOf("readiness")).toBeLessThan(names.indexOf("e2e"));
+  });
+
+  it("serves prebuilt dist/ via `vite preview` in Playwright webServer without rebuilding", async () => {
+    const dirs = [TEMPLATE_DIR, ...(await listGames()).map((slug) => gameDir(slug))];
+    for (const dir of dirs) {
+      const config = await readFile(path.join(dir, "playwright.config.ts"), "utf8");
+      expect(config).toContain("vite preview");
+      expect(config).not.toMatch(/pnpm\s+(?:run\s+)?build|vite\s+build/);
+    }
+  });
+
+  it("builds once in `pnpm check` and CI workflow before readiness and E2E", async () => {
+    const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    const checkParts = (pkg.scripts.check ?? "").split("&&").map((part) => part.trim());
+    expect(checkParts.filter((part) => part === "pnpm build")).toHaveLength(1);
+    expect(checkParts.indexOf("pnpm build")).toBeLessThan(checkParts.indexOf("pnpm readiness"));
+    expect(checkParts.indexOf("pnpm readiness")).toBeLessThan(checkParts.indexOf("pnpm test:e2e"));
+
+    const ciYaml = await readFile(path.join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
+    const buildMatches = ciYaml.match(/^\s*-\s*run:\s*pnpm build\s*$/gm) ?? [];
+    expect(buildMatches).toHaveLength(1);
+    expect(ciYaml.indexOf("run: pnpm build")).toBeLessThan(ciYaml.indexOf("run: pnpm readiness"));
+    expect(ciYaml.indexOf("run: pnpm readiness")).toBeLessThan(
+      ciYaml.indexOf("pnpm factory ci-scope"),
+    );
+  });
+
+  it("collects canonical PNG evidence in test-results/ without duplicating Playwright attachments/", () => {
+    expect(
+      collectEvidencePaths([
+        "gameplay-menu-square/first-screen.png",
+        "gameplay-menu-square/attachments/first-screen-abc123.png",
+        "gameplay-menu-square/test-finished-1.png",
+        "gameplay-menu-square/trace.zip",
+      ]),
+    ).toEqual([
+      "test-results/gameplay-menu-square/first-screen.png",
+      "test-results/gameplay-menu-square/test-finished-1.png",
+    ]);
   });
 });

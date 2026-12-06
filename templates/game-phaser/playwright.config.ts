@@ -33,7 +33,7 @@ export default defineConfig({
     { name: "square", use: { viewport: { width: 800, height: 800 }, deviceScaleFactor: 2 } },
   ],
   webServer: {
-    command: `pnpm build && pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
