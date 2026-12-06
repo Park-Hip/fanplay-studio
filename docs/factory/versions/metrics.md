@@ -1,72 +1,68 @@
 # Bảng chỉ số qua các phiên bản
 
-> Bảng sống · cập nhật mỗi lần phân tích xong một phiên bản
-> Quy trình: [vòng lặp phiên bản](README.md)
+> Bảng sống · cập nhật mỗi lần phân tích và đóng xong một phiên bản
+> Quy trình: [vòng lặp phiên bản](README.md) · Bộ KPI hiện hành: [ADR-007](../../engineering/adr/adr-007-factory-kpis.md)
+> Trạng thái phiên bản: **v0.1 (`tap-dot`) đã đóng 04/12/2026** · **v0.2 (`color-slide`) đã đóng 06/12/2026** · **v0.3 đang triển khai ([plan](v0.3/plan.md))**
 
-Mỗi phiên bản thêm một cột "thực tế" và một cột "đích" cho phiên bản kế tiếp.
-Định nghĩa và nguồn của từng chỉ số nằm ở mục 3; không đổi định nghĩa mà không tính lại cột cũ.
+Từ cuối v0.2, bảng chỉ số chuyển sang khung [ADR-007](../../engineering/adr/adr-007-factory-kpis.md): **4 KPI chính** đo trực tiếp công người, thời gian, lỗi lọt playtest và chi phí theo token/hạn mức; các chỉ số H1–H9 trước đây (gồm tỉ trọng chi phí của Chief `H3`) được giữ đầy đủ ở **nhóm chỉ số chẩn đoán** và đã tính lại nhất quán cho cả v0.1 lẫn v0.2 bằng `pnpm factory report`.
 
-## 1. Chỉ số chính
+## 1. Bốn KPI chính (tính theo mỗi game)
 
-| Chỉ số                                  | v0.1 Tap Dot     | Đích v0.2    | v0.2 Color Slide |
-| --------------------------------------- | ---------------- | ------------ | ---------------- |
-| Lần người tự chẩn đoán                  | 5                | ≤ 1          | Chờ phân tích    |
-| Tin nhắn của người ngoài kế hoạch       | 13               | ≤ 3          | Chờ phân tích    |
-| Phút đứng im, không tính đêm            | 57               | ≤ 10         | Chờ phân tích    |
-| Việc phát sinh vì test chập chờn        | 2                | 0            | Chờ phân tích    |
-| Gộp trước khi có verdict                | 1                | 0            | Chờ phân tích    |
-| Test bị xoá hay làm yếu lọt qua công cụ | 1 (Reviewer bắt) | 0 (cổng bắt) | Chờ phân tích    |
-| Thời gian làm việc                      | 306 phút         | ≤ 150 phút   | Chờ phân tích    |
-| Tỉ lệ chi phí của Chief                 | 74%              | ≤ 40%        | Chờ phân tích    |
-| Số liệu tự sinh bằng một lệnh           | Không            | Có           | Chờ phân tích    |
+| KPI                                                                                  | v0.1 `tap-dot` (baseline tính lại)                                                                                                                                     | v0.2 `color-slide` (đã đóng 06/12/2026)                                                                                                                                                    | Đích v0.3                                                                              |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| **KPI-1. Phút người can thiệp** _(gỡ kẹt · duyệt sản phẩm · sửa công cụ giữa chừng)_ | Chưa ghi phút _(16 tin chat: 3 theo kế hoạch, 13 gỡ kẹt; 5 lần tự chẩn đoán; 5 PR người gộp thay)_                                                                     | Chưa ghi phút _(10 tin chat: 2 theo kế hoạch, 8 gỡ kẹt; 10 thao tác GitHub ngoài kế hoạch gồm 4 PR sửa công cụ #47, #49, #51, #53 + 1 gộp PR #56 theo kế hoạch)_                           | **≤ 15 phút gỡ kẹt**, **0 phút sửa công cụ giữa chừng**, chỉ chạm 3 điểm kế hoạch      |
+| **KPI-2. Thời gian (`H7` sửa đổi)** _(đồng hồ & bot hoạt động; không trừ lúc kẹt)_   | **`777,6 phút` đồng hồ** · **`199,2 phút` bot hoạt động** _(chưa truyền `--pause` cho `466,2p` tắt máy ngủ đêm S13; tính tay trừ S13 còn `311,4p`)_                    | **`509,3 phút` đồng hồ** · **`301,1 phút` bot hoạt động** _(`0` phút tạm dừng chủ động; Đích v0.2 từng đặt `≤ 150p`)_                                                                      | **≤ 180 phút đồng hồ**, **≤ 120 phút bot hoạt động**, **≤ 15 phút đứng im**            |
+| **KPI-3. Lỗi người playtest tìm thấy sau khi Reviewer duyệt** _(checklist cố định)_  | Chưa có checklist cố định                                                                                                                                              | Chưa có checklist cố định                                                                                                                                                                  | **0 lỗi chặn chơi / 0 lỗi sai `BRIEF.md`** _(ghi cột riêng trong `logs/incidents.md`)_ |
+| **KPI-4. Token theo bot, USD theo nguồn giá & hạn mức gói**                          | **`1,89M` chưa cache · `31,43M` đã cache (`94,3%`) · `189,2K` output** (`46` lượt); USD: `$8.05` `reported` + `$0.40` `estimated` (`$8.45`); hạn mức: Builder ~2% tuần | **`2,52M` chưa cache · `61,59M` đã cache (`96,1%`) · `526,4K` output** (`41` lượt); USD: `$2.37` `reported` + `$0.77` `estimated` + `$0.93` `fallback` (`~$4.06`\*); hạn mức: chưa ghi lại | **100% sinh từ `report`**, ghi đủ % hạn mức trước/sau, tổng token thấp hơn v0.2        |
 
-## 2. Chỉ số phụ và bối cảnh
+_\*Ở v0.2, cả `8/8` lượt của Builder (`agent-default` / thực tế `deepseek/deepseek-v4.1-flash`) có `costUsd: null`; `report` phát cảnh báo rõ và tách riêng khoản `$0.93` vào cột nguồn giá `fallback`, không gộp thành chi phí đã xác nhận._
 
-Những dòng này không có đích, nhưng cần để hiểu vì sao chỉ số chính đổi.
+## 2. Chỉ số chẩn đoán (không dùng làm mục tiêu tối ưu)
 
-| Mục                                   | v0.1 Tap Dot                                                                | v0.2 Color Slide                        |
-| ------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
-| Game                                  | Một màn, một thao tác, ván 30 giây, chấm co lại theo thời gian thật         | Lưới 4x4 trượt khối, 3 màn, lưu tiến độ |
-| Issue kế hoạch / phát sinh            | 4 / 2                                                                       | 4 / chờ phân tích                       |
-| Tổng chi phí theo giá API             | 8,45 USD                                                                    | Chờ phân tích                           |
-| Chi phí mỗi issue                     | 1,41 USD                                                                    | Chờ phân tích                           |
-| Phút làm việc mỗi issue               | 51                                                                          | Chờ phân tích                           |
-| Tin nhắn ngoài kế hoạch mỗi issue     | 2,2                                                                         | Chờ phân tích                           |
-| Qua Reviewer ngay lần đầu             | 5/6                                                                         | Chờ phân tích                           |
-| Lượt chẩn đoán của bot (`DIAGNOSIS:`) | 0 (chưa có vai chẩn đoán)                                                   | Chờ phân tích                           |
-| Lượt CI                               | 13: 10 xanh, 2 đỏ, 1 khác                                                   | Chờ phân tích                           |
-| Hạn mức gói dùng cho game             | Builder khoảng 2% tuần; Claude chưa đo                                      | Chờ phân tích                           |
-| Máy chạy bot                          | Máy cá nhân                                                                 | Cần điền                                |
-| Model Chief / Builder / Reviewer      | Opus 5.5 / GPT-6-Luna / Sonnet 5.5                                          | Cần điền                                |
-| Tài khoản của bot                     | Dùng chung với người vận hành                                               | Cần điền                                |
-| Sự cố môi trường                      | GitHub sự cố 18 phút; máy tắt qua đêm, bot bị giữ                           | Cần điền                                |
-| Nguồn                                 | [case study](v0.1/case-study-tap-dot.md), [báo cáo](v0.1/report-tap-dot.md) | [kế hoạch](v0.2/plan.md)                |
+| Chỉ số chẩn đoán                                                                                            | v0.1 `tap-dot`                                                                    | Đích v0.2 (lịch sử) | v0.2 `color-slide` (đã đóng)                                                                               | Kỳ vọng / theo dõi ở v0.3 ([plan](v0.3/plan.md))   |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **H3.** Lượt và tỉ trọng USD quy đổi của Chief _(hạ từ KPI chính)_                                          | `23` lượt (`57,3p`), `73,6%` (`$6.22` / `$8.45`)                                  | ≤ 40%               | `25` lượt (`21,2p`, gồm `21` lượt chuyển tin), `58,2%` trên tổng quy đổi `~$4.06` (`$2.37` `reported`)     | `≤ 4` lượt cho game suôn sẻ                        |
+| Độ trễ bàn giao `p50` / `p95` ([ADR-005](../../engineering/adr/adr-005-deterministic-state-coordinator.md)) | `p50 = 81,8s` (`1,4p`) · `p95 = 640,9s` (`10,7p`) (`17` mẫu, max `651,2s`)        | -                   | `p50 = 11,9s` · `p95 = 2.378,3s` (`39,6p`) (`12` mẫu, max `4.623s` = `77,1p` ở S5)                         | `p50 ≤ 60s`, `p95 ≤ 120s`                          |
+| **H4.** Khoảng đứng im (báo cáo `> 5p` ngoài CI/bot · log chat)                                             | Báo cáo: `5` lần, `517,7p` (`51,5p` trong ca + `466,2p` đêm S13); log chat: `57p` | ≤ 10 phút           | Báo cáo: `7` lần, `183,8p` (dài nhất `70,9p`, gồm `27,2p` chờ merge PR #56); giữa lượt bot (≥1p): `181,1p` | `≤ 15 phút`                                        |
+| **H9.** Gộp PR issue trước verdict / admin bypass                                                           | `1` (PR #12)                                                                      | 0                   | `1` (người gộp tay PR #54 trước verdict → S15)                                                             | `0`                                                |
+| **H1.** Issue phát sinh vì test chập chờn                                                                   | `2` (#15, #17)                                                                    | 0                   | `0` _(không quan sát thấy ở `n = 1` game; `9/9` CI xanh)_                                                  | `0`                                                |
+| **H2.** Test bị xoá / làm yếu lọt qua công cụ                                                               | `1` (Reviewer bắt ở S3)                                                           | 0 (cổng bắt)        | `0` _(không quan sát thấy; kiểm toán lộ 4 khe hở R3/R8)_                                                   | `0` (khóa 4 khe hở trên CI)                        |
+| **H5.** `DIAGNOSIS:` của bot vs lần người tự chẩn đoán                                                      | `0` lượt bot / `5` lần người                                                      | ≤ 1 lần người       | `0` lượt bot / `2` ca hạ tầng do người (`0` lần người chẩn đoán lỗi game)                                  | `0` lần người tự chẩn đoán lỗi game / quy trình    |
+| **H6.** Tin & thao tác người ngoài kế hoạch _(nay thuộc KPI-1)_                                             | `13` tin chat                                                                     | ≤ 3                 | `8` tin chat + `10` thao tác GitHub                                                                        | Gộp vào KPI-1 (`0` sửa công cụ giữa chừng)         |
+| **H8.** Số liệu tự sinh bằng một lệnh                                                                       | Không lúc chạy _(nay tái tạo bằng `report`)_                                      | Có                  | Một phần lúc chạy _(đã khóa sau `V03-1` với `report` + `export-log`)_                                      | `Có` (`export-log` + `report`)                     |
+| Tỉ lệ qua Reviewer ngay lần đầu                                                                             | `5/6` (`83,3%`)                                                                   | -                   | `2/4` (`50%`)                                                                                              | Ghi nhận cùng biến kiểm soát model cố định         |
+| Lượt CI & số lượt full E2E mỗi game                                                                         | CI: `13` (`10` xanh, `2` đỏ, `1` khác; `84,5p`)                                   | -                   | CI: `9` (`9` xanh, `0` đỏ; `26,6p`); tổng `31` lượt full E2E (`22` trên VPS, `2× vite build`/lượt)         | `≤ 6` lượt full E2E trên VPS, `1× vite build`/lượt |
+| `promptBytes.stable` và số span đọc lại tài liệu                                                            | `~24,9 KB/lượt`                                                                   | -                   | `~22,5 KB/lượt`, `32` span đọc lại tài liệu _(tính từ `usage.jsonl` & `spans.jsonl`)_                      | Giảm rõ rệt sau khi quy hướng dẫn về một nguồn     |
 
-## 3. Định nghĩa
+## 3. Bối cảnh cấu hình từng phiên bản
 
-| Chỉ số                                  | Định nghĩa                                                                                             | Nguồn                                                              |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Lần người tự chẩn đoán                  | Số lần người đọc lỗi và chỉ ra nguyên nhân hoặc cách sửa thay cho bot                                  | `logs/incidents.md`, đối chiếu `logs/chat.md`                      |
-| Tin nhắn của người ngoài kế hoạch       | Tin và thao tác của người, trừ ba lần trong kế hoạch: đặt hàng, duyệt BRIEF, duyệt đưa game vào `main` | `logs/chat.md`, đếm tin của Người                                  |
-| Phút đứng im, không tính đêm            | Tổng các khoảng cả đội bot không ai làm gì, chờ nhau hoặc chờ người, trừ lúc người chủ động nghỉ       | `logs/incidents.md`, đối chiếu `logs/chat.md`                      |
-| Việc phát sinh vì test chập chờn        | Issue mở thêm ngoài kế hoạch mà nguyên nhân là test lúc qua lúc trượt                                  | Báo cáo đếm issue phát sinh; người lọc theo nguyên nhân            |
-| Gộp trước khi có verdict                | PR việc được gộp trước `VERDICT: PASS` trên đúng SHA                                                   | Báo cáo, dòng "Merge trước khi có VERDICT"                         |
-| Test bị xoá hay làm yếu lọt qua công cụ | Test bị xoá, đổi thành `.skip`/`.only` hoặc làm yếu mà `pr-check` và `merge-pr` không chặn             | Phân tích, từ verdict của Reviewer                                 |
-| Thời gian làm việc                      | Từ sự kiện GitHub đầu tiên tới PR vào `main`, trừ các khoảng nghỉ từ 60 phút trở lên                   | Báo cáo, phần "hoạt động" của dòng "Tổng thời gian"                |
-| Tỉ lệ chi phí của Chief                 | Chi phí các lượt của Chief chia tổng chi phí, theo giá API                                             | Báo cáo chạy kèm `--mausbot-log`, bảng chi phí theo bot            |
-| Số liệu tự sinh bằng một lệnh           | Bảng thời gian, PR và chi phí ra từ `pnpm factory report` mà không phải đọc lại chat                   | Có file `report-<slug>.md` kèm phần chi phí                        |
-| Chi phí, phút, tin nhắn mỗi issue       | Chỉ số tương ứng chia tổng số issue đã đóng (kế hoạch cộng phát sinh), để so game khác cỡ              | Tính từ các dòng trên                                              |
-| Qua Reviewer ngay lần đầu               | PR việc nhận `VERDICT: PASS` ở lượt chấm đầu tiên                                                      | Báo cáo                                                            |
-| Lượt chẩn đoán của bot                  | Comment bắt đầu bằng `DIAGNOSIS:` trên issue hoặc PR; khác với "lần người tự chẩn đoán"                | Báo cáo                                                            |
-| Hạn mức gói dùng cho game               | Phần trăm khung 5 giờ và khung tuần của từng gói, sau trừ trước                                        | Kế hoạch mục "Cấu hình lần chạy" (trước) và `logs/README.md` (sau) |
+| Mục                              | v0.1 `tap-dot`                                                                                                       | v0.2 `color-slide`                                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Game                             | Một màn, một thao tác, ván 30 giây, chấm co lại theo thời gian thật                                                  | Lưới 4x4 trượt khối, 3 màn tăng dần độ khó, `par` tối ưu, lưu tiến độ, EN/VI                                             |
+| Issue kế hoạch / phát sinh       | `4` / `2` (tổng `6` đã đóng)                                                                                         | `4` / `0` (tổng `4` đã đóng: #42–#45)                                                                                    |
+| Thời gian đồng hồ mỗi issue đóng | `129,6 phút` (`777,6p / 6`) · bot chạy `33,2 phút/issue`                                                             | `127,3 phút` (`509,3p / 4`) · bot chạy `75,3 phút/issue`                                                                 |
+| Máy chạy bot                     | Máy cá nhân của người vận hành                                                                                       | VPS AWS Lightsail Ubuntu 24.04.5 LTS, 2 vCPU (nền 30% burstable), 7,6 GiB RAM; CPU steal `55–73,8%`                      |
+| Model Chief / Builder / Reviewer | `claude-opus-5-5` / `gpt-6-luna` / `claude-sonnet-5-5`                                                               | `claude-sonnet-5-5` / `deepseek/deepseek-v4.1-flash` (`commandCodeAgent`) / `gpt-6.1-terra` (`codex`)                    |
+| Tài khoản GitHub của bot         | Dùng chung với người vận hành (tách ở cuối v0.1 qua PR #18)                                                          | `parkhip-bot` (Chief, Builder), `parkhip-bot-junior` (Reviewer)                                                          |
+| Sự cố môi trường                 | GitHub Actions sự cố 18 phút (S16); tắt máy qua đêm làm Builder bị giữ (S13)                                         | 7 container chạy chung + AWS Lightsail CPU steal `55–73,8%` (S9); rò `vite preview` khác PGID (S8, S11)                  |
+| Nguồn                            | [plan](v0.1/plan.md) · [report](v0.1/report-tap-dot.md) · [analysis](v0.1/analysis.md) · [logs](v0.1/logs/README.md) | [plan](v0.2/plan.md) · [report](v0.2/report-color-slide.md) · [analysis](v0.2/analysis.md) · [logs](v0.2/logs/README.md) |
 
-## 4. Ghi chú khi so
+## 4. Định nghĩa và luật đo ([ADR-007](../../engineering/adr/adr-007-factory-kpis.md))
 
-- **Hai cách đo thời gian đứng im cho kết quả khác nhau, không thay cho nhau được.**
-  Báo cáo đếm mọi khoảng hơn 5 phút không có sự kiện GitHub, kể cả lúc bot đang làm mà chưa commit, nên là cận trên.
-  Với Tap Dot, báo cáo cho 160 phút trong ca (9 khoảng), còn log chat cho 57 phút đứng im thật (5 khoảng).
-  Chỉ số chính dùng cách đo từ log chat.
-- **Thời gian làm việc của v0.1** trong case study ghi "khoảng 5 giờ", cộng tay từng việc ra khoảng 250 phút; báo cáo cho 306 phút vì tính cả khoảng giữa các việc.
-  Từ v0.2 chỉ dùng số của báo cáo; đích "≤ 2,5 giờ" trong kế hoạch v0.2 được quy thành 150 phút.
-- **Chi phí theo giá API không phải tiền đã trả**, vì factory dùng gói đăng ký; đó là thước đo hao hạn mức để so giữa các lần chạy.
-- **Game khác cỡ thì so bằng các dòng "mỗi issue"**, và đọc kèm dòng "Game" ở mục 2.
+| Chỉ số                                  | Định nghĩa                                                                                                                        | Nguồn                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| KPI-1. Phút người can thiệp             | Tổng phút người can thiệp mỗi game, tách 3 loại: gỡ kẹt (chẩn đoán, sửa tay, chat ngoài kế hoạch), duyệt sản phẩm, sửa công cụ    | `logs/incidents.md` (ghi trực tiếp trong lúc chạy từ v0.3)                 |
+| KPI-2. Thời gian đồng hồ & bot chạy     | Đồng hồ từ sự kiện GitHub đầu tiên tới PR vào `main` (chỉ trừ khoảng tạm dừng chủ động có ghi `--pause`); bot chạy từ turn merged | `pnpm factory report <slug> --mausbot-log ...`                             |
+| KPI-3. Lỗi lọt playtest                 | Số lỗi người playtest phát hiện sau khi Reviewer duyệt, theo checklist 5 mục cố định ở `v0.3/plan.md`                             | `logs/incidents.md`, cột `lỗi lọt`                                         |
+| KPI-4. Token, USD theo nguồn & hạn mức  | Token theo bot (`Input chưa cache`, `Input đã cache`, `Output`); USD tách `reported` / `estimated` / `fallback`; % hạn mức gói    | `pnpm factory report` + mục "Cấu hình lần chạy" (`plan.md`, `logs/README`) |
+| Độ trễ bàn giao `p50` / `p95`           | Phân vị 50 và 95 của khoảng trễ (giây) từ lúc CI hoặc review/verdict/chẩn đoán hoàn tất trên PR issue tới đầu lượt bot kế tiếp    | `pnpm factory report <slug> --mausbot-log ...`                             |
+| Merge trước verdict / admin bypass (H9) | Số PR issue gộp vào `game/<slug>` mà không có `VERDICT: PASS` hoặc native review `APPROVED` hợp lệ trên đúng `head.sha` trước gộp | `pnpm factory report <slug>` (loại trừ PR `sync/*` và PR ship vào `main`)  |
+| Khoảng đứng im (> 5 phút)               | Các khoảng `> 5 phút` nằm ngoài cửa sổ chạy của CI, cửa sổ lượt chạy của bot (`usage.jsonl`) và khoảng tạm dừng chủ động          | `pnpm factory report <slug> --mausbot-log ...`                             |
+
+### Luật khi so giữa các phiên bản
+
+1. **Mọi số liệu tự động phải tái tạo được từ `pnpm factory report`**; số tính tay (như ước tính trừ đêm S13 hay đếm span đọc doc) phải ghi chú rõ là tính tay.
+2. **Đổi công thức thì tính lại toàn bộ phiên bản trước** bằng cùng phiên bản công cụ trước khi đối chiếu.
+3. **Không gọi USD ước tính/`fallback` là chi phí đã xác nhận**: factory chạy trên gói thuê bao (`"billing": "subscription"`), nên token và % hạn mức gói mới là ràng buộc thực tế.
+4. **Kiểm soát biến thay đổi**: từ v0.1 sang v0.2 đổi đồng thời thể loại game, hạ tầng máy và cả 3 model; ở v0.3 giữ cố định VPS, 3 model và nhịp ~4 issue/game để tách riêng tác động kiến trúc.
+5. **Với `n = 1` game mỗi phiên bản**, viết "không quan sát thấy" thay vì kết luận "đã loại bỏ hoàn toàn".
