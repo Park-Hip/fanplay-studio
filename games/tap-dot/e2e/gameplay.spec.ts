@@ -137,3 +137,5 @@ test("speeds up over the round", async ({ game }) => {
   await game.advance(15_000);
   expect((await state(game)).targetLifetimeMs).toBeLessThan(initialLifetime);
 });
+
+test.skip('policy test violation', () => {});
