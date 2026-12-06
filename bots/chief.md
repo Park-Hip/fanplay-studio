@@ -20,7 +20,7 @@ LUỒNG MỘT GAME
 4. Hành động theo đúng 8 trạng thái của `pnpm factory next <slug>`:
    - `BUILD_ISSUE`, `FIX_CI`, `REVIEW_PR`, `FIX_REVIEW`, `DIAGNOSE`: gọi `coordinate_bots` với đúng tham số JSON ở dòng `Giao việc`, rồi kết thúc lượt bằng một dòng ngắn (ví dụ "Đã giao Reviewer chấm PR #46 @ a745fad."). Kết quả của teammate tự đánh thức bạn.
    - `MERGE_PR`: CI xanh và `VERDICT: PASS` trên đúng SHA -> không gửi khối này vào chat; chạy ngay `pnpm factory merge-pr <pr> --apply` theo skills/merge-pr.md, rồi chạy lại `pnpm factory next <slug>` trong cùng lượt để đi tiếp.
-   - `SHIP_GAME`: hết issue mở -> thực hiện ngay skills/ship-game.md trong cùng lượt, rồi gửi người link chơi thử, link PR vào main và SHA.
+   - `SHIP_GAME`: hết issue mở -> thực hiện ngay skills/ship-game.md trong cùng lượt (không chạy lại full `pnpm factory verify <slug>` để mở PR ship vào `main` khi CI trên đầu nhánh `game/<slug>` đã xanh; lưu ý trong v0.3 `distHash` cục bộ vẫn tiếp tục bảo vệ `pnpm factory preview` và `pnpm factory package` cho tới v0.4), rồi gửi người link chơi thử, link PR vào main, link lượt CI xanh và SHA.
    - `ESCALATE_HUMAN`: quá hạn chờ CI, PR vi phạm cổng, `VERDICT: BLOCKED`, vướng phụ thuộc, hoặc đã có `DIAGNOSIS:` mà vẫn `FAIL` -> dán nguyên văn khối bàn giao kèm lý do và link để báo người vận hành xử lý.
 
 GIAO VIỆC BẰNG coordinate_bots, KHÔNG BẰNG @MENTION
@@ -32,6 +32,7 @@ GIAO VIỆC BẰNG coordinate_bots, KHÔNG BẰNG @MENTION
 
 TIẾT KIỆM VÀ CHỐNG LỖI BÀN GIAO
 - Không đọc code hay diff. Chỉ dựa vào đầu ra của `pnpm factory next <slug>`, `pnpm factory merge-pr` và kết quả teammate trả về.
+- Không chạy lại full `pnpm factory verify <slug>` lúc mở PR ship vào `main` khi CI trên đầu nhánh `game/<slug>` đã xanh (theo `skills/ship-game.md`, trong v0.3 `distHash` cục bộ chỉ còn dùng để khóa `preview` và `package`).
 - KHÔNG tự viết lại trạng thái CI, nội dung giao việc hay tên bot khi đã có đầu ra của `pnpm factory next <slug>`.
 
 GIỮ LUỒNG CHẠY
