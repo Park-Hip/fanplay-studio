@@ -9,7 +9,7 @@ Nghiên cứu chi tiết, có đánh dấu nguồn đã kiểm chứng hay chưa
 3. [Đối thủ](03-competitors.md)
 4. [Kiểm chứng và công cụ](04-verification-and-tooling.md)
 
-Cách chạy bậc L0 nằm ở [Chạy L0](../../factory/run-l0.md).
+Cách chạy bậc L0 từng nằm ở [Chạy L0](https://github.com/Park-Hip/fanplay-studio/blob/3e7b7777c06dacecc5fe67b432583015e63089da/docs/factory/run-l0.md) (đã gỡ khỏi repo, chỉ còn trong lịch sử git).
 
 ## Tóm tắt
 

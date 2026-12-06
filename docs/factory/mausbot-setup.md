@@ -33,7 +33,7 @@ git worktree list
 
 Đặt tên tác giả commit cho từng worktree.
 Email là email noreply của tài khoản `gh` đang đăng nhập, để GitHub gắn commit với đúng tài khoản đã push; tên cho biết bot nào viết.
-Không dùng danh tính của tài khoản khác như `github-actions[bot]`: lý do ở [spec v0.1](versions/v0.1/plan.md) mục 7.
+Không dùng danh tính của tài khoản khác như `github-actions[bot]`: commit như vậy không gắn được với ai, lịch sử mất dấu ai viết gì, và ruleset `Fanplay main review` đòi thêm một approval.
 
 ```sh
 git config extensions.worktreeConfig true

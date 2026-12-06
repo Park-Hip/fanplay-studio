@@ -15,19 +15,23 @@
 ## Kỹ thuật
 
 - [Kiến trúc](engineering/architecture.md): kiến trúc đề xuất và những gì repo đã có.
+- [Quyết định kiến trúc (ADR)](engineering/adr/README.md): kiến trúc nền của factory R&D và các quyết định đã chốt cho `v0.3`.
 - [Checklist Playables](engineering/playables-checklist.md): yêu cầu chứng nhận và nơi repo kiểm từng yêu cầu.
 - [Tuân thủ dữ liệu](engineering/data-compliance.md): Channel DNA, chính sách YouTube API, quy tắc cho bot.
 
 ## Game factory
 
+> Factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu ở mục [Sản phẩm](#sản-phẩm).
+> Chỉ số của factory không dùng để đánh giá cổng nào, và tiêu chí của cổng không phải tiêu chí nghiệm thu của factory.
+
 - [Vòng lặp phiên bản](factory/versions/README.md): mỗi phiên bản ghi gì, lúc nào, theo mẫu nào; danh sách các phiên bản.
   - [Bảng chỉ số](factory/versions/metrics.md): chỉ số chính của mọi phiên bản đặt cạnh nhau, kèm định nghĩa và nguồn.
   - [Sổ luật](factory/versions/rule-ledger.md): luật đang theo dõi, viết ở file nào, chặn bằng gì, và bị vượt ở lần chạy nào.
-  - v0.1: [spec](factory/versions/v0.1/plan.md), [case study Tap Dot](factory/versions/v0.1/case-study-tap-dot.md), [phân tích Tap Dot](factory/versions/v0.1/retrospective.md), [báo cáo số liệu](factory/versions/v0.1/report-tap-dot.md), [mốc luật trước v0.1](factory/versions/v0.1/rules-baseline.md) (đã lỗi thời, chỉ để tra lịch sử).
-  - v0.2: [kế hoạch](factory/versions/v0.2/plan.md), [nhật ký Color Slide](factory/versions/v0.2/intervention-log.md).
+  - v0.1: [spec](factory/versions/v0.1/plan.md), [case study Tap Dot](factory/versions/v0.1/case-study-tap-dot.md), [phân tích Tap Dot](factory/versions/v0.1/analysis.md), [báo cáo số liệu](factory/versions/v0.1/report-tap-dot.md).
+  - v0.2: [kế hoạch](factory/versions/v0.2/plan.md), [báo cáo số liệu](factory/versions/v0.2/report-color-slide.md), [phân tích Color Slide](factory/versions/v0.2/analysis.md).
+  - v0.3: [kế hoạch](factory/versions/v0.3/plan.md).
 - [Vận hành](factory/operations.md): cách đội bot làm game, theo phương pháp của Lauren Tan.
 - [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
-- [Chạy L0](factory/run-l0.md): checklist cho lần người tự điều phối một game, kèm mẫu nhật ký can thiệp và báo cáo đo.
 - [Chính sách `@quarantine` và bộ eval cổng kiểm tra](factory/quarantine.md): quy tắc cách ly test chập chờn tối đa 7 ngày và bộ kiểm thử hồi quy 4 ca cho `lint`, `pr-check`, `merge-pr`.
 - Charter của bot: [`bots/`](../bots/README.md).
 - Quy trình lặp lại: [`skills/`](../skills/README.md).
