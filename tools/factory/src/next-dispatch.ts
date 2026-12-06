@@ -31,12 +31,14 @@ function doneWhen(d: NextDecision): string {
   const reply = "câu trả lời là khối bàn giao theo AGENTS.md";
   switch (d.action) {
     case "BUILD_ISSUE":
-      return `Đã mở PR vào game/${d.slug} cho issue #${d.issue ?? 0}, ${verify}, và ${reply} có SHA đầy đủ.`;
+      return `Đã mở PR vào game/${d.slug} cho issue #${d.issue ?? 0} kèm \`gh pr merge --auto --squash\`, ${verify}, và ${reply} có SHA đầy đủ.`;
+    case "FIX_PR":
+      return `PR #${d.pr ?? 0} qua \`pnpm factory pr-policy\`, thân PR khớp SHA mới nhất, ${verify} (nếu có đổi code), và ${reply} có SHA đầy đủ.`;
     case "FIX_CI":
     case "FIX_REVIEW":
       return `PR #${d.pr ?? 0} đã được push bản sửa, ${verify}, và ${reply} có SHA đầy đủ.`;
     case "REVIEW_PR":
-      return `Có comment trên PR #${d.pr ?? 0} mở đầu bằng \`VERDICT: PASS | FAIL | BLOCKED\` và dòng \`SHA: ${d.sha}\`, và ${reply} có link comment đó.`;
+      return `Đã gửi review gốc trên PR #${d.pr ?? 0} (\`gh pr review --approve\` hoặc \`--request-changes\`) khớp commit \`${d.sha}\` (hoặc comment \`BLOCKED:\` nếu lỗi hạ tầng), và ${reply} có link review đó.`;
     case "DIAGNOSE":
       return `Có comment trên issue #${d.issue ?? 0} mở đầu bằng \`DIAGNOSIS:\` nêu nguyên nhân gốc, cách tái hiện và hướng sửa, và ${reply} có link comment đó.`;
     default:
@@ -58,6 +60,11 @@ function fit(text: string, max: number): string {
   return `${text.slice(0, max - marker.length)}${marker}`;
 }
 
+function isReworkDecision(d: NextDecision): boolean {
+  if (d.rework !== undefined) return d.rework;
+  return d.action === "FIX_PR" || d.action === "FIX_CI" || d.action === "FIX_REVIEW";
+}
+
 /** The `coordinate_bots` call for a teammate's step, or null when Chief or a person acts next. */
 export function buildDispatch(decision: NextDecision, mentions: Mentions): Dispatch | null {
   if (!WORKER_ACTIONS.has(decision.action)) return null;
@@ -73,7 +80,7 @@ export function buildDispatch(decision: NextDecision, mentions: Mentions): Dispa
     tool: "coordinate_bots",
     bot_ids: [botName(assignee)],
     reason: fit(reasonLine(decision), DISPATCH_LIMITS.reason),
-    rework: decision.action === "FIX_CI" || decision.action === "FIX_REVIEW",
+    rework: isReworkDecision(decision),
     done_when: fit(doneWhen(decision), DISPATCH_LIMITS.done_when),
     message,
   };

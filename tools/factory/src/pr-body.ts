@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { git, repoName } from "./github.ts";
 import { listFiles } from "./hash.ts";
@@ -21,6 +21,11 @@ function evidenceUrl(repo: string, sha: string): string {
   return `https://github.com/${repo}/commit/${sha}/checks`;
 }
 
+export function defaultPrBodyPath(slug: string): string {
+  assertSlug(slug);
+  return path.join(gameDir(slug), ".factory", "pr-body.md");
+}
+
 export function issueRef(value: string): number {
   const number = Number(value);
   if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(number)) {
@@ -32,7 +37,7 @@ export function issueRef(value: string): number {
 export function parsePrBody(body: string, repo: string, slug: string, sha: string): ParsedPrBody {
   const sections = body.replaceAll("\r\n", "\n").trim().split(/^## /m);
   const [intro, issue, change, verification] = sections;
-  const ref = /^Issue\n\s*Refs #([1-9]\d*)$/.exec(issue?.trim() ?? "")?.[1];
+  const ref = /^Issue\n\s*(?:Refs|Closes) #([1-9]\d*)$/.exec(issue?.trim() ?? "")?.[1];
   const summary = /^Thay đổi\n\s*([^\n]+)$/.exec(change?.trim() ?? "")?.[1];
   const lines =
     verification
@@ -75,13 +80,12 @@ export function readPrBody(body: string, repo: string, slug: string, sha: string
   return parsePrBody(body, repo, slug, sha).issue;
 }
 
-export async function writePrBody(
+export async function buildPrBody(
   slug: string,
   issue: number,
   summary: string,
-  output: string,
   replacedSpecs: readonly string[] = [],
-): Promise<void> {
+): Promise<string> {
   assertSlug(slug);
   const replacedTests = replacedSpecs.map((spec) => parseReplacedTestFlag(spec));
   assertUniqueReplacements(replacedTests);
@@ -141,5 +145,19 @@ export async function writePrBody(
     body = `${body.trimEnd()}\n\n${declarations}\n`;
   }
   parsePrBody(body, repo, slug, sha);
-  await writeFile(output, body, "utf8");
+  return body;
+}
+
+export async function writePrBody(
+  slug: string,
+  issue: number,
+  summary: string,
+  output?: string,
+  replacedSpecs: readonly string[] = [],
+): Promise<string> {
+  const destination = output ?? defaultPrBodyPath(slug);
+  const body = await buildPrBody(slug, issue, summary, replacedSpecs);
+  await mkdir(path.dirname(destination), { recursive: true });
+  await writeFile(destination, body, "utf8");
+  return destination;
 }

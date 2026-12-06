@@ -26,10 +26,10 @@ pnpm factory new <slug> --title "<Tên game>"                                 # 
 pnpm factory verify <slug|template> [--timeout <sec>]                       # kiểm đầy đủ một lượt, có tiến độ; deadline mặc định 1200 giây
 pnpm factory verify-status <slug|template> [--json]                         # xem lượt verify hiện tại/gần nhất và đường dẫn log đầy đủ
 pnpm factory verify-stop <slug|template>                                    # hủy đúng lượt verify và chờ dọn cây tiến trình
-pnpm factory pr-body <slug> --issue <n> --summary "<câu>" --output <file>    # sinh body PR từ bản verify PASS (thêm --replaced-test "<cũ>=><mới>" nếu đổi test)
-pnpm factory pr-check <pr>                                                   # kiểm mẫu PR, phạm vi diff, cổng bảo vệ test và CI cho Reviewer
-pnpm factory merge-pr <pr> [--apply]                                         # kiểm đủ cổng + VERDICT: PASS rồi squash merge vào game/<slug>, đóng issue
-pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]       # chờ CI nếu đang chạy và in bước tiếp theo kèm tin bàn giao
+pnpm factory pr-policy [--pr <n>]                                            # kiểm chính sách PR game (nhánh, phạm vi, contract, readiness.allow.json, body, test)
+pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--output <file> | --stdout] # sinh body PR vào games/<slug>/.factory/pr-body.md (thêm --replaced-test "<cũ>=><mới>" nếu đổi test)
+pnpm factory pr-check <pr> [--allow-merged]                                  # kiểm mẫu PR, phạm vi diff, cổng bảo vệ test và CI cho Reviewer
+pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]       # chờ CI nếu đang chạy, đóng issue đã auto-merge và in bước tiếp theo kèm tin bàn giao
 pnpm factory sync-contract <slug>                                            # chép lại các file contract từ template vào game
 pnpm factory check-contracts                                                 # kiểm file contract của mọi game khớp với template
 pnpm factory package <slug>                                                  # ZIP đúng bản build đã PASS
@@ -54,7 +54,7 @@ Lần đầu trên máy mới cần `pnpm exec playwright install chromium`.
 5. **Không làm việc không đảo ngược được.** Không merge hay push vào `main`, không nộp lên Developer Portal, không gửi gì cho creator, không xoá dữ liệu.
    Những việc đó chờ con người.
    Ngoại lệ:
-   - Chief được squash merge PR vào nhánh `game/<slug>` khi đủ điều kiện trong `skills/merge-pr.md`.
+   - Builder bật auto-merge (`gh pr merge --auto --squash`) lúc mở PR vào `game/<slug>`, và Reviewer gửi review gốc (`gh pr review --approve` / `--request-changes`) theo `skills/review-pr.md` để GitHub tự squash merge khi qua Ruleset `game/*` + `CODEOWNERS` + CI `check`; bộ điều phối tự đóng issue sau khi PR được gộp.
    - Trong phiên làm việc tương tác trực tiếp tại máy người vận hành (không phải bot tự trị trên MausBot), agent được chạy `gh pr merge` vào `main` (không dùng `--admin` vượt ruleset) khi và chỉ khi người yêu cầu rõ ràng trong lượt chat đó và CI trên PR đã xanh.
 6. **Không bí mật trong repo.** API key nằm trong `.env` (đã gitignore), không bao giờ trong code, log hay tin nhắn.
 
@@ -99,4 +99,4 @@ Bot chỉ chạy khi được gọi, và GitHub không báo vào group, nên:
 - Khi được đánh thức, Chief chạy lại `pnpm factory next <slug>`: lệnh tự chờ CI, rồi quyết định bước tiếp từ GitHub, không từ lời bot kể.
   Không kết thúc lượt khi CI đang chạy, không tự viết lại trạng thái CI hay gõ tay tên bot.
 - Không bot nào gọi `close_thread` trong group; luồng của một game chỉ đóng khi người quyết định.
-- Chi tiết (log, ảnh, lỗi, comment `VERDICT:` và `DIAGNOSIS:`) nằm trên GitHub, trong issue, PR và comment; tin nhắn bàn giao chỉ giữ những dòng trên.
+- Chi tiết (log, ảnh, lỗi, review gốc trên PR, comment `DIAGNOSIS:` và `BLOCKED:`) nằm trên GitHub, trong issue, PR và review; tin nhắn bàn giao chỉ giữ những dòng trên.

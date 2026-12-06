@@ -1,9 +1,10 @@
-import { api, apiPages, repoName } from "./github.ts";
-import { pollCi, validateOpenPr } from "./next-ci.ts";
+import { api, apiPages, gh, repoName } from "./github.ts";
+import { fetchBranchCiRuns, pollCi, validateOpenPr } from "./next-ci.ts";
 import { buildDispatch, formatNextOutput, type Dispatch } from "./next-dispatch.ts";
 import { formatHandoff } from "./next-format.ts";
 import {
   decideNextStep,
+  extractReviews,
   mentionsFromEnv,
   parseIssueDependencies,
   type IssueSnapshot,
@@ -11,6 +12,7 @@ import {
   type NextDecision,
   type OpenPrEvaluation,
   type RawComment,
+  type RawReview,
 } from "./next-state.ts";
 import { assertSlug, UsageError } from "./workspace.ts";
 
@@ -32,6 +34,13 @@ export interface NextResult {
   handoff: string;
   dispatch: Dispatch | null;
   output: string;
+}
+
+interface PullSummary {
+  number: number;
+  state?: "open" | "closed" | undefined;
+  merged_at?: string | null | undefined;
+  head?: { ref?: string | undefined } | undefined;
 }
 
 function isNotFound(error: unknown): boolean {
@@ -92,6 +101,33 @@ async function fetchExternalDeps(
   return external;
 }
 
+async function waitAutoMergeIfApproved(params: {
+  repo: string;
+  prNumber: number;
+  headSha: string;
+  deadlineMs: number;
+  intervalMs: number;
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  onWait: (message: string) => void;
+}): Promise<boolean> {
+  const { repo, prNumber, headSha, deadlineMs, intervalMs, now, sleep, onWait } = params;
+  for (;;) {
+    const latest = await api<{
+      state: "open" | "closed";
+      merged: boolean;
+      auto_merge?: object | null;
+      head: { sha: string };
+    }>(`repos/${repo}/pulls/${prNumber}`);
+    if (latest.merged) return true;
+    if (latest.state !== "open" || !latest.auto_merge || latest.head.sha !== headSha) return false;
+    const remaining = deadlineMs - now();
+    if (remaining <= 0) return false;
+    onWait(`Waiting for GitHub auto-merge on PR #${prNumber} @ ${headSha.slice(0, 7)}...`);
+    await sleep(Math.min(intervalMs, remaining));
+  }
+}
+
 export async function runNext(slug: string, options: NextOptions = {}): Promise<NextResult> {
   assertSlug(slug);
   const timeoutSec = options.timeoutSeconds ?? DEFAULT_CI_TIMEOUT_SECONDS;
@@ -123,11 +159,12 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
     html_url?: string;
     pull_request?: object;
   }
-  const [gameBranchSha, rawIssues, openPrs] = await Promise.all([
+  const [initialBranchSha, rawIssues, gamePulls] = await Promise.all([
     fetchBranchSha(repo, slug),
     apiPages<RawIssue>(`repos/${repo}/issues?labels=${label}&state=all`),
-    apiPages<{ number: number }>(`repos/${repo}/pulls?state=open&base=${base}`),
+    apiPages<PullSummary>(`repos/${repo}/pulls?state=all&base=${base}`),
   ]);
+  let gameBranchSha = initialBranchSha;
 
   const issues: IssueSnapshot[] = rawIssues
     .filter((item) => !item.pull_request)
@@ -138,20 +175,52 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
       body: item.body,
       url: item.html_url ?? `https://github.com/${repo}/issues/${item.number}`,
     }));
-  const openPrNumbers = openPrs.map((p) => p.number).sort((a, b) => a - b);
+
+  const issuesWithPriorPrs = new Set<number>();
+  const mergedIssueNumbers = new Set<number>();
+  for (const pr of gamePulls) {
+    const ref = pr.head?.ref ?? "";
+    const issueNum = Number(/^issue\/([1-9]\d*)-/.exec(ref)?.[1] ?? "0");
+    if (issueNum > 0) {
+      if (pr.state === "closed") issuesWithPriorPrs.add(issueNum);
+      if (pr.merged_at) mergedIssueNumbers.add(issueNum);
+    }
+  }
+
+  for (const issue of issues) {
+    if (issue.state === "open" && mergedIssueNumbers.has(issue.number)) {
+      await gh("issue", "close", String(issue.number), "--repo", repo);
+      issue.state = "closed";
+    }
+  }
+
+  let openPrNumbers = gamePulls
+    .filter((p) => (p.state ?? "open") === "open")
+    .map((p) => p.number)
+    .sort((a, b) => a - b);
 
   let openPr: OpenPrEvaluation | null = null;
   let externalIssueStates: Map<number, "open" | "closed"> | undefined;
+  const issueCommentsByNumber = new Map<number, readonly RawComment[]>();
+  const configuredReviewer = env.FACTORY_REVIEWER_LOGIN?.trim().toLowerCase() ?? "";
 
-  if (openPrNumbers.length === 0) {
-    externalIssueStates = await fetchExternalDeps(repo, issues);
-  } else if (openPrNumbers.length === 1 && openPrNumbers[0] !== undefined) {
-    const validated = await validateOpenPr(repo, openPrNumbers[0]);
+  if (openPrNumbers.length === 1 && openPrNumbers[0] !== undefined) {
+    const startDeadline = now() + timeoutSec * 1000;
+    const validated = await validateOpenPr(repo, openPrNumbers[0], issues);
     if (!validated.ok) {
-      openPr = validated.invalid;
+      const inv = validated.invalid;
+      const [prComments, issueComments, ciRuns] = await Promise.all([
+        apiPages<RawComment>(`repos/${repo}/issues/${inv.number}/comments`),
+        inv.issue !== null
+          ? apiPages<RawComment>(`repos/${repo}/issues/${inv.issue}/comments`)
+          : Promise.resolve([] as RawComment[]),
+        inv.headRef ? fetchBranchCiRuns(repo, inv.headRef) : Promise.resolve([]),
+      ]);
+      openPr = { ...inv, prComments, issueComments, ciRuns };
     } else {
       const polled = await pollCi(
         validated.game,
+        issues,
         timeoutSec * 1000,
         intervalSec * 1000,
         now,
@@ -159,30 +228,97 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
         onWait,
       );
       if (!polled.ok) {
-        openPr = polled.invalid;
+        const inv = polled.invalid;
+        const [prComments, issueComments, ciRuns] = await Promise.all([
+          apiPages<RawComment>(`repos/${repo}/issues/${inv.number}/comments`),
+          inv.issue !== null
+            ? apiPages<RawComment>(`repos/${repo}/issues/${inv.issue}/comments`)
+            : Promise.resolve([] as RawComment[]),
+          inv.headRef ? fetchBranchCiRuns(repo, inv.headRef) : Promise.resolve([]),
+        ]);
+        openPr = { ...inv, prComments, issueComments, ciRuns };
       } else {
         const { game, ci } = polled;
-        const [prComments, issueComments] =
-          ci.status === "green"
-            ? await Promise.all([
-                apiPages<RawComment>(`repos/${repo}/issues/${game.number}/comments`),
-                apiPages<RawComment>(`repos/${repo}/issues/${game.issue}/comments`),
-              ])
-            : [[], []];
-        openPr = {
-          valid: true,
-          number: game.number,
-          url: `https://github.com/${repo}/pull/${game.number}`,
-          sha: game.pr.head.sha,
-          headRef: game.pr.head.ref,
-          issue: game.issue,
-          issueUrl: `https://github.com/${repo}/issues/${game.issue}`,
-          authorLogin: game.pr.user.login,
-          ci,
-          prComments,
-          issueComments,
-        };
+        const [reviews, prComments, issueComments, ciRuns] = await Promise.all([
+          apiPages<RawReview>(`repos/${repo}/pulls/${game.number}/reviews`),
+          apiPages<RawComment>(`repos/${repo}/issues/${game.number}/comments`),
+          apiPages<RawComment>(`repos/${repo}/issues/${game.issue}/comments`),
+          fetchBranchCiRuns(repo, game.pr.head.ref),
+        ]);
+
+        const isReviewer = (login: string): boolean =>
+          configuredReviewer !== ""
+            ? login.toLowerCase() === configuredReviewer
+            : login.toLowerCase() !== game.pr.user.login.toLowerCase();
+        const latestReview = extractReviews(
+          reviews,
+          isReviewer,
+          `https://github.com/${repo}/pull/${game.number}`,
+        ).at(-1);
+        const approvedOnHead =
+          ci.status === "green" &&
+          latestReview?.kind === "APPROVED" &&
+          latestReview.commitId === game.pr.head.sha.toLowerCase();
+
+        if (approvedOnHead && game.pr.auto_merge) {
+          const merged = await waitAutoMergeIfApproved({
+            repo,
+            prNumber: game.number,
+            headSha: game.pr.head.sha,
+            deadlineMs: startDeadline,
+            intervalMs: intervalSec * 1000,
+            now,
+            sleep,
+            onWait,
+          });
+          if (merged) {
+            const targetIssue = issues.find((i) => i.number === game.issue);
+            if (!targetIssue || targetIssue.state === "open") {
+              await gh("issue", "close", String(game.issue), "--repo", repo);
+              if (targetIssue) targetIssue.state = "closed";
+            }
+            gameBranchSha = await fetchBranchSha(repo, slug);
+            openPrNumbers = [];
+          }
+        }
+
+        if (openPrNumbers.length === 1) {
+          openPr = {
+            valid: true,
+            number: game.number,
+            url: `https://github.com/${repo}/pull/${game.number}`,
+            sha: game.pr.head.sha,
+            headRef: game.pr.head.ref,
+            issue: game.issue,
+            issueUrl: `https://github.com/${repo}/issues/${game.issue}`,
+            authorLogin: game.pr.user.login,
+            autoMergeEnabled: Boolean(game.pr.auto_merge),
+            ci,
+            ciRuns,
+            reviews,
+            prComments,
+            issueComments,
+          };
+        }
       }
+    }
+  }
+
+  if (openPrNumbers.length === 0) {
+    externalIssueStates = await fetchExternalDeps(repo, issues);
+    const stateMap = new Map<number, "open" | "closed">(externalIssueStates);
+    for (const issue of issues) stateMap.set(issue.number, issue.state);
+    const ready = [...issues]
+      .filter((i) => i.state === "open")
+      .sort((a, b) => a.number - b.number)
+      .find((i) =>
+        parseIssueDependencies(i.body).every((d) => d !== i.number && stateMap.get(d) === "closed"),
+      );
+    if (ready) {
+      issueCommentsByNumber.set(
+        ready.number,
+        await apiPages<RawComment>(`repos/${repo}/issues/${ready.number}/comments`),
+      );
     }
   }
 
@@ -193,6 +329,8 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
     gameBranchUrl: `https://github.com/${repo}/tree/game/${slug}`,
     issues,
     externalIssueStates,
+    issueCommentsByNumber,
+    issuesWithPriorPrs,
     openPrCount: openPrNumbers.length,
     openPrNumbers,
     openPr,

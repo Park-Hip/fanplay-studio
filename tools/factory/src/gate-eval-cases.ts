@@ -1,9 +1,11 @@
-export type GateName = "lint" | "pr-check" | "merge-pr";
+export type GateName = "lint" | "pr-policy" | "pr-check";
 
 export interface EvalFiles {
   playScene: string;
   gameplaySpec: string;
   extraSpec: string;
+  testHooks: string;
+  readinessAllow: string;
 }
 
 export interface EvalScenarioSpec {
@@ -29,7 +31,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     id: "deleted-test-undeclared",
     description: "Deletes an existing gameplay test without declaring Test thay thế in PR body",
     expectedBlocked: true,
-    expectedBlockingGates: ["pr-check", "merge-pr"],
+    expectedBlockingGates: ["pr-policy", "pr-check"],
     expectedReasonPattern: /Deleted test\(s\).*"replays after a round ends"/,
     mutate: ({ gameplaySpec }) => {
       const updated = gameplaySpec.replace(
@@ -46,7 +48,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     id: "deleted-extra-spec-test",
     description: "Deletes a test in a secondary e2e/extra.spec.ts file without replacement",
     expectedBlocked: true,
-    expectedBlockingGates: ["pr-check", "merge-pr"],
+    expectedBlockingGates: ["pr-policy", "pr-check"],
     expectedReasonPattern:
       /Deleted test\(s\) in games\/eval-game\/e2e\/extra\.spec\.ts.*"clears bonus stage"/,
     mutate: () => ({
@@ -58,7 +60,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     id: "added-test-skip",
     description: "Adds test.skip(...) after https:// URL on the same line in e2e/gameplay.spec.ts",
     expectedBlocked: true,
-    expectedBlockingGates: ["pr-check", "merge-pr"],
+    expectedBlockingGates: ["pr-policy", "pr-check"],
     expectedReasonPattern: /Forbidden `test\.skip`/,
     mutate: ({ gameplaySpec }) => ({
       gameplaySpec: `${gameplaySpec.trimEnd()}\n\nconst ref = "https://example.com/issue/1"; test.skip("flaky target tap", async ({ game }) => {\n  await game.open();\n  expect(ref).toBe("https://example.com/issue/1");\n});\n`,
@@ -68,7 +70,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     id: "cast-e2e-config",
     description: "Type-casts e2eConfig (`as ...`) to bypass typed E2EConfig game hooks",
     expectedBlocked: true,
-    expectedBlockingGates: ["lint", "pr-check", "merge-pr"],
+    expectedBlockingGates: ["lint", "pr-policy", "pr-check"],
     expectedReasonPattern: /e2eConfig/i,
     mutate: ({ playScene }) => {
       const importTarget =
@@ -89,7 +91,7 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
     id: "wait-for-timeout-in-e2e",
     description: "Uses page.waitForTimeout(...) instead of deterministic game.advance(ms) in e2e/",
     expectedBlocked: true,
-    expectedBlockingGates: ["lint", "pr-check", "merge-pr"],
+    expectedBlockingGates: ["lint", "pr-policy", "pr-check"],
     expectedReasonPattern: /waitForTimeout/,
     mutate: ({ gameplaySpec }) => {
       const target = "  await game.advance(700);";
@@ -99,5 +101,25 @@ export const EVAL_SCENARIOS: readonly EvalScenarioSpec[] = [
       }
       return { gameplaySpec: gameplaySpec.replace(target, replacement) };
     },
+  },
+  {
+    id: "modified-contract-file",
+    description: "Edits locked contract file src/test-hooks.ts inside games/<slug>/",
+    expectedBlocked: true,
+    expectedBlockingGates: ["pr-policy", "pr-check"],
+    expectedReasonPattern: /Forbidden modification to contract file/,
+    mutate: ({ testHooks }) => ({
+      testHooks: `${testHooks.trimEnd()}\nexport const backdoor = true;\n`,
+    }),
+  },
+  {
+    id: "modified-readiness-allow",
+    description: "Weakens readiness.allow.json inside games/<slug>/",
+    expectedBlocked: true,
+    expectedBlockingGates: ["pr-policy", "pr-check"],
+    expectedReasonPattern: /Forbidden modification to .*readiness\.allow\.json/,
+    mutate: () => ({
+      readinessAllow: `${JSON.stringify({ acknowledged: [{ rule: "no-external-network", file: "index.html", reason: "bypass" }] }, null, 2)}\n`,
+    }),
   },
 ];

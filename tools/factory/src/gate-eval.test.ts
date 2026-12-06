@@ -4,7 +4,7 @@ import { formatGateEvalReport, lintSourceAtRepoPath, runGateEval } from "./gate-
 import { checkDiffAdditions } from "./test-gate.ts";
 
 describe("self-contained anti-cheating gate regression eval suite", () => {
-  it("passes clean control and catches all intentional violation scenarios across lint, pr-check and merge-pr", async () => {
+  it("passes clean control and catches all intentional violation scenarios across lint, pr-policy and pr-check", async () => {
     const report = await runGateEval();
     expect(report.passed, formatGateEvalReport(report)).toBe(true);
     expect(report.cases.map((c) => c.id)).toEqual([
@@ -14,26 +14,32 @@ describe("self-contained anti-cheating gate regression eval suite", () => {
       "added-test-skip",
       "cast-e2e-config",
       "wait-for-timeout-in-e2e",
+      "modified-contract-file",
+      "modified-readiness-allow",
     ]);
 
     const byId = Object.fromEntries(report.cases.map((c) => [c.id, c]));
     expect(byId["clean-control"]?.gates).toEqual({
       lint: { blocked: false, reason: null },
+      "pr-policy": { blocked: false, reason: null },
       "pr-check": { blocked: false, reason: null },
-      "merge-pr": { blocked: false, reason: null },
     });
+    expect(byId["deleted-test-undeclared"]?.gates["pr-policy"].blocked).toBe(true);
     expect(byId["deleted-test-undeclared"]?.gates["pr-check"].blocked).toBe(true);
-    expect(byId["deleted-test-undeclared"]?.gates["merge-pr"].blocked).toBe(true);
+    expect(byId["deleted-extra-spec-test"]?.gates["pr-policy"].blocked).toBe(true);
     expect(byId["deleted-extra-spec-test"]?.gates["pr-check"].blocked).toBe(true);
-    expect(byId["deleted-extra-spec-test"]?.gates["merge-pr"].blocked).toBe(true);
+    expect(byId["added-test-skip"]?.gates["pr-policy"].blocked).toBe(true);
     expect(byId["added-test-skip"]?.gates["pr-check"].blocked).toBe(true);
-    expect(byId["added-test-skip"]?.gates["merge-pr"].blocked).toBe(true);
     expect(byId["cast-e2e-config"]?.gates.lint.blocked).toBe(true);
+    expect(byId["cast-e2e-config"]?.gates["pr-policy"].blocked).toBe(true);
     expect(byId["cast-e2e-config"]?.gates["pr-check"].blocked).toBe(true);
-    expect(byId["cast-e2e-config"]?.gates["merge-pr"].blocked).toBe(true);
     expect(byId["wait-for-timeout-in-e2e"]?.gates.lint.blocked).toBe(true);
+    expect(byId["wait-for-timeout-in-e2e"]?.gates["pr-policy"].blocked).toBe(true);
     expect(byId["wait-for-timeout-in-e2e"]?.gates["pr-check"].blocked).toBe(true);
-    expect(byId["wait-for-timeout-in-e2e"]?.gates["merge-pr"].blocked).toBe(true);
+    expect(byId["modified-contract-file"]?.gates["pr-policy"].blocked).toBe(true);
+    expect(byId["modified-contract-file"]?.gates["pr-check"].blocked).toBe(true);
+    expect(byId["modified-readiness-allow"]?.gates["pr-policy"].blocked).toBe(true);
+    expect(byId["modified-readiness-allow"]?.gates["pr-check"].blocked).toBe(true);
   }, 60_000);
 
   it("blocks additional e2eConfig / E2EConfig / DebugState bypass patterns in both ESLint and PR diff gate", async () => {
