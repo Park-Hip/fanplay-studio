@@ -48,14 +48,20 @@ jobs:
 
       # Game-only PRs run E2E only for the touched game(s); shared changes and main run everything.
       - name: Run E2E tests
+        id: e2e
         env:
           CI_EVENT_NAME: ${{ github.event_name }}
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: pnpm factory ci-scope --event "$CI_EVENT_NAME" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" --run
+        run: |
+          pnpm factory ci-scope --event "$CI_EVENT_NAME" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" --run
+          if [ -z "$(find templates games -path '*/test-results/*.png' -print -quit 2>/dev/null)" ]; then
+            echo "::error::E2E passed without writing any PNG screenshots under test-results/." >&2
+            exit 1
+          fi
 
       - name: Keep e2e evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-evidence
@@ -64,5 +70,5 @@ jobs:
             templates/*/test-results/
             games/*/playwright-report/
             games/*/test-results/
-          if-no-files-found: ignore
+          if-no-files-found: ${{ steps.e2e.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 14
