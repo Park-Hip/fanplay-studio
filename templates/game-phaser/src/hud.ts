@@ -14,11 +14,10 @@ export class Hud {
   private readonly prompt: Phaser.GameObjects.Text;
   private readonly score: Phaser.GameObjects.Text;
   private readonly time: Phaser.GameObjects.Text;
+  private readonly strings: Strings;
 
-  constructor(
-    scene: Phaser.Scene,
-    private readonly strings: Strings,
-  ) {
+  constructor(scene: Phaser.Scene, strings: Strings) {
+    this.strings = strings;
     const text = (color: string, weight = "700") =>
       scene.add
         .text(0, 0, "", { fontFamily: THEME.fontFamily, fontStyle: weight, color })

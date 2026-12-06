@@ -9,7 +9,7 @@ Tài liệu chính thức: <https://docs.openmausbot.com/docs>.
 
 ## 1. Chuẩn bị máy
 
-- Node 22.12 trở lên, pnpm (qua `corepack enable`), Git, GitHub CLI `gh`.
+- Node 24 trở lên, pnpm (qua `corepack enable`), Git, GitHub CLI `gh`.
 - Claude Code và Codex CLI đã đăng nhập: chạy `claude` và `codex login` một lần trong terminal.
 - Chạy `gh api user --jq .login` trong môi trường của từng bot để kiểm danh tính GitHub.
   Builder và Chief có thể dùng `parkhip-bot` với quyền Write (không Admin).

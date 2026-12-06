@@ -16,11 +16,13 @@ const PAD_RATIO = 0.05;
  * positions and cells. All geometry is derived from layout() so every aspect ratio works.
  */
 export class BoardView {
+  private readonly scene: Phaser.Scene;
   private readonly grid: Phaser.GameObjects.Graphics;
   private readonly labels = new Map<string, Phaser.GameObjects.Text>();
   private rect: Rect = { x: 0, y: 0, size: 1 };
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.grid = scene.add.graphics().setDepth(1);
   }
 
