@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Fanplay deterministic coordinator tick every 60s (all active games)
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=fanplay-tick.service
+
+[Install]
+WantedBy=timers.target

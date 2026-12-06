@@ -2,7 +2,7 @@
 
 **Ai dùng:** Chief, sau khi người duyệt BRIEF (hoặc khi cần mở issue mới sửa lỗi phát sinh).
 **Đầu vào:** slug của game có `BRIEF.md` đã duyệt trên nhánh `game/<slug>`.
-**Đầu ra:** 3–6 issue trên GitHub có nhãn `game:<slug>`, làm được theo thứ tự, và tin bàn giao issue đầu tiên lấy từ `pnpm factory next <slug>`.
+**Đầu ra:** 3–6 issue trên GitHub có nhãn `game:<slug>`, làm được theo thứ tự; sau khi tạo xong, `pnpm factory tick` tự giao issue đầu tiên cho Builder.
 
 ## Cách chia
 
@@ -52,8 +52,7 @@ Chạy trong worktree `chief`.
    gh issue list --label "game:<slug>" --state open
    ```
 
-4. Chạy `pnpm factory next <slug>` để lấy bước `BUILD_ISSUE` cho issue đầu tiên, rồi gọi `coordinate_bots` với đúng tham số JSON ở dòng `Giao việc` và kết thúc lượt (`skills/wait-ci.md`).
-   Không tự viết lại nội dung giao việc hay tên bot.
+4. Xác nhận luồng chat hiện tại trong group `"Factory"` có tiêu đề bắt đầu bằng `[<slug>]`, gửi danh sách issue vừa mở cho người trong luồng rồi kết thúc lượt (không gọi `coordinate_bots`; nhịp `pnpm factory tick` 60 giây trên máy chủ sẽ tự đọc GitHub và giao `BUILD_ISSUE` đầu tiên cho `@Builder` theo `skills/wait-ci.md`).
 
 ## Mẫu bắt buộc cho issue sửa test chập chờn (flaky test)
 

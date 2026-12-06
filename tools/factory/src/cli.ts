@@ -13,6 +13,7 @@ import { buildPrBody, issueRef, writePrBody } from "./pr-body.ts";
 import { checkPrPolicy } from "./pr-policy.ts";
 import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
+import { formatTickAllOutput, formatTickOutput, runTick, runTickAll } from "./tick.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
 import {
   formatVerifyStatus,
@@ -63,6 +64,8 @@ async function main(): Promise<number> {
       operator: { type: "string", multiple: true },
       timeout: { type: "string" },
       interval: { type: "string" },
+      "dry-run": { type: "boolean" },
+      all: { type: "boolean" },
       json: { type: "boolean" },
     },
   });
@@ -302,6 +305,30 @@ async function main(): Promise<number> {
         intervalSeconds: parseSeconds("--interval", values.interval),
       });
       console.log(values.json === true ? JSON.stringify(result, null, 2) : result.output);
+      return 0;
+    }
+    case "tick": {
+      if (values.all === true) {
+        if (target !== undefined || values.thread !== undefined) {
+          throw new UsageError("Cannot combine --all with <slug> or --thread.");
+        }
+        const summary = await runTickAll({ dryRun: values["dry-run"] === true });
+        for (const err of summary.errors) {
+          console.error(`[factory tick] ${err.slug}: ${err.error}`);
+        }
+        console.log(formatTickAllOutput(summary, values.json === true));
+        return summary.exitCode;
+      }
+      if (target === undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory tick <slug> [--thread <threadId>] [--dry-run] [--json]",
+        );
+      }
+      const result = await runTick(target, {
+        threadId: values.thread,
+        dryRun: values["dry-run"] === true,
+      });
+      console.log(formatTickOutput(result, values.json === true));
       return 0;
     }
     default:

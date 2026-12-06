@@ -30,7 +30,9 @@ pnpm factory verify-stop <slug|template>                                    # h�
 pnpm factory pr-policy [--pr <n>]                                            # kiểm chính sách PR game (nhánh, phạm vi, contract, readiness.allow.json, body, test)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--output <file> | --stdout] # sinh body PR vào games/<slug>/.factory/pr-body.md (thêm --replaced-test "<cũ>=><mới>" nếu đổi test)
 pnpm factory pr-check <pr> [--allow-merged]                                  # kiểm mẫu PR, phạm vi diff, cổng bảo vệ test và CI cho Reviewer
-pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]       # chờ CI nếu đang chạy, đóng issue đã auto-merge và in bước tiếp theo kèm tin bàn giao
+pnpm factory tick <slug> [--thread <id>] [--dry-run] [--json]                # đối soát 1 game từ GitHub và giao việc qua OpenMausBot API cục bộ (không chờ CI)
+pnpm factory tick --all [--dry-run] [--json]                                 # đối soát mọi nhánh game/* đang mở (chạy qua systemd timer 60s)
+pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]       # kiểm tra / chờ CI tương tác và in khối bàn giao chẩn đoán
 pnpm factory package <slug>                                                  # ZIP đúng bản build đã PASS
 pnpm factory preview <slug>                                                  # đăng bản build đã PASS lên trang chơi thử (cần FACTORY_PREVIEW_DIR)
 pnpm factory list                                                            # danh sách game và kết quả verify gần nhất
@@ -91,11 +93,9 @@ Có commit mới thì verdict cũ hết hiệu lực; phải verify lại.
 
 Bot chỉ chạy khi được gọi, và GitHub không báo vào group, nên:
 
-- Chỉ Chief giao việc cho Builder hay Reviewer, bằng công cụ `coordinate_bots` của MausBot với đúng tham số `pnpm factory next <slug>` in ở dòng `Giao việc` (`skills/wait-ci.md`).
-  Không chuyền việc bằng @mention: MausBot chỉ theo chuỗi @mention giữa các bot tối đa 3 lượt sau mỗi tin của người rồi dừng im lặng.
-- Builder và Reviewer kết thúc lượt bằng đúng khối bàn giao ở trên.
-  Với việc nhận qua `coordinate_bots`, câu trả lời tự quay về Chief và đánh thức Chief, nên không gắn thẻ ai; chỉ khi người gọi trực tiếp trong group mới kết thúc bằng `@Chief` (hoặc giá trị `FACTORY_CHIEF_MENTION`).
-- Khi được đánh thức, Chief chạy lại `pnpm factory next <slug>`: lệnh tự chờ CI, rồi quyết định bước tiếp từ GitHub, không từ lời bot kể.
-  Không kết thúc lượt khi CI đang chạy, không tự viết lại trạng thái CI hay gõ tay tên bot.
+- Bộ điều phối tất định `pnpm factory tick` (chạy mỗi 60 giây qua `systemd` ngoài shell của bot) đọc trạng thái GitHub, tự đóng issue đã auto-merge, kiểm tra rảnh `/api/threads/<threadId>/job`, rồi giao việc trực tiếp vào đúng luồng `[<slug>]` qua HTTP API cục bộ của OpenMausBot (`skills/wait-ci.md`) mà không đánh thức Chief ở các bước của Builder / Reviewer.
+- Không bot nào chuyền việc cho nhau bằng `@mention` hay `coordinate_bots` (đã khóa qua `toolScope.deny`).
+- Builder và Reviewer kết thúc lượt bằng đúng khối bàn giao ở trên, không gắn thẻ bot nào (chỉ khi người gọi trực tiếp trong group mới kết thúc bằng `@Chief` hoặc giá trị `FACTORY_CHIEF_MENTION`).
+- Chief chỉ chạy cho việc cần phán đoán: lập `BRIEF.md`, chia issue, `SHIP_GAME` và xử lý `ESCALATE_HUMAN` (hoặc xem xét `DIAGNOSE` khi được leo thang).
 - Không bot nào gọi `close_thread` trong group; luồng của một game chỉ đóng khi người quyết định.
 - Chi tiết (log, ảnh, lỗi, review gốc trên PR, comment `DIAGNOSIS:` và `BLOCKED:`) nằm trên GitHub, trong issue, PR và review; tin nhắn bàn giao chỉ giữ những dòng trên.

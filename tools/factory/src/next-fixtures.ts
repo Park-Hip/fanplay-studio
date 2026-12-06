@@ -110,6 +110,14 @@ export interface MockGithubConfig {
   }[];
   openPrNumbers?: number[];
   closedPrs?: { number: number; headRef: string; mergedAt?: string | null }[];
+  mainPrs?: {
+    number: number;
+    state: "open" | "closed";
+    headRef: string;
+    headSha?: string;
+    mergedAt?: string | null;
+  }[];
+  branches?: { name: string; sha?: string }[];
   prBody?: string;
   prHeadSha?: string | (() => string);
   prHeadRef?: string;
@@ -210,6 +218,26 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
   });
 
   vi.mocked(apiPages).mockImplementation((endpoint: string) => {
+    if (endpoint === `repos/${REPO}/branches`) {
+      const list = cfg.branches ?? [{ name: "game/tap-dot", sha: BASE_SHA }];
+      return Promise.resolve(
+        list.map((b) => ({ name: b.name, commit: { sha: b.sha ?? BASE_SHA } })),
+      );
+    }
+    if (endpoint === `repos/${REPO}/issues?state=open`) {
+      return Promise.resolve(
+        issues
+          .filter((i) => i.state === "open")
+          .map((i) => ({
+            number: i.number,
+            title: i.title ?? `Issue #${i.number}`,
+            state: i.state,
+            body: i.body ?? null,
+            labels: [{ name: "game:tap-dot" }],
+            html_url: `https://github.com/${REPO}/issues/${i.number}`,
+          })),
+      );
+    }
     if (endpoint.startsWith(`repos/${REPO}/issues?labels=`)) {
       return Promise.resolve(
         issues.map((i) => ({
@@ -218,6 +246,28 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
           state: i.state,
           body: i.body ?? null,
           html_url: `https://github.com/${REPO}/issues/${i.number}`,
+        })),
+      );
+    }
+    if (endpoint.startsWith(`repos/${REPO}/pulls?state=`) && endpoint.includes("base=main")) {
+      return Promise.resolve(
+        (cfg.mainPrs ?? []).map((m) => ({
+          number: m.number,
+          state: m.state,
+          merged_at: m.mergedAt ?? null,
+          base: { ref: "main" },
+          head: { ref: m.headRef, sha: m.headSha ?? BASE_SHA },
+        })),
+      );
+    }
+    if (endpoint === `repos/${REPO}/pulls?state=open`) {
+      return Promise.resolve(
+        openPrNumbers.map((number) => ({
+          number,
+          state: "open" as const,
+          merged_at: null,
+          base: { ref: "game/tap-dot" },
+          head: { ref: headRef, sha: getHeadSha() },
         })),
       );
     }
