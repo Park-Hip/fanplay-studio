@@ -10,9 +10,7 @@ export const USAGE = `Fanplay game factory
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory sync-contract <slug>           Copy the template's contract files into a game
   pnpm factory check-contracts                Fail if any game's contract files differ from the template
-  pnpm factory check-quarantine               Validate @quarantine metadata and 7-day expiry across e2e suites
-  pnpm factory run-quarantine                 Run active @quarantine Playwright suites and report results
-  pnpm factory eval-gates                     Run the 4-case anti-cheating gate regression eval suite
+  pnpm factory eval-gates                     Run the anti-cheating gate regression eval suite
   pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
                                               Resolve (or --run) E2E scope for a PR diff
   pnpm factory list                           Games, status and last verdict

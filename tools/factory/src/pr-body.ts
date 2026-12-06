@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { git, repoName } from "./github.ts";
+import { listFiles } from "./hash.ts";
 import {
   assertUniqueReplacements,
   extractTestTitles,
@@ -100,17 +101,24 @@ export async function writePrBody(
     );
   }
   if (replacedTests.length > 0) {
-    const specPath = path.join(gameDir(slug), "e2e/gameplay.spec.ts");
-    const headTitles = extractTestTitles(await readFile(specPath, "utf8"));
+    const e2eDir = path.join(gameDir(slug), "e2e");
+    const specFiles = (await listFiles(e2eDir))
+      .filter((file) => file.endsWith(".spec.ts") && file !== "contract.spec.ts")
+      .sort();
+    const headTitles: string[] = [];
+    for (const rel of specFiles) {
+      const abs = path.join(e2eDir, rel);
+      headTitles.push(...extractTestTitles(await readFile(abs, "utf8"), abs));
+    }
     for (const { from, to } of replacedTests) {
       if (headTitles.includes(from)) {
         throw new UsageError(
-          `Replaced test "${from}" still exists in games/${slug}/e2e/gameplay.spec.ts.`,
+          `Replaced test "${from}" still exists in games/${slug}/e2e/*.spec.ts.`,
         );
       }
       if (!headTitles.includes(to)) {
         throw new UsageError(
-          `Replacement test "${to}" does not exist in games/${slug}/e2e/gameplay.spec.ts.`,
+          `Replacement test "${to}" does not exist in games/${slug}/e2e/*.spec.ts.`,
         );
       }
     }
