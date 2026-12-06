@@ -1,14 +1,12 @@
 /**
- * CONTRACT FILE: shared by every factory game. Do not edit in a game; change the template.
- *
  * A stand-in for https://www.youtube.com/game_api/v1 that behaves like YouTube Playables
- * (`IN_PLAYABLES_ENV === true`) and records every call, so tests can check the integration the
- * certification reviewers check.
+ * (`IN_PLAYABLES_ENV === true`) and records every call so Playwright tests verify the exact
+ * integration the Playables certification reviewers check.
  */
 export interface FakeSdkConfig {
-  language?: string;
-  audioEnabled?: boolean;
-  savedData?: string;
+  language?: string | undefined;
+  audioEnabled?: boolean | undefined;
+  savedData?: string | undefined;
 }
 
 export interface FakeSdkCall {
@@ -31,8 +29,8 @@ declare global {
   }
 }
 
-/** Runs in the page. Must stay self-contained: it is serialized with `toString()`. */
-function installFakeYtgame(config: FakeSdkConfig): void {
+/** Runs inside the browser page (or a test scope). Keep self-contained for `toString()`. */
+export function installFakeYtgame(config: FakeSdkConfig, target: object = globalThis): void {
   const calls: FakeSdkCall[] = [];
   const pauseListeners = new Set<() => void>();
   const resumeListeners = new Set<() => void>();
@@ -51,7 +49,7 @@ function installFakeYtgame(config: FakeSdkConfig): void {
     };
   };
 
-  Object.assign(window, {
+  Object.assign(target, {
     ytgame: {
       IN_PLAYABLES_ENV: true,
       SDK_VERSION: "fake",
@@ -69,7 +67,6 @@ function installFakeYtgame(config: FakeSdkConfig): void {
         },
         saveData: (data: string) => {
           record("saveData", data);
-          // The real SDK rejects saves made before a successful load.
           if (!loaded) return Promise.reject(new Error("saveData before loadData"));
           savedData = data;
           return Promise.resolve();
@@ -134,5 +131,5 @@ function installFakeYtgame(config: FakeSdkConfig): void {
 }
 
 export function fakeSdkScript(config: FakeSdkConfig): string {
-  return `(${installFakeYtgame.toString()})(${JSON.stringify(config)});`;
+  return `(${installFakeYtgame.toString()})(${JSON.stringify(config)}, window);`;
 }

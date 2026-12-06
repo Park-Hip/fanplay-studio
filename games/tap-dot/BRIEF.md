@@ -2,7 +2,7 @@
 
 > Chief điền file này trước khi Builder bắt đầu.
 > Builder không tự bịa phần nào còn trống; hỏi lại Chief.
-> Ví dụ đã điền: `templates/game-phaser/BRIEF.md`.
+> Mẫu trống: `templates/game-shell/BRIEF.md`.
 
 ## Creator và kênh
 

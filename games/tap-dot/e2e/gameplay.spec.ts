@@ -1,4 +1,4 @@
-import { expect, test, type GameDriver } from "./fixtures.ts";
+import { expect, test, type GameDriver } from "@fanplay/playables-e2e";
 
 interface TapDotHooks {
   targetLifetimeMs?: number;

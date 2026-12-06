@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { checkContract } from "./contract.ts";
+import { checkContractWrappers } from "./pr-policy.ts";
 import { hashDirectory, hashSources, listFiles } from "./hash.ts";
 import { VERIFY_RUN_ID_ENV } from "./process-tree.ts";
 import { capture, freePort, runStep, type StepResult } from "./run.ts";
@@ -132,10 +132,10 @@ async function runVerification(
     evidence: [],
   });
 
-  const drift = isTemplate ? [] : await checkContract(dir, TEMPLATE_DIR);
+  const drift = isTemplate ? [] : await checkContractWrappers(dir, TEMPLATE_DIR);
   if (drift.length > 0) {
     verdict = "FAIL";
-    reason = `Contract files differ from the template: ${drift.map((d) => `${d.file} (${d.problem})`).join(", ")}. Run \`pnpm factory sync-contract ${label}\`.`;
+    reason = `Contract wrappers differ from templates/game-shell: ${drift.map((d) => `${d.file} (${d.problem})`).join(", ")} (AGENTS.md rule 3).`;
   } else if (!existsSync(path.join(dir, "node_modules"))) {
     verdict = "BLOCKED";
     reason = "Dependencies are not installed: run `pnpm install` at the repository root.";

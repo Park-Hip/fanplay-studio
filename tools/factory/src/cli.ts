@@ -1,9 +1,7 @@
-import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { USAGE } from "./cli-usage.ts";
-import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { exportMausbotLogs } from "./export-log.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
@@ -139,31 +137,6 @@ async function main(): Promise<number> {
       console.log(`Published ${target} @ ${preview.version} to ${preview.dir}`);
       if (preview.url) console.log(`Play: ${preview.url}`);
       return 0;
-    }
-    case "sync-contract": {
-      if (target === undefined) throw new UsageError("Usage: pnpm factory sync-contract <slug>");
-      assertSlug(target);
-      await readManifest(target);
-      for (const file of CONTRACT_FILES) {
-        const destination = path.join(gameDir(target), file);
-        await mkdir(path.dirname(destination), { recursive: true });
-        await copyFile(path.join(TEMPLATE_DIR, file), destination);
-        console.log(`Synced ${file}`);
-      }
-      return 0;
-    }
-    case "check-contracts": {
-      // CI runs this on every PR: `verify` also checks the contract, but only for one game.
-      let drifted = 0;
-      for (const slug of await listGames()) {
-        const drift = await checkContract(gameDir(slug), TEMPLATE_DIR);
-        if (drift.length === 0) continue;
-        drifted += 1;
-        const files = drift.map((d) => `${d.file} (${d.problem})`).join(", ");
-        console.error(`${slug}: ${files}. Run \`pnpm factory sync-contract ${slug}\`.`);
-      }
-      if (drifted === 0) console.log("Contract files of every game match the template.");
-      return drifted === 0 ? 0 : 1;
     }
     case "eval-gates": {
       const report = await runGateEval();

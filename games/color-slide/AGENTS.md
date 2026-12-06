@@ -6,18 +6,18 @@ Yêu cầu của game (ý tưởng, tiêu chí nghiệm thu, giấy phép) nằm
 
 ## Cấu trúc
 
-| File                                             | Trách nhiệm                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| `src/main.ts`                                    | Tạo `Phaser.Game`, nối với Playables, co giãn theo màn hình        |
-| `src/kit.ts`                                     | Cấu hình Playables Kit: kiểu dữ liệu lưu, version, ngôn ngữ hỗ trợ |
-| `src/i18n.ts`                                    | Mọi chuỗi hiển thị, tiếng Anh và tiếng Việt                        |
-| `src/theme.ts`                                   | Màu, font, và luật chơi dạng số (`RULES`)                          |
-| `src/scenes/boot-scene.ts`                       | Màn loading, tải asset, đọc save và ngôn ngữ                       |
-| `src/scenes/play-scene.ts`                       | Vòng chơi chính                                                    |
-| `src/hud.ts`, `src/background.ts`                | Giao diện chữ và nền, tự bố cục theo kích thước                    |
-| `src/playables-bridge.ts`, `src/viewport.ts`     | Hạ tầng: tạm dừng, âm thanh, độ phân giải. Hiếm khi cần sửa        |
-| `e2e/gameplay.spec.ts`                           | Tiêu chí nghiệm thu của game, viết thành test. Sửa theo `BRIEF.md` |
-| `e2e/contract.spec.ts` và các file contract khác | Chuẩn chung của factory. Không sửa                                 |
+| File                                           | Trách nhiệm                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| `src/main.ts`                                  | Tạo `Phaser.Game`, nối với Playables, co giãn theo màn hình        |
+| `src/kit.ts`                                   | Cấu hình Playables Kit: kiểu dữ liệu lưu, version, ngôn ngữ hỗ trợ |
+| `src/i18n.ts`                                  | Mọi chuỗi hiển thị, tiếng Anh và tiếng Việt                        |
+| `src/theme.ts`                                 | Màu, font, và luật chơi dạng số (`RULES`)                          |
+| `src/scenes/boot-scene.ts`                     | Màn loading, tải asset, đọc save và ngôn ngữ                       |
+| `src/scenes/play-scene.ts`                     | Vòng chơi chính                                                    |
+| `src/hud.ts`, `src/background.ts`              | Giao diện chữ và nền, tự bố cục theo kích thước                    |
+| `src/playables-bridge.ts`, `src/viewport.ts`   | Hạ tầng: tạm dừng, âm thanh, độ phân giải. Hiếm khi cần sửa        |
+| `e2e/gameplay.spec.ts`                         | Tiêu chí nghiệm thu của game, viết thành test. Sửa theo `BRIEF.md` |
+| `e2e/contract.spec.ts`, `playwright.config.ts` | Wrapper mỏng của factory. Không sửa                                |
 
 ## Vòng làm việc
 

@@ -36,14 +36,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browser
-        run: pnpm --filter @fanplay/template-phaser exec playwright install --with-deps chromium
+        run: pnpm --filter @fanplay/playables-e2e exec playwright install --with-deps chromium
 
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      # Bots may not edit the files that define how a game is checked (AGENTS.md rule 3).
-      - run: pnpm factory check-contracts
       - name: Check game PR policy
         if: ${{ github.event_name == 'pull_request' }}
         run: pnpm factory pr-policy

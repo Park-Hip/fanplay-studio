@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { promisify } from "node:util";
-import { CONTRACT_FILES } from "./contract.ts";
 import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
 import {
@@ -10,11 +11,48 @@ import {
   type DiffFile,
   type SpecFilePair,
 } from "./test-gate.ts";
-import { assertSlug, ROOT, UsageError } from "./workspace.ts";
+import { assertSlug, ROOT, TEMPLATE_DIR, UsageError } from "./workspace.ts";
 
 const exec = promisify(execFile);
 const POLICY_TEST_SLUG = "_policy-test";
 const READINESS_ALLOW_FILE = "readiness.allow.json";
+
+/**
+ * Thin wrapper files in `games/<slug>/` that call into `@fanplay/playables-e2e`.
+ * Game PRs may not edit them, and their contents must match `templates/game-shell/` (ADR-002).
+ */
+export const CONTRACT_WRAPPERS = ["e2e/contract.spec.ts", "playwright.config.ts"] as const;
+
+export interface ContractWrapperDrift {
+  file: string;
+  problem: "missing" | "modified";
+}
+
+function normalizeLf(content: string): string {
+  return content.replaceAll("\r\n", "\n");
+}
+
+export async function checkContractWrappers(
+  gamePath: string,
+  templateDir: string = TEMPLATE_DIR,
+): Promise<ContractWrapperDrift[]> {
+  const drift: ContractWrapperDrift[] = [];
+  for (const file of CONTRACT_WRAPPERS) {
+    const target = path.join(gamePath, file);
+    if (!existsSync(target)) {
+      drift.push({ file, problem: "missing" });
+      continue;
+    }
+    const [actual, expected] = await Promise.all([
+      readFile(target, "utf8"),
+      readFile(path.join(templateDir, file), "utf8"),
+    ]);
+    if (normalizeLf(actual) !== normalizeLf(expected)) {
+      drift.push({ file, problem: "modified" });
+    }
+  }
+  return drift;
+}
 
 export interface PrPolicyClient {
   api: typeof api;
@@ -41,6 +79,7 @@ export interface PrPolicyOptions {
   draft?: boolean | undefined;
   baseRepo?: string | undefined;
   headRepo?: string | null | undefined;
+  templateDir?: string | undefined;
   client?: PrPolicyClient | undefined;
 }
 
@@ -91,11 +130,11 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
       `Forbidden modification to ${lockedReadiness}. Do not weaken readiness checks (AGENTS.md rule 4).`,
     );
   }
-  for (const contractFile of CONTRACT_FILES) {
-    const locked = `${prefix}${contractFile}`;
+  for (const wrapper of CONTRACT_WRAPPERS) {
+    const locked = `${prefix}${wrapper}`;
     if (paths.includes(locked)) {
       throw new UsageError(
-        `Forbidden modification to contract file ${locked}. Contract files are locked (AGENTS.md rule 3).`,
+        `Forbidden modification to contract wrapper ${locked}. Contract wrappers are locked (AGENTS.md rule 3).`,
       );
     }
   }
@@ -155,12 +194,36 @@ async function listSpecPathsAtRev(cwd: string, rev: string, slug: string): Promi
   }
 }
 
+async function verifyContractWrappersAtRev(
+  cwd: string,
+  slug: string,
+  rev: string,
+  templateDir: string,
+): Promise<void> {
+  for (const wrapper of CONTRACT_WRAPPERS) {
+    const repoPath = `games/${slug}/${wrapper}`;
+    const [actual, expected] = await Promise.all([
+      readGitFileOrNull(cwd, rev, repoPath),
+      readFile(path.join(templateDir, wrapper), "utf8"),
+    ]);
+    if (actual === null) {
+      throw new UsageError(`Missing contract wrapper ${repoPath} at PR head (AGENTS.md rule 3).`);
+    }
+    if (normalizeLf(actual) !== normalizeLf(expected)) {
+      throw new UsageError(
+        `Contract wrapper ${repoPath} does not match templates/game-shell/${wrapper} (AGENTS.md rule 3).`,
+      );
+    }
+  }
+}
+
 async function inspectIssuePrGit(
   cwd: string,
   slug: string,
   baseSha: string,
   headSha: string,
   replacedTests: ReturnType<typeof parsePrBody>["replacedTests"],
+  templateDir: string,
 ): Promise<void> {
   const compareBase = await resolveCompareBase(cwd, baseSha, headSha);
   const nameOut = await gitAt(cwd, [
@@ -173,6 +236,7 @@ async function inspectIssuePrGit(
   ]);
   const changedPaths = nameOut.split("\0").filter((entry) => entry.length > 0);
   validateIssuePrFilePaths(slug, changedPaths);
+  await verifyContractWrappersAtRev(cwd, slug, headSha, templateDir);
 
   const prefix = `games/${slug}/`;
   const diffFiles: DiffFile[] = await Promise.all(
@@ -338,6 +402,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     throw new UsageError(`PR body must reference the issue in its branch name (${headRef}).`);
   }
 
-  await inspectIssuePrGit(cwd, slug, baseSha, headSha, replacedTests);
+  const templateDir = options.templateDir ?? TEMPLATE_DIR;
+  await inspectIssuePrGit(cwd, slug, baseSha, headSha, replacedTests, templateDir);
   return { status: "passed", kind: "issue", slug, issue, baseRef, headRef, baseSha, headSha };
 }

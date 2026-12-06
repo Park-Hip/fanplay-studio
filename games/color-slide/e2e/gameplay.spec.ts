@@ -2,7 +2,7 @@
  * Gameplay checks for Color Slide: the acceptance criteria from BRIEF.md, expressed as tests.
  * All of them are deterministic: no timers, no waiting on wall-clock time.
  */
-import { expect, test, type GameDriver } from "./fixtures.ts";
+import { expect, test, type GameDriver } from "@fanplay/playables-e2e";
 import { slidePieces, type Direction } from "../src/board.ts";
 import { stringsFor } from "../src/i18n.ts";
 import { LEVELS, type Level, type Piece } from "../src/levels.ts";

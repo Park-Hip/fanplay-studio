@@ -109,10 +109,17 @@ describe("build-once contract (ADR-003)", () => {
   });
 
   it("serves prebuilt dist/ via `vite preview` in Playwright webServer without rebuilding", async () => {
+    const sharedConfig = await readFile(
+      path.join(ROOT, "packages", "playables-e2e", "src", "config.ts"),
+      "utf8",
+    );
+    expect(sharedConfig).toContain("vite preview");
+    expect(sharedConfig).not.toMatch(/pnpm\s+(?:run\s+)?build|vite\s+build/);
+
     const dirs = [TEMPLATE_DIR, ...(await listGames()).map((slug) => gameDir(slug))];
     for (const dir of dirs) {
       const config = await readFile(path.join(dir, "playwright.config.ts"), "utf8");
-      expect(config).toContain("vite preview");
+      expect(config).toContain("createPlayablesConfig");
       expect(config).not.toMatch(/pnpm\s+(?:run\s+)?build|vite\s+build/);
     }
   });

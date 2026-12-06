@@ -3,7 +3,7 @@ import { Background } from "../background.ts";
 import { Hud } from "../hud.ts";
 import { stringsFor } from "../i18n.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
-import { e2eConfig, e2eNumber, publishDebugState } from "../test-hooks.ts";
+import { e2eConfig, e2eNumber, publishDebugState } from "@fanplay/playables-kit/test-hooks";
 import { RULES, THEME } from "../theme.ts";
 import { pixelRatio } from "../viewport.ts";
 
@@ -172,7 +172,7 @@ export class PlayScene extends Phaser.Scene {
           .map((star) => ({ x: star.x / ratio, y: star.y / ratio, scale: star.scaleX })),
       };
     };
-    publishDebugState(
+    publishDebugState<SaveData>(
       {
         get frame() {
           return contract.frame();
@@ -188,7 +188,18 @@ export class PlayScene extends Phaser.Scene {
           return gameState();
         },
       },
-      this.game,
+      {
+        game: this.game,
+        save: {
+          read: () => ({ ...this.save }),
+          writeSample: async () => {
+            const next: SaveData = { bestScore: this.save.bestScore + 7 };
+            this.save = next;
+            await kit.save.save(next);
+            return { ...next };
+          },
+        },
+      },
     );
   }
 }

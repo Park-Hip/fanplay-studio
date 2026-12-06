@@ -6,8 +6,8 @@
 
 ## Cách chia
 
-- Issue 1 luôn là **khung chơi được**: thay vòng chơi Star Catcher bằng vòng chơi của game, có menu, thắng hoặc thua, chơi lại, và test cho các việc đó trong `e2e/gameplay.spec.ts`.
-  Hành vi dùng chung của mọi game (khôi phục `bestScore`, đóng băng đồng hồ khi YouTube `pause`) thuộc `e2e/contract.spec.ts`; khi thay các test mẫu Star Catcher ở issue 1, nhắc Builder khai báo ánh xạ qua `--replaced-test "<tên cũ>=><tên mới>"` trong `pnpm factory pr-body`.
+- Issue 1 luôn là **khung chơi được**: dựng vòng chơi của game trên vỏ `templates/game-shell/`, có menu, thắng hoặc thua, chơi lại, và viết test cho các việc đó trong `e2e/gameplay.spec.ts`.
+  Hành vi nền tảng dùng chung của mọi game (vòng đời SDK, lưu/khôi phục có version, tạm dừng vòng lặp khi YouTube `pause`, âm thanh, ngôn ngữ) thuộc `@fanplay/playables-e2e` qua `e2e/contract.spec.ts`.
 - Mỗi issue sau gắn với một hoặc hai tiêu chí nghiệm thu của BRIEF, kèm các trường `DebugState.game` / hook đã chốt ở cột `Kiểm được thế nào`.
 - Mỗi issue đủ nhỏ để Builder làm xong trong một lượt: khoảng dưới 300 dòng thay đổi.
 - Hai issue sửa cùng file thì issue sau ghi `Phụ thuộc: #<số>` trỏ vào issue trước (`pnpm factory next` đọc dòng này để chọn issue đủ điều kiện).

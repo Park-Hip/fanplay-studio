@@ -28,12 +28,13 @@ pnpm factory package cho-dem-rush                       # ZIP để nộp Develo
 
 ## Cấu trúc
 
-| Thư mục                    | Nội dung                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------- |
-| `packages/playables-kit`   | Lớp bọc YouTube Playables SDK: vòng đời, lưu game có version, âm thanh, ngôn ngữ, quảng cáo |
-| `packages/readiness-check` | CLI `playables-check`: kiểm bản build theo yêu cầu chứng nhận Playables                     |
-| `templates/game-phaser`    | Khung game Phaser 4 + TypeScript + Vite, kèm bộ e2e contract                                |
-| `games/`                   | Các game do factory làm, mỗi game một thư mục                                               |
-| `tools/factory`            | CLI `pnpm factory`                                                                          |
-| `bots/`, `skills/`         | Charter và quy trình cho đội bot                                                            |
-| `docs/`                    | Tài liệu sản phẩm, kỹ thuật, vận hành                                                       |
+| Thư mục                    | Nội dung                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `packages/playables-kit`   | Lớp bọc YouTube Playables SDK: vòng đời, lưu game có version, âm thanh, ngôn ngữ, test-hooks |
+| `packages/playables-e2e`   | Fake SDK, Playwright fixtures, cấu hình và bộ Playables contract E2E dùng chung              |
+| `packages/readiness-check` | CLI `playables-check`: kiểm bản build theo yêu cầu chứng nhận Playables                      |
+| `templates/game-shell`     | Vỏ tối giản Phaser 4 + TypeScript + Vite, kèm wrapper contract mỏng                          |
+| `games/`                   | Các game do factory làm, mỗi game một thư mục                                                |
+| `tools/factory`            | CLI `pnpm factory`                                                                           |
+| `bots/`, `skills/`         | Charter và quy trình cho đội bot                                                             |
+| `docs/`                    | Tài liệu sản phẩm, kỹ thuật, vận hành                                                        |

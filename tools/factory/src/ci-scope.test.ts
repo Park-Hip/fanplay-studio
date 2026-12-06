@@ -110,7 +110,9 @@ describe("classifyCiScope", () => {
   });
 
   it.each([
-    "templates/game-phaser/src/test-hooks.ts",
+    "templates/game-shell/src/main.ts",
+    "packages/playables-e2e/src/contract.ts",
+    "packages/playables-kit/src/test-hooks.ts",
     "packages/playables-kit/src/index.ts",
     "packages/readiness-check/src/index.ts",
     "tools/factory/src/cli.ts",

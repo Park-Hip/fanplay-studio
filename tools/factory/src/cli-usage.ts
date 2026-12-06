@@ -8,8 +8,6 @@ export const USAGE = `Fanplay game factory
   pnpm factory verify-stop <slug|template>     Cancel that target's run and wait for process cleanup
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
   pnpm factory preview <slug>                 Publish the verified build to the preview site
-  pnpm factory sync-contract <slug>           Copy the template's contract files into a game
-  pnpm factory check-contracts                Fail if any game's contract files differ from the template
   pnpm factory eval-gates                     Run the anti-cheating gate regression eval suite
   pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
                                               Resolve (or --run) E2E scope for a PR diff

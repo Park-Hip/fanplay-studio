@@ -1,10 +1,10 @@
-/** The empty brief a new game starts with. The Producer fills it in before building starts. */
+/** The empty brief a new game starts with. Chief fills it in before building starts. */
 export function blankBrief(title: string): string {
   return `# Brief: ${title}
 
 > Chief điền file này trước khi Builder bắt đầu.
 > Builder không tự bịa phần nào còn trống; hỏi lại Chief.
-> Ví dụ đã điền: \`templates/game-phaser/BRIEF.md\`.
+> Ví dụ đã điền: \`games/color-slide/BRIEF.md\` và \`games/tap-dot/BRIEF.md\`.
 
 ## Creator và kênh
 
@@ -21,15 +21,17 @@ export function blankBrief(title: string): string {
 
 **Core loop 30 giây:** TODO
 
+**Lưu game:** TODO: trường dữ liệu lưu qua \`kit.save\` và khi nào ghi.
+
 **Nối với kênh:** TODO: nhân vật, câu cửa miệng, video nào xuất hiện trong game; game dẫn về video nào.
 
 ## Tiêu chí nghiệm thu
 
 Mỗi dòng phải thành một test trong \`e2e/gameplay.spec.ts\` hoặc một mục kiểm tra bằng mắt có ảnh chụp.
 
-| # | Hành động | Kết quả mong đợi | Kiểm bằng |
-|-|-|-|-|
-| 1 | TODO | TODO | TODO |
+| # | Hành động | Kết quả mong đợi | Kiểm bằng | Kiểm được thế nào |
+|-|-|-|-|-|
+| 1 | TODO | TODO | TODO | TODO |
 
 ## Assets
 
