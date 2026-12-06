@@ -48,6 +48,8 @@ describe("buildDispatch", () => {
     expect(d?.message).toContain("theo skills/build-issue.md.\n");
     expect(d?.message).toContain("câu trả lời tự quay về Chief");
     expect(d?.message).toContain("không gọi close_thread");
+    expect(d?.message).not.toContain("Làm theo charter");
+    expect(d?.message).not.toContain("Đọc AGENTS.md");
     expect(d?.message).not.toMatch(/@\w/);
     expect(d?.done_when).toContain("`pnpm factory verify color-slide` PASS");
     expect(d?.done_when).toContain("gh pr merge --auto --squash");

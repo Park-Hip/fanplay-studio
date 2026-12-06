@@ -240,6 +240,8 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(mausbot.turnsStarted[0]?.mentions).toEqual([mausbot.bots.reviewer]);
     expect(mausbot.turnsStarted[0]?.text.startsWith("@Reviewer\n")).toBe(true);
     expect(mausbot.turnsStarted[0]?.text).not.toContain("@Chief");
+    expect(mausbot.turnsStarted[0]?.text).not.toContain("Làm theo charter");
+    expect(mausbot.turnsStarted[0]?.text).not.toContain("Đọc AGENTS.md");
 
     const second = await runTick("tap-dot", { stateDir, env: baseEnv() });
     expect(second.status).toBe("noop_same_key");

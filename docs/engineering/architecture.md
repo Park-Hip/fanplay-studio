@@ -17,23 +17,24 @@
 
 ## Những gì repo đã có
 
-Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/versions/v0.1/plan.md), [kế hoạch v0.2](../factory/versions/v0.2/plan.md) và [vận hành factory](../factory/operations.md)).
+Giai đoạn này, phần "điều phối agent" là đội bot chạy trên OpenMausBot cùng dịch vụ tất định `pnpm factory tick` (xem [bộ ADR](adr/README.md), [kế hoạch v0.3](../factory/versions/v0.3/plan.md) và [đội bot](../../bots/README.md)).
 Repo là "nhà máy": mọi thứ bot cần để làm ra một game đạt chuẩn, và mọi kiểm tra để biết game đã đạt chưa.
 Factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [`docs/product/`](../product/).
 
 ```
 fanplay-studio/
-├── AGENTS.md, CLAUDE.md         Luật chung cho mọi agent
-├── bots/                        Charter từng bot, dán vào MausBot
-├── skills/                      Quy trình lặp lại: tạo, chia issue, build, chờ CI, review, merge, ship, đóng gói
+├── AGENTS.md, CLAUDE.md         Luật chung một nguồn cho mọi agent
+├── bots/                        Charter từng bot (Chief, Builder, Reviewer)
+├── skills/                      Quy trình lặp lại: new-game, plan-issues, build-issue, wait-ci, review-pr, ship-game, package-game
 ├── packages/
-│   ├── playables-kit/           Lớp bọc YouTube Playables SDK
+│   ├── playables-kit/           Lớp bọc YouTube Playables SDK + test-hooks
+│   ├── playables-e2e/           Fake SDK, Playwright fixtures, contract E2E và monkey test
 │   └── readiness-check/         CLI playables-check: kiểm bản build theo yêu cầu chứng nhận
-├── templates/game-phaser/       Khung game Phaser 4 mà mọi game bắt đầu từ đó
-├── games/<slug>/                Mỗi game một thư mục, tự chứa (game đầu tiên: games/tap-dot/)
-├── tools/factory/               CLI pnpm factory: new, verify, package, preview, check-contracts, pr-body, pr-check, merge-pr, list
-├── deploy/vps/                  Script cài đặt VPS và Caddy cho trang chơi thử
-└── docs/                        Đề xuất sản phẩm, kỹ thuật, vận hành, case study và kế hoạch factory
+├── templates/game-shell/        Vỏ game Phaser 4 tối giản mà mọi game mới bắt đầu từ đó
+├── games/<slug>/                Mỗi game một thư mục, tự chứa (tap-dot, color-slide...)
+├── tools/factory/               CLI pnpm factory: new, verify, pr-policy, pr-body, pr-check, tick, next, package, preview, report, export-log
+├── deploy/                      Script cài đặt VPS, systemd timer fanplay-tick và GitHub Ruleset
+└── docs/                        Đề xuất sản phẩm, kỹ thuật, ADR và lịch sử các phiên bản factory
 ```
 
 ### Playables Kit (`packages/playables-kit`)

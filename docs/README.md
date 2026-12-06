@@ -29,8 +29,7 @@
   - [Sổ luật](factory/versions/rule-ledger.md): luật đang theo dõi, viết ở file nào, chặn bằng gì, và bị vượt ở lần chạy nào.
   - v0.1: [spec](factory/versions/v0.1/plan.md), [case study Tap Dot](factory/versions/v0.1/case-study-tap-dot.md), [phân tích Tap Dot](factory/versions/v0.1/analysis.md), [báo cáo số liệu](factory/versions/v0.1/report-tap-dot.md).
   - v0.2: [kế hoạch](factory/versions/v0.2/plan.md), [báo cáo số liệu](factory/versions/v0.2/report-color-slide.md), [phân tích Color Slide](factory/versions/v0.2/analysis.md).
-  - v0.3: [kế hoạch](factory/versions/v0.3/plan.md), [biên bản spike `playwright test --list`](factory/versions/v0.3/spike-playwright-list.md).
-- [Vận hành](factory/operations.md): cách đội bot làm game, theo phương pháp của Lauren Tan.
+  - v0.3: [kế hoạch](factory/versions/v0.3/plan.md), [biên bản spike `playwright test --list`](factory/versions/v0.3/spike-playwright-list.md), [biên bản spike MausBot](factory/versions/v0.3/spike-mausbot.md).
 - [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
 - Charter của bot: [`bots/`](../bots/README.md).
 - Quy trình lặp lại: [`skills/`](../skills/README.md).

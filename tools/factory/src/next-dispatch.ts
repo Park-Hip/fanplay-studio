@@ -72,7 +72,7 @@ export function buildDispatch(decision: NextDecision, mentions: Mentions): Dispa
     decision.action === "REVIEW_PR" || decision.action === "DIAGNOSE"
       ? mentions.reviewer
       : mentions.builder;
-  const intro = `Việc Chief giao qua \`pnpm factory next ${decision.slug}\` (Action: ${decision.action}). Làm theo charter của bạn và AGENTS.md.`;
+  const intro = `Việc Chief giao qua \`pnpm factory next ${decision.slug}\` (Action: ${decision.action}).`;
   const room = DISPATCH_LIMITS.message - intro.length - REPORT_RULE.length - 4;
   const handoff = fit(formatHandoff(decision, mentions, "dispatch"), room);
   const message = [intro, "", handoff, "", REPORT_RULE].join("\n");
