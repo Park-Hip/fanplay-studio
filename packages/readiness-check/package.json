@@ -12,8 +12,5 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
-  },
-  "dependencies": {
-    "tsx": "^4.23.15"
   }
 }

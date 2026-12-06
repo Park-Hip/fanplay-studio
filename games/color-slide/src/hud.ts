@@ -30,13 +30,14 @@ export class Hud {
   private readonly moves: Phaser.GameObjects.Text;
   private readonly result: Phaser.GameObjects.Text;
   private readonly detail: Phaser.GameObjects.Text;
+  private readonly scene: Phaser.Scene;
+  private readonly strings: Strings;
   private phase: Phase = "menu";
   private values: HudValues = { cleared: 0, total: 0, level: 1, moves: 0, par: 0, won: false };
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly strings: Strings,
-  ) {
+  constructor(scene: Phaser.Scene, strings: Strings) {
+    this.scene = scene;
+    this.strings = strings;
     const text = (color: string, weight = "700") =>
       scene.add
         .text(0, 0, "", { fontFamily: THEME.fontFamily, fontStyle: weight, color })

@@ -12,13 +12,11 @@ export type KitErrorCode =
 
 export class KitError extends Error {
   override readonly name = "KitError";
+  readonly code: KitErrorCode;
 
-  constructor(
-    readonly code: KitErrorCode,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
+  constructor(code: KitErrorCode, message: string, options?: { cause?: unknown }) {
     super(message, options);
+    this.code = code;
   }
 }
 
