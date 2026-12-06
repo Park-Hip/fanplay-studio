@@ -8,7 +8,7 @@ Game factory làm game YouTube Playables "may đo" cho creator, vận hành bở
 
 ## Bắt đầu
 
-Cần Node.js 22.12+ và pnpm 10 (`corepack enable`).
+Cần Node.js 24+ và pnpm 10 (`corepack enable`).
 
 ```sh
 pnpm install

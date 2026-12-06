@@ -1,6 +1,3 @@
 #!/usr/bin/env node
-// Runs the TypeScript CLI directly through tsx, so the package needs no build step.
-import { register } from "tsx/esm/api";
-
-register();
+// Node 24 strips TypeScript types natively, so the package needs no build step.
 await import("../src/cli.ts");
