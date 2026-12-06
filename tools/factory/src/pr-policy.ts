@@ -27,6 +27,7 @@ const defaultClient = (): PrPolicyClient => ({ api, apiPages, gh, repoName });
 
 export interface PrPolicyOptions {
   cwd?: string | undefined;
+  env?: NodeJS.ProcessEnv | undefined;
   eventName?: string | undefined;
   eventPath?: string | undefined;
   prNumber?: number | undefined;
@@ -218,17 +219,23 @@ async function inspectIssuePrGit(
 
 export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPolicyResult> {
   const cwd = options.cwd ?? ROOT;
+  const env = options.env ?? process.env;
   const client = options.client ?? defaultClient();
   const explicitTarget =
     options.prNumber !== undefined ||
     options.baseRef !== undefined ||
     options.headRef !== undefined;
-  const eventName = options.eventName ?? process.env.GITHUB_EVENT_NAME;
-  if (!explicitTarget && eventName !== undefined && eventName.trim() !== "pull_request") {
+  const eventName = options.eventName ?? env.GITHUB_EVENT_NAME;
+  if (
+    !explicitTarget &&
+    options.eventPath === undefined &&
+    eventName !== undefined &&
+    eventName.trim() !== "pull_request"
+  ) {
     return { status: "skipped", reason: `event "${eventName.trim()}" is not pull_request` };
   }
 
-  let repo = options.repo ?? process.env.GITHUB_REPOSITORY;
+  let repo = options.repo;
   let baseRef = options.baseRef;
   let headRef = options.headRef;
   let baseSha = options.baseSha;
@@ -239,7 +246,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   let headRepo = options.headRepo;
 
   if (options.prNumber !== undefined) {
-    repo ??= await client.repoName();
+    repo = repo ?? env.GITHUB_REPOSITORY ?? (await client.repoName());
     const pr = await client.api<ApiPull>(`repos/${repo}/pulls/${options.prNumber}`);
     baseRef ??= pr.base.ref;
     headRef ??= pr.head.ref;
@@ -251,11 +258,12 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     headRepo =
       options.headRepo !== undefined ? options.headRepo : (pr.head.repo?.full_name ?? null);
   } else {
-    const eventPath = options.eventPath ?? process.env.GITHUB_EVENT_PATH;
+    const eventPath = options.eventPath ?? (!explicitTarget ? env.GITHUB_EVENT_PATH : undefined);
     if (eventPath) {
-      const payload = JSON.parse(await readFile(eventPath, "utf8")) as EventPayload;
-      repo ??= payload.repository?.full_name;
+      const rawEvent = (await readFile(eventPath, "utf8")).replace(/^\uFEFF/, "");
+      const payload = JSON.parse(rawEvent) as EventPayload;
       const pr = payload.pull_request;
+      repo = repo ?? payload.repository?.full_name ?? pr?.base?.repo?.full_name;
       if (pr) {
         baseRef ??= pr.base?.ref;
         headRef ??= pr.head?.ref;
@@ -272,7 +280,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   }
 
   if (options.bodyFile !== undefined) {
-    body = await readFile(options.bodyFile, "utf8");
+    body = (await readFile(options.bodyFile, "utf8")).replace(/^\uFEFF/, "");
   }
   if (!baseRef) {
     throw new UsageError(
@@ -324,7 +332,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     }
   }
 
-  repo ??= await client.repoName();
+  repo = repo ?? env.GITHUB_REPOSITORY ?? (await client.repoName());
   const { issue, replacedTests } = parsePrBody(body ?? "", repo, slug, headSha);
   if (headRef !== `issue/${issue}-${slug}`) {
     throw new UsageError(`PR body must reference the issue in its branch name (${headRef}).`);

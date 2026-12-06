@@ -283,9 +283,17 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
       "utf8",
     );
 
+    vi.stubEnv("GITHUB_REPOSITORY", "Park-Hip/fanplay-studio");
     vi.stubEnv("GITHUB_EVENT_NAME", "pull_request");
     vi.stubEnv("GITHUB_EVENT_PATH", eventFile);
-    const res = await checkPrPolicy({ cwd: workDir });
+    const res = await checkPrPolicy({
+      cwd: workDir,
+      env: {
+        GITHUB_REPOSITORY: "Park-Hip/fanplay-studio",
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_EVENT_PATH: eventFile,
+      },
+    });
     expect(res).toEqual({
       status: "passed",
       kind: "issue",
