@@ -16,8 +16,10 @@ const STRINGS = {
   vi: {
     title: "Tap Dot",
     loading: "Ãƒâ€žÃ‚Âang tÃƒÂ¡Ã‚ÂºÃ‚Â£iÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦",
-    tapToPlay: "ChÃƒÂ¡Ã‚ÂºÃ‚Â¡m hoÃƒÂ¡Ã‚ÂºÃ‚Â·c bÃƒÂ¡Ã‚ÂºÃ‚Â¥m Ãƒâ€žÃ¢â‚¬ËœÃƒÂ¡Ã‚Â»Ã†â€™ chÃƒâ€ Ã‚Â¡i",
-    tapToPlayAgain: "ChÃƒÂ¡Ã‚ÂºÃ‚Â¡m hoÃƒÂ¡Ã‚ÂºÃ‚Â·c bÃƒÂ¡Ã‚ÂºÃ‚Â¥m Ãƒâ€žÃ¢â‚¬ËœÃƒÂ¡Ã‚Â»Ã†â€™ chÃƒâ€ Ã‚Â¡i lÃƒÂ¡Ã‚ÂºÃ‚Â¡i",
+    tapToPlay:
+      "ChÃƒÂ¡Ã‚ÂºÃ‚Â¡m hoÃƒÂ¡Ã‚ÂºÃ‚Â·c bÃƒÂ¡Ã‚ÂºÃ‚Â¥m Ãƒâ€žÃ¢â‚¬ËœÃƒÂ¡Ã‚Â»Ã†â€™ chÃƒâ€ Ã‚Â¡i",
+    tapToPlayAgain:
+      "ChÃƒÂ¡Ã‚ÂºÃ‚Â¡m hoÃƒÂ¡Ã‚ÂºÃ‚Â·c bÃƒÂ¡Ã‚ÂºÃ‚Â¥m Ãƒâ€žÃ¢â‚¬ËœÃƒÂ¡Ã‚Â»Ã†â€™ chÃƒâ€ Ã‚Â¡i lÃƒÂ¡Ã‚ÂºÃ‚Â¡i",
     best: (score: number) => `KÃƒÂ¡Ã‚Â»Ã‚Â· lÃƒÂ¡Ã‚Â»Ã‚Â¥c: ${score}`,
     score: (score: number) => `Ãƒâ€žÃ‚ÂiÃƒÂ¡Ã‚Â»Ã†â€™m: ${score}`,
     timeLeft: (seconds: number) => `${seconds}s`,
