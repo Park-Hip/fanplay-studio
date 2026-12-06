@@ -2,24 +2,41 @@ import {
   buildTimelineAndGaps,
   classifyPr,
   collectDiagnoses,
+  computeHandoffLatency,
+  computePausedOverlap,
   hasExplicitExtraMarker,
+  hasValidApprovalOnMergedSha,
   matchRunsToPr,
   minutesBetween,
   parseIssueDependencies,
   parseVerdicts,
   roundTenths,
+  sumTimeWindowsMinutes,
 } from "./report-timeline.ts";
 import type {
   CiSummary,
   FactoryReport,
   GameGitHubData,
   IssueMetric,
+  PauseWindow,
   PrKind,
   PrMetric,
   ReportSummary,
+  TurnWindow,
+  VerdictRecord,
 } from "./report-types.ts";
 
-export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "cost"> {
+export interface ComputeMetricsOptions {
+  rawTurnWindows?: readonly TurnWindow[] | undefined;
+  botActiveMinutes?: number | null | undefined;
+  pauseWindows?: readonly PauseWindow[] | undefined;
+}
+
+export function computeGameMetrics(
+  data: GameGitHubData,
+  options: ComputeMetricsOptions = {},
+): Omit<FactoryReport, "cost"> {
+  const pauseWindows = options.pauseWindows ?? [];
   const sortedIssues = [...data.issues].sort((a, b) => a.number - b.number);
   const sortedPrs = [...data.prs].sort((a, b) => a.number - b.number);
   const knownIssueNumbers = new Set(sortedIssues.map((i) => i.number));
@@ -44,30 +61,46 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
     }
   }
 
+  const verdictsByPr = new Map<number, VerdictRecord[]>();
   const issueFailedEarlierPr = new Set<number>();
   const prMetrics: PrMetric[] = sortedPrs.map((pr) => {
     const kind = prKindMap.get(pr.number) ?? "sync";
     const issueNumber = prIssueMap.get(pr.number) ?? null;
     const verdicts = parseVerdicts(pr.number, pr.comments, data.repo);
+    verdictsByPr.set(pr.number, verdicts);
     const runs = matchRunsToPr(pr, data.workflowRuns);
     const success = runs.filter((r) => r.conclusion === "success").length;
     const failure = runs.filter((r) => r.conclusion === "failure").length;
 
+    const nativeDecisions = (pr.reviews ?? [])
+      .filter((r) => {
+        const s = r.state.toUpperCase();
+        return s === "APPROVED" || s === "CHANGES_REQUESTED";
+      })
+      .sort(
+        (a, b) =>
+          Date.parse(a.submitted_at ?? "") - Date.parse(b.submitted_at ?? "") || a.id - b.id,
+      );
+
     let passedFirstReview: boolean | null = null;
-    if (kind === "issue" && verdicts.length > 0) {
+    if (kind === "issue" && (verdicts.length > 0 || nativeDecisions.length > 0)) {
       const hadPriorFail = issueNumber !== null && issueFailedEarlierPr.has(issueNumber);
-      passedFirstReview = !hadPriorFail && verdicts[0]?.status === "PASS";
-      if (verdicts.some((v) => v.status !== "PASS") && issueNumber !== null) {
-        issueFailedEarlierPr.add(issueNumber);
-      }
+      const firstIsPass =
+        verdicts.length > 0
+          ? verdicts[0]?.status === "PASS"
+          : nativeDecisions[0]?.state.toUpperCase() === "APPROVED";
+      passedFirstReview = !hadPriorFail && firstIsPass;
+      const anyFail =
+        verdicts.some((v) => v.status !== "PASS") ||
+        nativeDecisions.some((r) => r.state.toUpperCase() !== "APPROVED");
+      if (anyFail && issueNumber !== null) issueFailedEarlierPr.add(issueNumber);
     }
 
-    let mergedBeforeVerdict = false;
-    if (kind === "issue" && pr.merged && pr.merged_at) {
-      const firstPass = verdicts.find((v) => v.status === "PASS");
-      mergedBeforeVerdict =
-        firstPass === undefined || Date.parse(pr.merged_at) < Date.parse(firstPass.createdAt);
-    }
+    const adminBypass =
+      kind === "issue" &&
+      pr.merged &&
+      Boolean(pr.merged_at) &&
+      !hasValidApprovalOnMergedSha(pr, verdicts);
 
     return {
       number: pr.number,
@@ -80,6 +113,7 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
       mergedBy: pr.merged ? (pr.merged_by?.login ?? "unknown") : null,
       baseRef: pr.base.ref,
       headRef: pr.head.ref,
+      headSha: pr.head.sha,
       createdAt: pr.created_at,
       mergedAt: pr.merged_at,
       closedAt: pr.closed_at,
@@ -91,7 +125,8 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
       },
       verdicts,
       passedFirstReview,
-      mergedBeforeVerdict,
+      mergedBeforeVerdict: adminBypass,
+      adminBypass,
     };
   });
 
@@ -133,6 +168,7 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
     const isExtra =
       (Number.isFinite(firstWorkMilestoneMs) && createdMs > firstWorkMilestoneMs) ||
       hasExplicitExtraMarker(issue);
+    const endForPause = closedMs !== null ? Math.max(effectiveStartMs, closedMs) : effectiveStartMs;
 
     return {
       number: issue.number,
@@ -144,10 +180,8 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
       createdAt: new Date(createdMs).toISOString(),
       effectiveStartAt: new Date(effectiveStartMs).toISOString(),
       closedAt: issue.closed_at,
-      durationMinutes:
-        closedMs !== null
-          ? minutesBetween(effectiveStartMs, Math.max(effectiveStartMs, closedMs))
-          : null,
+      durationMinutes: closedMs !== null ? minutesBetween(effectiveStartMs, endForPause) : null,
+      pausedMinutes: computePausedOverlap(effectiveStartMs, endForPause, pauseWindows).minutes,
       prNumbers: linkedPrs.map((p) => p.number),
       reviewFailCount: linkedPrs.reduce(
         (sum, p) => sum + p.verdicts.filter((v) => v.status !== "PASS").length,
@@ -157,19 +191,30 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
     };
   });
 
-  const { events, idleGaps } = buildTimelineAndGaps(data, prKindMap);
-  const firstEvent = events[0];
-  const lastEvent = events.at(-1);
+  const { githubEvents, idleGaps } = buildTimelineAndGaps(data, prKindMap, {
+    turnWindows: options.rawTurnWindows,
+    pauseWindows,
+  });
+  const firstEvent = githubEvents[0];
+  const lastEvent = githubEvents.at(-1);
   const wallClockMinutes =
     firstEvent && lastEvent ? minutesBetween(firstEvent.ms, lastEvent.ms) : 0;
-  const longBreaks = idleGaps.filter((g) => g.isLongBreak);
-  const longBreakMinutes = roundTenths(longBreaks.reduce((s, g) => s + g.durationMinutes, 0));
-  const inSessionGaps = idleGaps.filter((g) => !g.isLongBreak);
+  const pauseOverlap =
+    firstEvent && lastEvent
+      ? computePausedOverlap(firstEvent.ms, lastEvent.ms, pauseWindows)
+      : { count: 0, ms: 0, minutes: 0 };
   const idleGapTotalMinutes = roundTenths(idleGaps.reduce((s, g) => s + g.durationMinutes, 0));
+  const botActiveMinutes =
+    options.botActiveMinutes !== undefined
+      ? options.botActiveMinutes
+      : options.rawTurnWindows !== undefined
+        ? sumTimeWindowsMinutes(options.rawTurnWindows)
+        : null;
 
   const reviewedPrs = prMetrics.filter((p) => p.kind === "issue" && p.passedFirstReview !== null);
   const firstPassApprovalCount = reviewedPrs.filter((p) => p.passedFirstReview === true).length;
   const reviewedPrCount = reviewedPrs.length;
+  const adminBypassCount = prMetrics.filter((p) => p.adminBypass).length;
 
   const ci: CiSummary = {
     totalRuns: data.workflowRuns.length,
@@ -194,9 +239,10 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
     firstEventAt: firstEvent?.at ?? null,
     lastEventAt: lastEvent?.at ?? null,
     wallClockMinutes,
-    activeMinutes: roundTenths(Math.max(0, wallClockMinutes - longBreakMinutes)),
-    longBreakCount: longBreaks.length,
-    longBreakMinutes,
+    activeMinutes: roundTenths(Math.max(0, wallClockMinutes - pauseOverlap.minutes)),
+    botActiveMinutes,
+    pauseCount: pauseOverlap.count,
+    pausedMinutes: pauseOverlap.minutes,
     totalIssues: issueMetrics.length,
     plannedIssues: issueMetrics.length - extraIssues,
     extraIssues,
@@ -209,12 +255,19 @@ export function computeGameMetrics(data: GameGitHubData): Omit<FactoryReport, "c
     firstPassApprovalCount,
     firstPassApprovalRate:
       reviewedPrCount > 0 ? roundTenths((firstPassApprovalCount / reviewedPrCount) * 100) : null,
-    mergedBeforeVerdictCount: prMetrics.filter((p) => p.mergedBeforeVerdict).length,
+    mergedBeforeVerdictCount: adminBypassCount,
+    adminBypassCount,
     diagnosisCount: diagnoses.length,
+    handoffLatency: computeHandoffLatency(
+      data,
+      prKindMap,
+      verdictsByPr,
+      diagnoses,
+      options.rawTurnWindows,
+      pauseWindows,
+    ),
     idleGapCount: idleGaps.length,
     idleGapTotalMinutes,
-    inSessionIdleGapCount: inSessionGaps.length,
-    inSessionIdleGapMinutes: roundTenths(inSessionGaps.reduce((s, g) => s + g.durationMinutes, 0)),
     longestIdleGapMinutes: idleGaps.reduce((max, g) => Math.max(max, g.durationMinutes), 0),
   };
 

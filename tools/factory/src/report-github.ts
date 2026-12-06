@@ -5,6 +5,7 @@ import type {
   RawReportCommit,
   RawReportIssue,
   RawReportPr,
+  RawReportReview,
   RawWorkflowRun,
 } from "./report-types.ts";
 import { assertSlug } from "./workspace.ts";
@@ -54,17 +55,12 @@ interface GhCommitItem {
   };
 }
 
-async function apiQueryPages<T>(endpointWithQuery: string): Promise<T[]> {
-  const pages = await api<T[][]>(`${endpointWithQuery}&per_page=100`, "--paginate", "--slurp");
-  return pages.flat();
-}
-
 function isGamePr(pr: GhPullSummary, slug: string): boolean {
   const gameBranch = `game/${slug}`;
   return pr.base.ref === gameBranch || (pr.head.ref === gameBranch && pr.base.ref === "main");
 }
 
-function shouldLoadPrCommits(pr: GhPullDetail, slug: string): boolean {
+function isIssuePr(pr: GhPullDetail, slug: string): boolean {
   return pr.base.ref === `game/${slug}` && !pr.head.ref.startsWith("sync/");
 }
 
@@ -75,18 +71,28 @@ function normalizeCommit(item: GhCommitItem): RawReportCommit | null {
   return { sha: item.sha, date, author };
 }
 
+async function fetchBranchWorkflowRuns(repo: string, branch: string): Promise<RawWorkflowRun[]> {
+  const pages = await api<{ workflow_runs: RawWorkflowRun[] }[]>(
+    `repos/${repo}/actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&per_page=100`,
+    "--paginate",
+    "--slurp",
+  );
+  return pages.flatMap((page) => page.workflow_runs);
+}
+
 export async function loadGameGitHubData(slug: string): Promise<GameGitHubData> {
   assertSlug(slug);
   const repo = await repoName();
+  const owner = repo.split("/")[0] ?? "";
+  const gameBranch = `game/${slug}`;
+  const shipHead = owner !== "" ? `${owner}:${gameBranch}` : gameBranch;
   const label = encodeURIComponent(`game:${slug}`);
 
-  const [rawIssues, rawPulls, runPages] = await Promise.all([
-    apiQueryPages<GhIssueItem>(`repos/${repo}/issues?labels=${label}&state=all`),
-    apiQueryPages<GhPullSummary>(`repos/${repo}/pulls?state=all`),
-    api<{ workflow_runs: RawWorkflowRun[] }[]>(
-      `repos/${repo}/actions/workflows/ci.yml/runs?per_page=100`,
-      "--paginate",
-      "--slurp",
+  const [rawIssues, gameBasePulls, shipPulls] = await Promise.all([
+    apiPages<GhIssueItem>(`repos/${repo}/issues?labels=${label}&state=all`),
+    apiPages<GhPullSummary>(`repos/${repo}/pulls?state=all&base=${encodeURIComponent(gameBranch)}`),
+    apiPages<GhPullSummary>(
+      `repos/${repo}/pulls?state=all&base=main&head=${encodeURIComponent(shipHead)}`,
     ),
   ]);
 
@@ -100,9 +106,11 @@ export async function loadGameGitHubData(slug: string): Promise<GameGitHubData> 
     })),
   );
 
-  const matchingPulls = rawPulls
-    .filter((pr) => isGamePr(pr, slug))
-    .sort((a, b) => a.number - b.number);
+  const uniquePullMap = new Map<number, GhPullSummary>();
+  for (const pr of [...gameBasePulls, ...shipPulls]) {
+    if (isGamePr(pr, slug)) uniquePullMap.set(pr.number, pr);
+  }
+  const matchingPulls = [...uniquePullMap.values()].sort((a, b) => a.number - b.number);
 
   const prs: RawReportPr[] = await Promise.all(
     matchingPulls.map(async (summary) => {
@@ -110,33 +118,34 @@ export async function loadGameGitHubData(slug: string): Promise<GameGitHubData> 
         api<GhPullDetail>(`repos/${repo}/pulls/${summary.number}`),
         apiPages<RawReportComment>(`repos/${repo}/issues/${summary.number}/comments`),
       ]);
-      const rawCommits = shouldLoadPrCommits(detail, slug)
-        ? await apiPages<GhCommitItem>(`repos/${repo}/pulls/${summary.number}/commits`)
-        : [];
+      const [rawCommits, reviews] = isIssuePr(detail, slug)
+        ? await Promise.all([
+            apiPages<GhCommitItem>(`repos/${repo}/pulls/${summary.number}/commits`),
+            apiPages<RawReportReview>(`repos/${repo}/pulls/${summary.number}/reviews`),
+          ])
+        : [[], []];
       const commits = rawCommits
         .map(normalizeCommit)
         .filter((commit): commit is RawReportCommit => commit !== null);
-      return { ...detail, commits, comments };
+      return { ...detail, commits, comments, reviews };
     }),
   );
 
-  const gameBranch = `game/${slug}`;
-  const prBranches = new Set<string>([gameBranch, ...prs.map((pr) => pr.head.ref)]);
-  const knownShas = new Set<string>();
-  for (const pr of prs) {
-    knownShas.add(pr.head.sha);
-    for (const commit of pr.commits) knownShas.add(commit.sha);
+  const branches = new Set<string>([
+    gameBranch,
+    ...prs.map((pr) => pr.head.ref),
+    ...issues.map((issue) => `issue/${issue.number}-${slug}`),
+  ]);
+  const runArrays = await Promise.all(
+    [...branches].map((branch) => fetchBranchWorkflowRuns(repo, branch)),
+  );
+  const runMap = new Map<number, RawWorkflowRun>();
+  for (const run of runArrays.flat()) {
+    runMap.set(run.id, run);
   }
-
-  const workflowRuns = runPages
-    .flatMap((page) => page.workflow_runs)
-    .filter(
-      (run) =>
-        prBranches.has(run.head_branch) ||
-        run.head_branch.endsWith(`-${slug}`) ||
-        knownShas.has(run.head_sha),
-    )
-    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+  const workflowRuns = [...runMap.values()].sort(
+    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id,
+  );
 
   return { repo, slug, issues, prs, workflowRuns };
 }

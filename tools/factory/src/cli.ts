@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { USAGE } from "./cli-usage.ts";
 import { checkContract, CONTRACT_FILES } from "./contract.ts";
+import { exportMausbotLogs } from "./export-log.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
 import { mergeGamePr } from "./merge-pr.ts";
@@ -48,6 +49,15 @@ async function main(): Promise<number> {
       "replaced-test": { type: "string", multiple: true },
       apply: { type: "boolean" },
       "mausbot-log": { type: "string" },
+      pause: { type: "string", multiple: true },
+      thread: { type: "string" },
+      "mausbot-dir": { type: "string" },
+      "out-dir": { type: "string" },
+      usage: { type: "string", multiple: true },
+      spans: { type: "string", multiple: true },
+      "messages-db": { type: "string" },
+      chat: { type: "string" },
+      operator: { type: "string", multiple: true },
       timeout: { type: "string" },
       interval: { type: "string" },
       json: { type: "boolean" },
@@ -220,10 +230,43 @@ async function main(): Promise<number> {
     }
     case "report": {
       if (target === undefined) {
-        throw new UsageError("Usage: pnpm factory report <slug> [--mausbot-log <path>] [--json]");
+        throw new UsageError(
+          'Usage: pnpm factory report <slug> [--mausbot-log <path>] [--pause "<start>..<end>"] [--json]',
+        );
       }
-      const result = await runReport(target, { mausbotLogPath: values["mausbot-log"] });
+      const result = await runReport(target, {
+        mausbotLogPath: values["mausbot-log"],
+        pauseSpecs: values.pause,
+      });
+      for (const warning of result.report.cost?.warnings ?? []) {
+        console.warn(`[factory report] WARNING: ${warning}`);
+      }
       console.log(values.json === true ? JSON.stringify(result.report, null, 2) : result.markdown);
+      return 0;
+    }
+    case "export-log": {
+      if (target === undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <dir>] [--out-dir <dir>] [--json]",
+        );
+      }
+      const exported = await exportMausbotLogs(target, {
+        threadId: values.thread,
+        mausbotDir: values["mausbot-dir"],
+        outDir: values["out-dir"] ?? values.output,
+        usagePaths: values.usage,
+        spansPaths: values.spans,
+        messagesDbPath: values["messages-db"],
+        chatPath: values.chat,
+        operatorNames: values.operator,
+      });
+      if (values.json === true) {
+        console.log(JSON.stringify(exported, null, 2));
+      } else {
+        console.log(
+          `Exported ${target} logs to ${path.relative(ROOT, exported.outDir) || exported.outDir} (${exported.usageTurns} turns, ${exported.spanRecords} spans, ${exported.chatEntries} chat items, ${exported.redactions} redactions).`,
+        );
+      }
       return 0;
     }
     case "next": {

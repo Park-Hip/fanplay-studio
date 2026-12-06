@@ -6,6 +6,16 @@ export interface RawReportComment {
   user: { login: string };
 }
 
+export interface RawReportReview {
+  id: number;
+  state: string;
+  body: string | null;
+  commit_id: string | null;
+  submitted_at: string | null;
+  html_url?: string | undefined;
+  user: { login: string } | null;
+}
+
 export interface RawReportIssue {
   number: number;
   title: string;
@@ -43,6 +53,7 @@ export interface RawReportPr {
   head: { ref: string; sha: string };
   commits: RawReportCommit[];
   comments: RawReportComment[];
+  reviews?: RawReportReview[] | undefined;
 }
 
 export interface RawWorkflowRun {
@@ -68,6 +79,20 @@ export interface GameGitHubData {
 
 export type VerdictStatus = "PASS" | "FAIL" | "BLOCKED";
 export type PrKind = "issue" | "sync" | "ship";
+export type PriceSource = "reported" | "estimated" | "fallback";
+
+export interface TimeWindow {
+  startMs: number;
+  endMs: number;
+}
+
+export interface TurnWindow extends TimeWindow {
+  bot: string;
+}
+
+export interface PauseWindow extends TimeWindow {
+  reason?: string | undefined;
+}
 
 export interface VerdictRecord {
   commentId: number;
@@ -101,6 +126,7 @@ export interface IssueMetric {
   effectiveStartAt: string;
   closedAt: string | null;
   durationMinutes: number | null;
+  pausedMinutes: number;
   prNumbers: number[];
   reviewFailCount: number;
   diagnosisCount: number;
@@ -117,6 +143,7 @@ export interface PrMetric {
   mergedBy: string | null;
   baseRef: string;
   headRef: string;
+  headSha: string;
   createdAt: string;
   mergedAt: string | null;
   closedAt: string | null;
@@ -124,6 +151,7 @@ export interface PrMetric {
   verdicts: VerdictRecord[];
   passedFirstReview: boolean | null;
   mergedBeforeVerdict: boolean;
+  adminBypass: boolean;
 }
 
 export interface IdleGap {
@@ -132,7 +160,14 @@ export interface IdleGap {
   fromEvent: string;
   toEvent: string;
   durationMinutes: number;
-  isLongBreak: boolean;
+}
+
+export interface HandoffLatencySummary {
+  source: "turn-starts" | "github-events";
+  sampleCount: number;
+  p50Seconds: number | null;
+  p95Seconds: number | null;
+  maxSeconds: number | null;
 }
 
 export interface CiSummary {
@@ -148,8 +183,9 @@ export interface ReportSummary {
   lastEventAt: string | null;
   wallClockMinutes: number;
   activeMinutes: number;
-  longBreakCount: number;
-  longBreakMinutes: number;
+  botActiveMinutes: number | null;
+  pauseCount: number;
+  pausedMinutes: number;
   totalIssues: number;
   plannedIssues: number;
   extraIssues: number;
@@ -160,11 +196,11 @@ export interface ReportSummary {
   firstPassApprovalCount: number;
   firstPassApprovalRate: number | null;
   mergedBeforeVerdictCount: number;
+  adminBypassCount: number;
   diagnosisCount: number;
+  handoffLatency: HandoffLatencySummary;
   idleGapCount: number;
   idleGapTotalMinutes: number;
-  inSessionIdleGapCount: number;
-  inSessionIdleGapMinutes: number;
   longestIdleGapMinutes: number;
 }
 
@@ -172,22 +208,39 @@ export interface CostAggregateRow {
   key: string;
   models: string[];
   turns: number;
-  inputTokens: number;
-  cacheReadTokens: number;
+  activeMinutes: number;
+  uncachedInputTokens: number;
+  cachedInputTokens: number;
   cacheCreationTokens: number;
+  totalInputTokens: number;
   outputTokens: number;
   costUsd: number;
+  reportedCostUsd: number;
+  estimatedCostUsd: number;
+  fallbackCostUsd: number;
+  priceSources: PriceSource[];
+  nullCostTurns: number;
   sharePercent: number;
 }
 
 export interface MausbotCostReport {
   logPath?: string | undefined;
   totalTurns: number;
-  inputTokens: number;
-  cacheReadTokens: number;
+  botActiveMinutes: number;
+  turnWindows: TimeWindow[];
+  rawTurnWindows: TurnWindow[];
+  uncachedInputTokens: number;
+  cachedInputTokens: number;
   cacheCreationTokens: number;
+  totalInputTokens: number;
   outputTokens: number;
   totalCostUsd: number;
+  reportedCostUsd: number;
+  estimatedCostUsd: number;
+  fallbackCostUsd: number;
+  priceSources: PriceSource[];
+  nullCostTurns: number;
+  warnings: string[];
   byBot: CostAggregateRow[];
   byPhase: CostAggregateRow[];
 }

@@ -21,7 +21,9 @@ export const USAGE = `Fanplay game factory
   pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
   pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]
                                                Wait for CI if running, print the next handoff and coordinate_bots dispatch
-  pnpm factory report <slug> [--mausbot-log <path>] [--json]
+  pnpm factory report <slug> [--mausbot-log <path>] [--pause "<start>..<end>"] [--json]
                                                Generate metrics and cost Markdown tables for a game
+  pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <dir>] [--out-dir <dir>] [--json]
+                                               Export and redact MausBot logs (usage.jsonl, spans.jsonl, chat.md)
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
