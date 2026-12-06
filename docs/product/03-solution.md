@@ -69,7 +69,7 @@ Ví dụ minh hoạ theo kiểu kênh (không phải kênh thật):
 - **Quy tắc độc bản:** mỗi game phải khác các game khác trong catalog về cơ chế, bố cục giao diện và asset cốt lõi.
   Bước originality check chạy trước khi nộp.
 
-Trong repo, Playables Kit là `packages/playables-kit`, khung game là `templates/game-phaser`, và đội bot làm vai trò code agent (xem [vận hành factory](../factory/operations.md)).
+Trong repo, Playables Kit là `packages/playables-kit`, khung game là `templates/game-shell`, và đội bot làm vai trò code agent (xem [đội bot factory](../../bots/README.md)).
 
 ## Module 4: QA và Compliance tự động
 

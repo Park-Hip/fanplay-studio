@@ -1,17 +1,16 @@
 # Skills
 
-Mỗi skill là một quy trình lặp lại, viết một lần để mọi bot làm giống nhau.
-Skill chỉ gọi lệnh `pnpm factory`, `git` hoặc `gh`, và mỗi bước đều in ra bằng chứng để kiểm.
-Dạy bot một skill bằng cách dán đường dẫn file vào chat: "làm theo skills/new-game.md cho slug cho-dem-rush".
+Mỗi skill là một quy trình từng bước viết một lần để mọi bot thực hiện nhất quán ([ADR-006](../docs/engineering/adr/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
+Luật chung của repo xem [`AGENTS.md`](../AGENTS.md); vai trò từng bot xem [`bots/`](../bots/README.md).
 
-| Skill                           | Ai dùng  | Kết quả                                                                                        |
-| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| [new-game](new-game.md)         | Chief    | Luồng `[<slug>] <Tên game>`, nhánh `game/<slug>` có `BRIEF.md` kèm checklist duyệt             |
-| [plan-issues](plan-issues.md)   | Chief    | 3-6 issue nhãn `game:<slug>` theo thứ tự (có mẫu riêng cho issue test chập chờn)               |
-| [build-issue](build-issue.md)   | Builder  | Một PR vào `game/<slug>` qua `pr-policy`, bật `gh pr merge --auto --squash`                    |
-| [wait-ci](wait-ci.md)           | Hệ thống | `pnpm factory tick` (timer 60s) đối soát GitHub, đóng issue đã gộp và giao việc qua API cục bộ |
-| [review-pr](review-pr.md)       | Reviewer | Review gốc `gh pr review --approve` / `--request-changes` trên đúng SHA, hoặc `DIAGNOSIS:`     |
-| [ship-game](ship-game.md)       | Chief    | Link chơi thử và PR `game/<slug>` vào `main` chờ người duyệt                                   |
-| [package-game](package-game.md) | Người    | File ZIP đúng bản đã PASS, để nộp lên Developer Portal                                         |
+| Skill                           | Ai dùng  | Đầu ra                                                                                    |
+| ------------------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| [new-game](new-game.md)         | Chief    | Luồng `[<slug>] <Tên game>`, nhánh `game/<slug>` có `BRIEF.md` 5 cột kèm checklist duyệt  |
+| [plan-issues](plan-issues.md)   | Chief    | 3–6 issue nhãn `game:<slug>` theo thứ tự phụ thuộc (có mẫu riêng cho test chập chờn)      |
+| [build-issue](build-issue.md)   | Builder  | PR vào `game/<slug>` qua `pr-policy`, đã full `verify` trên HEAD và bật auto-merge        |
+| [wait-ci](wait-ci.md)           | Hệ thống | `pnpm factory tick` (timer 60s) đối soát GitHub, đóng issue đã gộp và giao việc           |
+| [review-pr](review-pr.md)       | Reviewer | Review gốc `gh pr review --approve` / `--request-changes` trên `<sha>`, hoặc `DIAGNOSIS:` |
+| [ship-game](ship-game.md)       | Chief    | Link chơi thử và PR `game/<slug>` vào `main` chờ người duyệt                              |
+| [package-game](package-game.md) | Người    | Gói ZIP khớp `distHash` đã PASS để nộp lên Developer Portal                               |
 
-Khi một skill hay bị làm sai, sửa skill (hoặc thêm kiểm tra vào `pnpm factory`), đừng chỉ nhắc bot.
+Khi một bước hay bị làm sai, sửa skill hoặc khóa thêm kiểm tra trong `pnpm factory` / CI thay vì lặp lời nhắc ở nhiều file.

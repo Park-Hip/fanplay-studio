@@ -1,28 +1,26 @@
 # Dựng đội bot trên MausBot
 
-Hướng dẫn này dùng cho cả máy cá nhân (chạy thử) và VPS (bản cho mentor).
-Cài server trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); thiết kế tổng thể xem [spec v0.1](versions/v0.1/plan.md).
+Hướng dẫn này dùng cho cả máy cá nhân (chạy thử) và VPS.
+Cài đặt máy chủ và systemd timer trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); kiến trúc v0.3 xem [`docs/engineering/adr/README.md`](../engineering/adr/README.md) và [`docs/factory/versions/v0.3/plan.md`](versions/v0.3/plan.md).
 
-MausBot là ứng dụng chat mã nguồn mở (Apache 2.0) cho một đội agent AI.
-Mỗi bot chạy trên agent CLI đã cài và đăng nhập trên máy (Claude Code, Codex...), dùng gói đăng ký của chủ máy.
+MausBot (`openmausbot 0.1.195`) là ứng dụng chat mã nguồn mở (Apache 2.0) chạy trên các CLI agent cài sẵn (Claude Code, Codex, Command Code).
 Tài liệu chính thức: <https://docs.openmausbot.com/docs>.
 
 ## 1. Chuẩn bị máy
 
-- Node 24 trở lên, pnpm (qua `corepack enable`), Git, GitHub CLI `gh`.
-- Claude Code và Codex CLI đã đăng nhập: chạy `claude` và `codex login` một lần trong terminal.
-- Chạy `gh api user --jq .login` trong môi trường của từng bot để kiểm danh tính GitHub.
-  Builder và Chief có thể dùng `parkhip-bot` với quyền Write (không Admin).
-  Reviewer dùng tài khoản GitHub riêng có quyền comment issue và PR.
+- Node 24 trở lên, `pnpm` (`corepack enable`), Git, GitHub CLI `gh`.
+- Đã đăng nhập các agent CLI: `claude`, `codex login` và `cmd login` (bật thêm `cmd config set --scope user image-vision enabled`).
+- Tách hai tài khoản GitHub quyền Write (không Admin):
+  - `parkhip-bot`: dùng cho Chief và Builder.
+  - `parkhip-bot-junior`: dùng riêng cho Reviewer (Code Owner của `games/**` trong [`.github/CODEOWNERS`](../../.github/CODEOWNERS)).
 
 ## 2. Tạo ba worktree
 
-Mỗi bot làm trong một worktree riêng, nên bot không bao giờ đụng vào bản clone bạn đang dùng.
-Chạy ở thư mục gốc repo:
+Mỗi bot làm trong một worktree riêng, không đụng vào bản clone của người vận hành:
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium
+pnpm --filter @fanplay/playables-e2e exec playwright install chromium
 git fetch origin
 for w in chief builder review; do
   git worktree add --detach "../fanplay-worktrees/$w" origin/main
@@ -31,9 +29,7 @@ done
 git worktree list
 ```
 
-Đặt tên tác giả commit cho từng worktree.
-Email là email noreply của tài khoản `gh` đang đăng nhập, để GitHub gắn commit với đúng tài khoản đã push; tên cho biết bot nào viết.
-Không dùng danh tính của tài khoản khác như `github-actions[bot]`: commit như vậy không gắn được với ai, lịch sử mất dấu ai viết gì, và ruleset `Fanplay main review` đòi thêm một approval.
+Cấu hình tên tác giả commit cho từng worktree (dùng email noreply của tài khoản `gh` tương ứng, không dùng `github-actions[bot]`):
 
 ```sh
 git config extensions.worktreeConfig true
@@ -46,152 +42,57 @@ for w in chief builder review; do
 done
 ```
 
-Bằng chứng: trong mỗi worktree, `git config user.name` ra đúng tên bot và `git config user.email` ra email noreply của tài khoản `gh`.
-`git worktree list` có ba dòng `fanplay-worktrees/chief`, `builder`, `review`.
+## 3. Tạo đội bot, ghim model và khóa công cụ MCP
 
-## 3. Tạo bot và dán charter
+Có thể dùng `openmausbot team apply` để nạp thẳng charter từ đĩa hoặc mở **Bot settings → Instructions** dán nội dung khối `## Instructions` tương ứng (mỗi khi sửa `bots/*.md` phải nạp/dán lại vì MausBot lưu bản sao trong DB):
 
-Với mỗi bot: **New bot**, đặt tên đúng như bảng (group gọi nhau bằng tên), chọn engine và model, rồi mở **Bot settings → Instructions** để dán toàn bộ nội dung khối `## Instructions` tương ứng.
+| Bot      | Engine                            | Model                          | Instructions                                 | Working folder                             |
+| -------- | --------------------------------- | ------------------------------ | -------------------------------------------- | ------------------------------------------ |
+| Chief    | Claude Code (`claudeAgent`)       | `claude-sonnet-5-5`            | Khối `Instructions` trong `bots/chief.md`    | `<cha của repo>/fanplay-worktrees/chief`   |
+| Builder  | Command Code (`commandCodeAgent`) | `deepseek/deepseek-v4.1-flash` | Khối `Instructions` trong `bots/builder.md`  | `<cha của repo>/fanplay-worktrees/builder` |
+| Reviewer | Codex (`codex`)                   | `gpt-6.1-terra`                | Khối `Instructions` trong `bots/reviewer.md` | `<cha của repo>/fanplay-worktrees/review`  |
 
-| Bot      | Engine | Model      | Effort | Instructions                                 | Working folder                             |
-| -------- | ------ | ---------- | ------ | -------------------------------------------- | ------------------------------------------ |
-| Chief    | Claude | Opus 5.5   | high   | Khối "Instructions" trong `bots/chief.md`    | `<cha của repo>/fanplay-worktrees/chief`   |
-| Builder  | Codex  | GPT-6-Luna | medium | Khối "Instructions" trong `bots/builder.md`  | `<cha của repo>/fanplay-worktrees/builder` |
-| Reviewer | Claude | Sonnet 5.5 | medium | Khối "Instructions" trong `bots/reviewer.md` | `<cha của repo>/fanplay-worktrees/review`  |
+Thiết lập bắt buộc cho cả 3 bot trên VPS Ubuntu 24.04 (chi tiết lệnh ở [`deploy/vps/README.md`](../../deploy/vps/README.md) mục 5):
 
-Lưu ý quan trọng: MausBot lưu phần **Instructions** trong cơ sở dữ liệu riêng của ứng dụng, không tự đọc lại `bots/*.md` từ đĩa.
-Mỗi khi nâng cấp quy trình (ví dụ lên luồng v0.2) hoặc sửa bất kỳ file nào trong `bots/`, bạn **phải dán đè lại** khối `## Instructions` vào **Bot settings → Instructions** của từng bot (xem mục 7).
+- `computer: off`, `approval: full`.
+- Ghim rõ model Builder: `openmausbot set-model Builder --model commandCode/deepseek/deepseek-v4.1-flash`.
+- Khóa cứng `toolScope.deny: ["mcp:agents:close_thread", "mcp:agents:coordinate_bots"]` ở tầng máy chủ cho cả 3 bot.
 
-Chế độ duyệt:
+## 4. Group `"Factory"` và điều phối `pnpm factory tick`
 
-- Lần chạy thử đầu tiên: **Ask** cho cả ba, để đọc từng lệnh trước khi bot chạy.
-- Khi đã thấy bot làm đúng một issue trọn vẹn: chuyển **Auto**.
+1. Tạo group tên `Factory` gồm Chief, Builder, Reviewer; đặt Chief làm Chief of Staff.
+2. Dán khối luật chung trong [`bots/README.md`](../../bots/README.md) (mục `Nhóm chat "Factory"`) vào instructions của group.
+3. Ở v0.3, các bước giữa Builder và Reviewer không đi qua `coordinate_bots` của Chief nữa mà do dịch vụ `pnpm factory tick` (systemd timer 60 giây, xem [`skills/wait-ci.md`](../../skills/wait-ci.md) và [`deploy/vps/README.md`](../../deploy/vps/README.md) mục 6) gửi trực tiếp qua HTTP API loopback `http://127.0.0.1:8799`.
+4. Mỗi luồng (thread) của một game trong group `Factory` bắt buộc đặt tiêu đề mở đầu bằng `[<slug>] <Tên game>` để `tick` tự gắn kết đúng `threadId`.
 
-Bot dùng Claude đọc `CLAUDE.md`, file này nạp `AGENTS.md`; bot dùng Codex đọc `AGENTS.md` trực tiếp.
+## 5. Biến môi trường và GitHub Ruleset
 
-## 4. Group "Factory"
+| Biến                       | Mặc định                | Vai trò                                                                           |
+| -------------------------- | ----------------------- | --------------------------------------------------------------------------------- |
+| `OPENMAUSBOT_URL`          | `http://127.0.0.1:8799` | Endpoint loopback cục bộ của OpenMausBot cho `pnpm factory tick`                  |
+| `OPENMAUSBOT_TOKEN`        | _(rỗng trên loopback)_  | Bearer token nếu đặt `OMB_LOOPBACK_TRUST=service`                                 |
+| `FACTORY_CHANNEL`          | `Factory`               | Tên hoặc UUID của room chứa đội bot                                               |
+| `FACTORY_REVIEWER_LOGIN`   | _(bắt buộc)_            | Login GitHub riêng của Reviewer (`parkhip-bot-junior`, Code Owner của `games/**`) |
+| `FACTORY_CHIEF_MENTION`    | `@Chief`                | Mention của Chief trong room                                                      |
+| `FACTORY_BUILDER_MENTION`  | `@Builder`              | Mention của Builder trong room                                                    |
+| `FACTORY_REVIEWER_MENTION` | `@Reviewer`             | Mention của Reviewer trong room                                                   |
+| `FACTORY_PREVIEW_DIR`      | _(tùy chọn)_            | Thư mục trang chơi thử tĩnh cho `pnpm factory preview`                            |
+| `FACTORY_PREVIEW_URL`      | _(tùy chọn)_            | URL gốc của trang chơi thử                                                        |
 
-1. Tạo group gồm Chief, Builder, Reviewer.
-2. Đặt Chief làm Chief of Staff.
-3. Dán luật chung trong `bots/README.md` (mục `Nhóm chat "Factory"`) vào instructions của group.
+Cấu hình `allow_auto_merge` và GitHub Ruleset `Fanplay game CI` trên `game/*` xem [`deploy/github/README.md`](../../deploy/github/README.md).
 
-Trong group, bot khác chỉ đọc tin nhắn cuối của mỗi bot, nên mẫu bàn giao phải nằm trong tin nhắn cuối.
-Dừng một bot: `stop @Builder`; tiếp tục: `@Builder ...` hoặc `resume`.
+## 6. Giao game đầu tiên và đồng bộ khi sửa luật
 
-### Chief giao việc bằng `coordinate_bots`, không bằng @mention
-
-MausBot chỉ theo chuỗi @mention giữa các bot tối đa 3 lượt sau mỗi tin của người (`MAX_GROUP_HOPS = 3`, viết cứng trong OpenMausBot 0.1.195), rồi dừng mà không báo gì.
-Một issue cần 5 lượt bot (Chief → Builder → Chief → Reviewer → Chief merge), nên chuỗi @mention luôn kẹt ngay sau verdict của Reviewer.
-
-Vì vậy Chief giao từng bước bằng công cụ `coordinate_bots` của MausBot, với tham số do `pnpm factory next <slug>` dựng sẵn ở dòng `Giao việc`:
-
-- Brief được đăng vào group; Builder hoặc Reviewer chạy lượt của mình như một assignment của Chief.
-- Câu trả lời cuối của teammate tự quay về và đánh thức Chief trong cùng cuộc trò chuyện; Chief chạy lại `factory next` và giao bước tiếp.
-- Assignment được lưu bền (`runtime.db`): MausBot khởi động lại thì lượt dở của teammate chạy lại một lần, Chief vẫn chờ kết quả.
-- Giới hạn mặc định cho mỗi chuỗi việc: 24 lần giao và 48 lượt chạy tính từ lần có tiến triển gần nhất, tổng 300 lượt, dừng nếu 4 giờ không có tiến triển, và một lượt im lặng quá 20 phút bị coi là treo.
-  Một game 4 issue cần khoảng 20 đến 40 lượt.
-- `close_thread` không có `thread_id` sẽ đóng luồng group khi lượt kết thúc, và MausBot tự nhắc bot làm vậy khi "xong việc"; charter cấm mọi bot gọi nó trong group.
-
-Cơ chế chi tiết: [runtime-contract.md](https://github.com/milind-soni/OpenMausBot/blob/main/docs/runtime-contract.md) và [room-coordination.md](https://github.com/milind-soni/OpenMausBot/blob/main/docs/verification/room-coordination.md).
-
-Kiểm lần chạy đầu sau khi dán charter mới (một issue là đủ):
-
-| Kiểm                                            | Thấy được ở đâu                                                                  |
-| ----------------------------------------------- | -------------------------------------------------------------------------------- |
-| Chief gọi `coordinate_bots`, không gõ @mention  | Group hiện brief "Sent to Builder" (hoặc Reviewer) và chip lý do `<slug> ...`    |
-| Builder và Reviewer kết thúc bằng khối bàn giao | Câu trả lời cuối của họ trong group, không có `@Chief`                           |
-| Chief tự được đánh thức sau mỗi kết quả         | Chief chạy `pnpm factory next <slug>` mà không cần người nhắn                    |
-| Chuỗi đi qua merge sang issue kế tiếp           | PR được squash merge vào `game/<slug>`, issue đóng, Builder nhận issue tiếp theo |
-| Không bot nào đóng luồng group                  | Luồng game vẫn ở danh sách mặc định, không có ghi chú "closed"                   |
-
-## 5. Việc đầu tiên
-
-Gửi cho Chief trong group:
+Mở một luồng mới trong group `Factory` với tiêu đề `[<slug>] <Tên game>` và nhắn cho Chief:
 
 ```
 Làm game "<Tên game>", slug <slug>: <ý tưởng một câu>.
 Theo skills/new-game.md, gửi tôi BRIEF để duyệt trước khi chia issue.
 ```
 
-Chief gửi lại tóm tắt BRIEF (bảng tiêu chí có cột `Kiểm được thế nào`) kèm checklist duyệt BRIEF 5 câu.
-Sau khi bạn rà checklist và trả lời `"ok"`, Chief tự chạy tiếp: chia issue, gọi `pnpm factory next <slug>` để chờ CI và giao việc cho Builder / Reviewer bằng `coordinate_bots` (kể cả giao Reviewer chẩn đoán `DIAGNOSIS:` nếu kẹt), squash merge từng PR vào `game/<slug>`, và cuối cùng gửi link chơi thử cùng PR vào `main`.
-Bạn chỉ cần nhắn lại khi Chief hỏi hoặc báo `ESCALATE_HUMAN`.
+Sau khi bạn rà checklist 5 câu và trả lời `"ok"`, Chief chia issue rồi kết thúc lượt; timer `fanplay-tick` 60 giây tự điều phối trọn vòng Builder ↔ CI ↔ Reviewer auto-merge cho tới khi đánh thức Chief chạy `SHIP_GAME`.
 
-## 6. Biến môi trường cho `factory next` và bảo vệ nhánh
+Khi cập nhật công cụ/luật trên `main` giữa lúc đang có nhánh `game/<slug>` mở:
 
-Đặt các biến môi trường dưới đây trong môi trường chạy Chief (ví dụ file môi trường của dịch vụ MausBot hoặc profile shell khởi chạy Chief):
-
-| Biến                       | Mặc định     | Dùng ở lệnh | Ý nghĩa                                                                                                             |
-| -------------------------- | ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| `FACTORY_REVIEWER_LOGIN`   | _(bắt buộc)_ | `next`      | Login GitHub riêng của Reviewer (`parkhip-bot-junior`, Code Owner của `games/**`); nhận diện review và `DIAGNOSIS:` |
-| `FACTORY_CHIEF_MENTION`    | `@Chief`     | `next`      | Tên bot Chief trong group MausBot (có `@`); đặt đúng tên hiển thị nếu khác `@Chief`                                 |
-| `FACTORY_BUILDER_MENTION`  | `@Builder`   | `next`      | Tên bot Builder (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Builder`    |
-| `FACTORY_REVIEWER_MENTION` | `@Reviewer`  | `next`      | Tên bot Reviewer (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Reviewer`  |
-| `FACTORY_PREVIEW_DIR`      | _(tuỳ chọn)_ | `preview`   | Thư mục gốc của trang chơi thử tĩnh trên máy/VPS                                                                    |
-| `FACTORY_PREVIEW_URL`      | _(tuỳ chọn)_ | `preview`   | URL gốc của trang chơi thử để `preview` in dòng `Play: <url>`                                                       |
-
-Ví dụ cấu hình môi trường cho Chief:
-
-```sh
-export FACTORY_REVIEWER_LOGIN="parkhip-bot-junior"
-export FACTORY_CHIEF_MENTION="@Chief"
-export FACTORY_BUILDER_MENTION="@Builder"
-export FACTORY_REVIEWER_MENTION="@Reviewer"
-```
-
-Nếu trong MausBot bạn đặt tên bot khác mặc định (ví dụ `@Builder Luna`), chỉ cần sửa `FACTORY_*_MENTION` tương ứng: `pnpm factory next <slug>` sẽ tự điền đúng tên vào khối bàn giao và vào `bot_ids` của dòng `Giao việc` (ví dụ `["Builder Luna"]`), để Chief không bao giờ gõ lệch tên.
-
-Về tài khoản GitHub và ruleset (`deploy/github/`):
-
-- Chạy Reviewer với thông tin đăng nhập `gh` riêng (`parkhip-bot-junior`, quyền Write để làm Code Owner của `games/**`), vì worktree chỉ tách mã nguồn chứ cấu hình `gh` mặc định dùng chung trong cùng tài khoản hệ điều hành.
-- Bật `allow_auto_merge` trên repo và áp dụng `deploy/github/ruleset-game.json` cho `game/*` (bắt buộc 1 approval từ Code Owner, dismiss stale approvals khi push mới, required check `check`, admin chỉ bypass qua pull request).
-- Giữ ruleset `main` bắt buộc PR, CI và một approval, cùng ruleset riêng giới hạn quyền merge PR vào `main` cho người bảo trì.
-  Người bảo trì có thể tự duyệt PR do tài khoản máy mở, còn PR do người bảo trì mở cần một tài khoản GitHub khác duyệt.
-
-Sau khi cấu hình xong, kiểm tra trong worktree `chief` bằng `pnpm factory next <slug>` trên một nhánh game có sẵn.
-
-## 7. Cập nhật lên luồng v0.2 (dán lại charter và đồng bộ worktree)
-
-Mỗi khi repo cập nhật charter/skill hoặc nâng cấp từ v0.1 lên v0.2, thực hiện đủ 4 bước sau trước khi giao việc mới:
-
-1. Kéo `main` mới nhất và cập nhật cả ba worktree đang rảnh để có CLI `pnpm factory` mới nhất:
-
-   ```sh
-   git fetch origin
-   for w in chief builder review; do
-     git -C "../fanplay-worktrees/$w" switch --detach origin/main
-     (cd "../fanplay-worktrees/$w" && pnpm install)
-   done
-   ```
-
-2. Kiểm tra môi trường chạy Chief đã đặt đủ `FACTORY_REVIEWER_LOGIN`, `FACTORY_CHIEF_MENTION`, `FACTORY_BUILDER_MENTION`, `FACTORY_REVIEWER_MENTION`.
-3. Mở MausBot và **dán đè lại charter**:
-   - **Chief → Bot settings → Instructions:** dán toàn bộ khối `## Instructions` từ `bots/chief.md`.
-   - **Builder → Bot settings → Instructions:** dán toàn bộ khối `## Instructions` từ `bots/builder.md`.
-   - **Reviewer → Bot settings → Instructions:** dán toàn bộ khối `## Instructions` từ `bots/reviewer.md`.
-   - **Group "Factory" → Instructions:** dán lại khối luật chung từ `bots/README.md`.
-4. Nếu có nhánh `game/<slug>` đang làm dở từ trước khi cập nhật, hợp nhất `main` vào nhánh game theo mục 8 dưới đây để Builder/Reviewer cũng chạy trên phiên bản CLI và luật mới.
-
-## 8. Khi bot làm sai
-
-1. Ghi lại: bot nào, ở bước nào, bằng chứng gì.
-2. Hỏi: luật nào lẽ ra phải bắt lỗi này?
-   - Lỗi kỹ thuật tự phát hiện được: thêm luật lint, test contract, cổng `pr-policy` hoặc luật readiness.
-   - Hiểu sai vai: sửa charter trong `bots/` rồi dán đè lại vào **Bot settings → Instructions**.
-   - Làm sai quy trình: sửa skill trong `skills/`, hoặc thêm kiểm tra vào `pnpm factory`.
-3. Đưa bản sửa tới bot đang làm:
-   - Merge PR sửa luật vào `main`.
-   - Mở PR cập nhật mỗi nhánh `game/*` đang làm.
-     Bot đọc luật và chạy `pnpm factory` từ nhánh game, nên người bảo trì dùng merge commit để đưa lịch sử `main` vào nhánh game sau khi CI xanh.
-
-     ```sh
-     git fetch origin
-     git switch -c sync/<slug>-main origin/game/<slug>
-     git merge --no-ff origin/main -m "[<slug>] Merge main: <luật vừa sửa>"
-     git push -u origin sync/<slug>-main
-     gh pr create --base game/<slug> --head sync/<slug>-main --title "[<slug>] Cập nhật công cụ và luật factory" --body "Đồng bộ nhánh main vào nhánh game."
-     ```
-
-   - Worktree `chief`, `builder` và `review` đang rảnh: `git switch --detach origin/main` rồi `pnpm install`.
-   - Sửa charter thì dán lại khối `## Instructions` vào **Bot settings → Instructions** trong MausBot.
-4. Rồi mới sửa game.
+1. Cập nhật các worktree đang rảnh về `origin/main` + `pnpm install`, và nạp lại charter nếu có sửa `bots/*.md`.
+2. Mở PR `sync/<slug>-main` vào `game/<slug>` (`git merge --no-ff origin/main`) và dùng quyền pull-request bypass của người bảo trì để gộp khi CI `check` xanh.

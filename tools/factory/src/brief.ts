@@ -3,17 +3,17 @@ export function blankBrief(title: string): string {
   return `# Brief: ${title}
 
 > Chief điền file này trước khi Builder bắt đầu.
-> Builder không tự bịa phần nào còn trống; hỏi lại Chief.
-> Ví dụ đã điền: \`games/color-slide/BRIEF.md\` và \`games/tap-dot/BRIEF.md\`.
+> Builder không tự bịa phần nào còn trống; đăng \`BLOCKED:\` hỏi lại nếu thiếu.
+> Ví dụ 5 cột đã điền: \`games/color-slide/BRIEF.md\`.
 
 ## Creator và kênh
 
-| Mục | Nội dung |
-|-|-|
-| Kênh | TODO |
-| Channel DNA | TODO: link tới Channel DNA Card |
-| Khán giả | TODO: độ tuổi (13+), thiết bị chính |
-| Ngôn ngữ | Tiếng Anh (bắt buộc), tiếng Việt |
+| Mục         | Nội dung                            |
+| ----------- | ----------------------------------- |
+| Kênh        | TODO                                |
+| Channel DNA | TODO: link tới Channel DNA Card     |
+| Khán giả    | TODO: độ tuổi (13+), thiết bị chính |
+| Ngôn ngữ    | Tiếng Anh (bắt buộc), tiếng Việt    |
 
 ## Ý tưởng
 
@@ -29,15 +29,15 @@ export function blankBrief(title: string): string {
 
 Mỗi dòng phải thành một test trong \`e2e/gameplay.spec.ts\` hoặc một mục kiểm tra bằng mắt có ảnh chụp.
 
-| # | Hành động | Kết quả mong đợi | Kiểm bằng | Kiểm được thế nào |
-|-|-|-|-|-|
-| 1 | TODO | TODO | TODO | TODO |
+| #   | Hành động | Kết quả mong đợi | Kiểm bằng | Kiểm được thế nào |
+| --- | --------- | ---------------- | --------- | ----------------- |
+| 1   | TODO      | TODO             | TODO      | TODO              |
 
 ## Assets
 
 | File | Nguồn | Giấy phép |
-|-|-|-|
-| TODO | TODO | TODO |
+| ---- | ----- | --------- |
+| TODO | TODO  | TODO      |
 
 ## Ngoài phạm vi
 

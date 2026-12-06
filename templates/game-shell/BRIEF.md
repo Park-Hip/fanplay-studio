@@ -1,8 +1,8 @@
 # Brief: Game Shell
 
 > Chief điền file này trước khi Builder bắt đầu.
-> Builder không tự bịa phần nào còn trống; hỏi lại Chief.
-> Ví dụ đã điền: `games/color-slide/BRIEF.md` và `games/tap-dot/BRIEF.md`.
+> Builder không tự bịa phần nào còn trống; đăng `BLOCKED:` hỏi lại nếu thiếu.
+> Ví dụ 5 cột đã điền: `games/color-slide/BRIEF.md`.
 
 ## Creator và kênh
 
