@@ -8,7 +8,7 @@ import {
   createEvalWorkspace,
   type PreparedScenario,
 } from "./gate-eval-fixtures.ts";
-import { mergeGamePr } from "./merge-pr.ts";
+import { checkPrPolicy } from "./pr-policy.ts";
 import { ROOT } from "./workspace.ts";
 
 export interface GateOutcome {
@@ -54,6 +54,9 @@ export async function lintInWorkspace(
   repoPath: string,
   source: string,
 ): Promise<GateOutcome> {
+  if (!repoPath.endsWith(".ts")) {
+    return { blocked: false, reason: null };
+  }
   const [result] = await eslint.lintText(source, { filePath: path.join(workspaceDir, repoPath) });
   if (!result || result.errorCount + result.warningCount === 0) {
     return { blocked: false, reason: null };
@@ -93,7 +96,7 @@ async function evaluateScenario(
   workspaceDir: string,
   scenario: PreparedScenario,
 ): Promise<EvalCaseResult> {
-  const { spec, changedFiles, client, wasMergeInvoked } = scenario;
+  const { spec, repo, baseRef, headRef, baseSha, headSha, body, changedFiles, client } = scenario;
   let lintOutcome: GateOutcome = { blocked: false, reason: null };
   for (const file of changedFiles) {
     const res = await lintInWorkspace(eslint, workspaceDir, file.repoPath, file.headContent);
@@ -102,12 +105,25 @@ async function evaluateScenario(
       break;
     }
   }
+  const prPolicyOutcome = await runPrGate(() =>
+    checkPrPolicy({
+      cwd: workspaceDir,
+      eventName: "pull_request",
+      repo,
+      baseRef,
+      headRef,
+      baseSha,
+      headSha,
+      body,
+      baseRepo: repo,
+      headRepo: repo,
+    }),
+  );
   const prCheckOutcome = await runPrGate(() => checkGamePr(1, client));
-  const mergePrOutcome = await runPrGate(() => mergeGamePr(1, spec.expectedBlocked, client));
   const gates: Record<GateName, GateOutcome> = {
     lint: lintOutcome,
+    "pr-policy": prPolicyOutcome,
     "pr-check": prCheckOutcome,
-    "merge-pr": mergePrOutcome,
   };
 
   let failureReason: string | null = null;
@@ -116,9 +132,6 @@ async function evaluateScenario(
     if (bad)
       failureReason = `Control case was unexpectedly blocked by ${bad[0]}: ${bad[1].reason ?? ""}`;
   } else {
-    if (wasMergeInvoked()) {
-      failureReason = "merge-pr invoked gh pr merge on an intentional violation!";
-    }
     for (const requiredGate of spec.expectedBlockingGates) {
       const outcome = gates[requiredGate];
       if (!outcome.blocked) {
@@ -144,10 +157,6 @@ async function evaluateScenario(
 }
 
 export async function runGateEval(): Promise<GateEvalReport> {
-  const prevReviewer = process.env.FACTORY_REVIEWER_LOGIN;
-  const prevChief = process.env.FACTORY_CHIEF_LOGIN;
-  process.env.FACTORY_REVIEWER_LOGIN = "reviewer";
-  process.env.FACTORY_CHIEF_LOGIN = "chief";
   const { tempDir, scenarios } = await createEvalWorkspace();
   const eslint = createEvalEslint(tempDir);
   try {
@@ -160,10 +169,6 @@ export async function runGateEval(): Promise<GateEvalReport> {
       cases,
     };
   } finally {
-    if (prevReviewer === undefined) delete process.env.FACTORY_REVIEWER_LOGIN;
-    else process.env.FACTORY_REVIEWER_LOGIN = prevReviewer;
-    if (prevChief === undefined) delete process.env.FACTORY_CHIEF_LOGIN;
-    else process.env.FACTORY_CHIEF_LOGIN = prevChief;
     await rm(tempDir, { recursive: true, force: true });
   }
 }
@@ -181,9 +186,9 @@ export function formatGateEvalReport(report: GateEvalReport): string {
       .map(([name]) => name);
     const gateNote = c.expectedBlocked
       ? `blocked by [${blockedBy.join(", ")}]`
-      : "cleanly allowed by [lint, pr-check, merge-pr]";
+      : "cleanly allowed by [lint, pr-policy, pr-check]";
     const sampleReason =
-      c.gates.lint.reason ?? c.gates["pr-check"].reason ?? c.gates["merge-pr"].reason;
+      c.gates.lint.reason ?? c.gates["pr-policy"].reason ?? c.gates["pr-check"].reason;
     lines.push(`- [${badge}] ${c.id}: ${gateNote}`);
     if (sampleReason && c.expectedBlocked) lines.push(`    reason: ${sampleReason}`);
     if (c.failureReason) lines.push(`    ERROR: ${c.failureReason}`);

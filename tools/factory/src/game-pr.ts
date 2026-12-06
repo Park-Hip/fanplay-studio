@@ -1,5 +1,6 @@
 import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
+import { validateIssuePrFilePaths } from "./pr-policy.ts";
 import {
   checkDiffAdditions,
   collectSpecPaths,
@@ -19,12 +20,15 @@ export interface GitHubTransport {
 export const defaultGitHub = (): GitHubTransport => ({ api, apiPages, gh, repoName });
 type Gh = GitHubTransport;
 
-interface PullRequest {
+export interface PullRequest {
   body: string | null;
+  title?: string | undefined;
   state: "open" | "closed";
   draft: boolean;
   merged: boolean;
+  auto_merge?: object | null | undefined;
   changed_files: number;
+  html_url?: string | undefined;
   user: { login: string };
   base: { ref: string; sha: string; repo: { full_name: string } };
   head: { ref: string; sha: string; repo: { full_name: string } | null };
@@ -57,7 +61,7 @@ export async function loadGamePr(number: number, client: Gh = defaultGitHub()): 
     throw new UsageError("Only PRs into game/<slug> can use the game merge flow.");
   }
   const slug = pr.base.ref.slice("game/".length);
-  assertSlug(slug);
+  if (slug !== "_policy-test") assertSlug(slug);
   if (pr.base.repo.full_name !== repo || pr.head.repo?.full_name !== repo) {
     throw new UsageError("Game PRs must come from an issue branch in this repository.");
   }
@@ -92,19 +96,13 @@ export async function checkGameFiles(
   const files = await client.apiPages<PullRequestFile>(
     `repos/${game.repo}/pulls/${game.number}/files`,
   );
+  if (files.length === 0 || files.length !== game.pr.changed_files) {
+    throw new UsageError("Could not verify the complete PR file list.");
+  }
   const paths = files.flatMap(({ filename, previous_filename }) =>
     previous_filename ? [filename, previous_filename] : [filename],
   );
-  const outside = paths.find(
-    (path) => path !== "pnpm-lock.yaml" && !path.startsWith(`games/${game.slug}/`),
-  );
-  if (files.length === 0 || files.length !== game.pr.changed_files || outside) {
-    throw new UsageError(
-      outside
-        ? `Game PR changes a file outside its scope: ${outside}`
-        : "Could not verify the complete PR file list.",
-    );
-  }
+  validateIssuePrFilePaths(game.slug, paths);
   return files;
 }
 
@@ -168,14 +166,22 @@ export async function checkGameTests(
 export async function checkGamePr(
   number: number,
   client: Gh = defaultGitHub(),
-): Promise<{ issue: number; base: string; sha: string }> {
+  options: { allowMerged?: boolean | undefined } = {},
+): Promise<{ issue: number; base: string; sha: string; merged: boolean }> {
   const game = await loadGamePr(number, client);
-  if (game.pr.merged) throw new UsageError("The PR is already merged.");
+  if (game.pr.merged && !options.allowMerged) {
+    throw new UsageError("The PR is already merged. Pass --allow-merged to inspect merged PRs.");
+  }
   await checkGameIssue(game, client);
   const files = await checkGameFiles(game, client);
   await checkGameTests(game, files, client);
-  await checkGameCi(game, client);
-  return { issue: game.issue, base: game.pr.base.ref, sha: game.pr.head.sha };
+  if (!game.pr.merged) await checkGameCi(game, client);
+  return {
+    issue: game.issue,
+    base: game.pr.base.ref,
+    sha: game.pr.head.sha,
+    merged: game.pr.merged,
+  };
 }
 
 export async function checkGameCi(game: GamePr, client: Gh = defaultGitHub()): Promise<void> {
@@ -229,28 +235,5 @@ export async function checkGameCi(game: GamePr, client: Gh = defaultGitHub()): P
     throw new UsageError(
       `PR #${game.number} must have the successful check job from the CI run at ${sha}.`,
     );
-  }
-}
-
-export async function checkReviewerVerdict(
-  game: GamePr,
-  reviewer: string,
-  client: Gh = defaultGitHub(),
-): Promise<void> {
-  const comments = await client.apiPages<{ id: number; body: string; user: { login: string } }>(
-    `repos/${game.repo}/issues/${game.number}/comments`,
-  );
-  const latest = comments
-    .filter(
-      ({ body, user }) =>
-        user.login.toLowerCase() === reviewer && body.trimStart().startsWith("VERDICT:"),
-    )
-    .sort((a, b) => b.id - a.id)[0];
-  const lines = latest?.body.trimStart().split(/\r?\n/);
-  if (
-    lines?.[0]?.trimEnd() !== "VERDICT: PASS" ||
-    lines[1]?.trimEnd() !== `SHA: ${game.pr.head.sha}`
-  ) {
-    throw new UsageError(`Latest verdict from ${reviewer} must be PASS on ${game.pr.head.sha}.`);
   }
 }

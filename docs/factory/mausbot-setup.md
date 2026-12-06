@@ -117,25 +117,23 @@ Chief gửi lại tóm tắt BRIEF (bảng tiêu chí có cột `Kiểm được
 Sau khi bạn rà checklist và trả lời `"ok"`, Chief tự chạy tiếp: chia issue, gọi `pnpm factory next <slug>` để chờ CI và giao việc cho Builder / Reviewer bằng `coordinate_bots` (kể cả giao Reviewer chẩn đoán `DIAGNOSIS:` nếu kẹt), squash merge từng PR vào `game/<slug>`, và cuối cùng gửi link chơi thử cùng PR vào `main`.
 Bạn chỉ cần nhắn lại khi Chief hỏi hoặc báo `ESCALATE_HUMAN`.
 
-## 6. Biến môi trường cho `factory next`, `merge-pr` và bảo vệ nhánh
+## 6. Biến môi trường cho `factory next` và bảo vệ nhánh
 
 Đặt các biến môi trường dưới đây trong môi trường chạy Chief (ví dụ file môi trường của dịch vụ MausBot hoặc profile shell khởi chạy Chief):
 
-| Biến                       | Mặc định     | Dùng ở lệnh        | Ý nghĩa                                                                                                            |
-| -------------------------- | ------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `FACTORY_CHIEF_LOGIN`      | _(bắt buộc)_ | `merge-pr --apply` | Login GitHub của Chief (quyền Write, không Admin, khác `FACTORY_REVIEWER_LOGIN`)                                   |
-| `FACTORY_REVIEWER_LOGIN`   | _(bắt buộc)_ | `merge-pr`, `next` | Login GitHub riêng của Reviewer (khác tác giả PR); dùng để nhận diện comment `VERDICT:` và `DIAGNOSIS:` hợp lệ     |
-| `FACTORY_CHIEF_MENTION`    | `@Chief`     | `next`             | Tên bot Chief trong group MausBot (có `@`); đặt đúng tên hiển thị nếu khác `@Chief`                                |
-| `FACTORY_BUILDER_MENTION`  | `@Builder`   | `next`             | Tên bot Builder (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Builder`   |
-| `FACTORY_REVIEWER_MENTION` | `@Reviewer`  | `next`             | Tên bot Reviewer (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Reviewer` |
-| `FACTORY_PREVIEW_DIR`      | _(tuỳ chọn)_ | `preview`          | Thư mục gốc của trang chơi thử tĩnh trên máy/VPS                                                                   |
-| `FACTORY_PREVIEW_URL`      | _(tuỳ chọn)_ | `preview`          | URL gốc của trang chơi thử để `preview` in dòng `Play: <url>`                                                      |
+| Biến                       | Mặc định     | Dùng ở lệnh | Ý nghĩa                                                                                                             |
+| -------------------------- | ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `FACTORY_REVIEWER_LOGIN`   | _(bắt buộc)_ | `next`      | Login GitHub riêng của Reviewer (`parkhip-bot-junior`, Code Owner của `games/**`); nhận diện review và `DIAGNOSIS:` |
+| `FACTORY_CHIEF_MENTION`    | `@Chief`     | `next`      | Tên bot Chief trong group MausBot (có `@`); đặt đúng tên hiển thị nếu khác `@Chief`                                 |
+| `FACTORY_BUILDER_MENTION`  | `@Builder`   | `next`      | Tên bot Builder (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Builder`    |
+| `FACTORY_REVIEWER_MENTION` | `@Reviewer`  | `next`      | Tên bot Reviewer (có `@`); `next` bỏ `@` để lấy `bot_ids` cho `coordinate_bots`; đặt đúng tên nếu khác `@Reviewer`  |
+| `FACTORY_PREVIEW_DIR`      | _(tuỳ chọn)_ | `preview`   | Thư mục gốc của trang chơi thử tĩnh trên máy/VPS                                                                    |
+| `FACTORY_PREVIEW_URL`      | _(tuỳ chọn)_ | `preview`   | URL gốc của trang chơi thử để `preview` in dòng `Play: <url>`                                                       |
 
 Ví dụ cấu hình môi trường cho Chief:
 
 ```sh
-export FACTORY_CHIEF_LOGIN="parkhip-bot"
-export FACTORY_REVIEWER_LOGIN="fanplay-reviewer"
+export FACTORY_REVIEWER_LOGIN="parkhip-bot-junior"
 export FACTORY_CHIEF_MENTION="@Chief"
 export FACTORY_BUILDER_MENTION="@Builder"
 export FACTORY_REVIEWER_MENTION="@Reviewer"
@@ -143,15 +141,14 @@ export FACTORY_REVIEWER_MENTION="@Reviewer"
 
 Nếu trong MausBot bạn đặt tên bot khác mặc định (ví dụ `@Builder Luna`), chỉ cần sửa `FACTORY_*_MENTION` tương ứng: `pnpm factory next <slug>` sẽ tự điền đúng tên vào khối bàn giao và vào `bot_ids` của dòng `Giao việc` (ví dụ `["Builder Luna"]`), để Chief không bao giờ gõ lệch tên.
 
-Về tài khoản GitHub và ruleset:
+Về tài khoản GitHub và ruleset (`deploy/github/`):
 
-- Chạy Reviewer với thông tin đăng nhập `gh` riêng (chẳng hạn `GH_CONFIG_DIR` riêng cho môi trường Reviewer hoặc tài khoản hệ điều hành riêng), vì worktree chỉ tách mã nguồn chứ cấu hình `gh` mặc định dùng chung trong cùng tài khoản hệ điều hành.
-- GitHub phải ghi đúng `FACTORY_REVIEWER_LOGIN` trên comment `VERDICT:` / `DIAGNOSIS:` và đúng `FACTORY_CHIEF_LOGIN` khi gọi `gh api user` từ Chief.
-- Kiểm ruleset `game/*` yêu cầu check `check` từ GitHub Actions và yêu cầu cập nhật theo base mới nhất (cho phép tạo nhánh game mới trước khi có CI để Chief khởi tạo game).
+- Chạy Reviewer với thông tin đăng nhập `gh` riêng (`parkhip-bot-junior`, quyền Write để làm Code Owner của `games/**`), vì worktree chỉ tách mã nguồn chứ cấu hình `gh` mặc định dùng chung trong cùng tài khoản hệ điều hành.
+- Bật `allow_auto_merge` trên repo và áp dụng `deploy/github/ruleset-game.json` cho `game/*` (bắt buộc 1 approval từ Code Owner, dismiss stale approvals khi push mới, required check `check`, admin chỉ bypass qua pull request).
 - Giữ ruleset `main` bắt buộc PR, CI và một approval, cùng ruleset riêng giới hạn quyền merge PR vào `main` cho người bảo trì.
   Người bảo trì có thể tự duyệt PR do tài khoản máy mở, còn PR do người bảo trì mở cần một tài khoản GitHub khác duyệt.
 
-Sau khi cấu hình xong, kiểm tra trong worktree `chief`: chạy thử `pnpm factory next <slug>` trên một nhánh game có sẵn và `pnpm factory merge-pr <pr>` (chưa có `--apply`) trên PR thử đã có verdict; chạy thêm với `--apply` từ Chief khi muốn thực hiện squash merge thật và đóng issue.
+Sau khi cấu hình xong, kiểm tra trong worktree `chief` bằng `pnpm factory next <slug>` trên một nhánh game có sẵn.
 
 ## 7. Cập nhật lên luồng v0.2 (dán lại charter và đồng bộ worktree)
 
@@ -167,7 +164,7 @@ Mỗi khi repo cập nhật charter/skill hoặc nâng cấp từ v0.1 lên v0.2
    done
    ```
 
-2. Kiểm tra môi trường chạy Chief đã đặt đủ `FACTORY_CHIEF_LOGIN`, `FACTORY_REVIEWER_LOGIN`, `FACTORY_CHIEF_MENTION`, `FACTORY_BUILDER_MENTION`, `FACTORY_REVIEWER_MENTION`.
+2. Kiểm tra môi trường chạy Chief đã đặt đủ `FACTORY_REVIEWER_LOGIN`, `FACTORY_CHIEF_MENTION`, `FACTORY_BUILDER_MENTION`, `FACTORY_REVIEWER_MENTION`.
 3. Mở MausBot và **dán đè lại charter**:
    - **Chief → Bot settings → Instructions:** dán toàn bộ khối `## Instructions` từ `bots/chief.md`.
    - **Builder → Bot settings → Instructions:** dán toàn bộ khối `## Instructions` từ `bots/builder.md`.
@@ -179,7 +176,7 @@ Mỗi khi repo cập nhật charter/skill hoặc nâng cấp từ v0.1 lên v0.2
 
 1. Ghi lại: bot nào, ở bước nào, bằng chứng gì.
 2. Hỏi: luật nào lẽ ra phải bắt lỗi này?
-   - Lỗi kỹ thuật tự phát hiện được: thêm luật lint, test contract, cổng `pr-check`/`merge-pr` hoặc luật readiness.
+   - Lỗi kỹ thuật tự phát hiện được: thêm luật lint, test contract, cổng `pr-policy` hoặc luật readiness.
    - Hiểu sai vai: sửa charter trong `bots/` rồi dán đè lại vào **Bot settings → Instructions**.
    - Làm sai quy trình: sửa skill trong `skills/`, hoặc thêm kiểm tra vào `pnpm factory`.
 3. Đưa bản sửa tới bot đang làm:

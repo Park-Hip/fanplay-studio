@@ -4,6 +4,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main, master]
 
@@ -43,6 +44,9 @@ jobs:
       - run: pnpm test
       # Bots may not edit the files that define how a game is checked (AGENTS.md rule 3).
       - run: pnpm factory check-contracts
+      - name: Check game PR policy
+        if: ${{ github.event_name == 'pull_request' }}
+        run: pnpm factory pr-policy
       - run: pnpm build
       - run: pnpm readiness
 

@@ -13,10 +13,11 @@ export const USAGE = `Fanplay game factory
   pnpm factory eval-gates                     Run the anti-cheating gate regression eval suite
   pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
                                               Resolve (or --run) E2E scope for a PR diff
+  pnpm factory pr-policy [--pr <n>]            Check game PR policy via git diff (runs inside CI check)
   pnpm factory list                           Games, status and last verdict
-  pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>
-  pnpm factory pr-check <pr>                   Check game PR metadata, scope, test gate and CI for Reviewer
-  pnpm factory merge-pr <pr> [--apply]         Check a game PR and optionally merge it and close the issue
+  pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] [--output <file> | --stdout]
+                                              Generate PR body into games/<slug>/.factory/pr-body.md by default
+  pnpm factory pr-check <pr> [--allow-merged]  Check game PR metadata, scope, test gate and CI for Reviewer
   pnpm factory next <slug> [--timeout <sec>] [--interval <sec>] [--json]
                                                Wait for CI if running, print the next handoff and coordinate_bots dispatch
   pnpm factory report <slug> [--mausbot-log <path>] [--pause "<start>..<end>"] [--json]

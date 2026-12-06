@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { api, apiPages, gh, repoName } from "./github.ts";
-import type { RawComment } from "./next-state.ts";
+import type { RawComment, RawReview } from "./next-state.ts";
 
 export const REPO = "owner/fanplay";
 export const BASE_SHA = "b".repeat(40);
@@ -27,28 +27,46 @@ Verify ${slug}: PASS
   return extra ? `${base}\n\n${extra}` : base;
 }
 
-export function verdictComment(
-  result: "PASS" | "FAIL" | "BLOCKED",
-  sha: string,
-  id: number,
+export function reviewItem(
+  state: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "DISMISSED",
+  commitId: string | null,
+  order: number,
   login = "reviewer",
-): RawComment {
+): RawReview {
   return {
-    id,
-    created_at: new Date(1_700_000_000_000 + id * 60_000).toISOString(),
-    html_url: `https://github.com/${REPO}/pull/11#issuecomment-${id}`,
+    id: 500 + order,
+    state,
+    body: `SHA: ${commitId ?? "none"}\nChi tiết review #${order}.`,
+    commit_id: commitId,
+    submitted_at: new Date(1_700_000_000_000 + order * 60_000).toISOString(),
+    html_url: `https://github.com/${REPO}/pull/11#pullrequestreview-${500 + order}`,
     user: { login },
-    body: `VERDICT: ${result}\nSHA: ${sha}\nChi tiết kiểm tra #${id}.`,
   };
 }
 
-export function diagnosisComment(id: number, login = "reviewer"): RawComment {
+export function diagnosisComment(order: number, login = "reviewer"): RawComment {
   return {
-    id,
-    created_at: new Date(1_700_000_000_000 + id * 60_000).toISOString(),
-    html_url: `https://github.com/${REPO}/issues/5#issuecomment-${id}`,
+    id: order,
+    created_at: new Date(1_700_000_000_000 + order * 60_000).toISOString(),
+    html_url: `https://github.com/${REPO}/issues/5#issuecomment-${order}`,
     user: { login },
     body: `DIAGNOSIS: Nguyên nhân gốc ở bộ đếm thời gian.\nCách tái hiện: chạy song song 4 worker.`,
+  };
+}
+
+export function blockedComment(
+  order: number,
+  options: { login?: string; sha?: string; target?: "pr" | "issue"; summary?: string } = {},
+): RawComment {
+  const login = options.login ?? "builder";
+  const pathPart = options.target === "issue" ? "issues/5" : "pull/11";
+  const shaLine = options.sha ? `\nSHA: ${options.sha}` : "";
+  return {
+    id: order,
+    created_at: new Date(1_700_000_000_000 + order * 60_000).toISOString(),
+    html_url: `https://github.com/${REPO}/${pathPart}#issuecomment-${order}`,
+    user: { login },
+    body: `BLOCKED: ${options.summary ?? "Hai lần sửa liên tiếp vẫn lỗi E2E"}${shaLine}`,
   };
 }
 
@@ -56,9 +74,18 @@ export function ciRun(
   status: string,
   conclusion: string | null,
   sha = HEAD_SHA,
+  order = 1,
   branch = "issue/5-tap-dot",
 ) {
-  return { id: 77, status, conclusion, head_sha: sha, head_branch: branch, html_url: RUN_URL };
+  return {
+    id: 70 + order,
+    status,
+    conclusion,
+    head_sha: sha,
+    head_branch: branch,
+    updated_at: new Date(1_700_000_000_000 + order * 60_000).toISOString(),
+    html_url: RUN_URL,
+  };
 }
 
 const DEFAULT_BASE_SPEC = 'test("shows the menu", async () => {});\n';
@@ -82,20 +109,20 @@ export interface MockGithubConfig {
     body?: string | null;
   }[];
   openPrNumbers?: number[];
+  closedPrs?: { number: number; headRef: string; mergedAt?: string | null }[];
   prBody?: string;
   prHeadSha?: string | (() => string);
   prHeadRef?: string;
+  prHeadRepo?: string | null;
+  prDraft?: boolean;
+  prMerged?: () => boolean;
+  prAutoMerge?: boolean;
+  filename?: string;
   baseSpec?: string;
   headSpec?: string;
   patch?: string;
-  runs?: () => {
-    id?: number;
-    status?: string;
-    conclusion: string | null;
-    head_sha: string;
-    head_branch: string;
-    html_url: string;
-  }[];
+  runs?: () => ReturnType<typeof ciRun>[];
+  branchRuns?: ReturnType<typeof ciRun>[];
   jobs?: {
     name: string;
     conclusion: string | null;
@@ -103,8 +130,10 @@ export interface MockGithubConfig {
   }[];
   checks?: () => { name: string; state: string; bucket: string; link: string }[];
   failedLog?: string;
+  reviews?: RawReview[];
   prComments?: RawComment[];
   issueComments?: RawComment[];
+  issueCommentsMap?: Record<number, RawComment[]>;
 }
 
 export function setupGithubMock(cfg: MockGithubConfig = {}): void {
@@ -117,6 +146,7 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
   const getHeadSha = () =>
     typeof cfg.prHeadSha === "function" ? cfg.prHeadSha() : (cfg.prHeadSha ?? HEAD_SHA);
   const headRef = cfg.prHeadRef ?? "issue/5-tap-dot";
+  const headRepo = cfg.prHeadRepo === undefined ? REPO : cfg.prHeadRepo;
 
   vi.mocked(api).mockImplementation((endpoint: string) => {
     if (endpoint === `repos/${REPO}/branches/game/tap-dot`) {
@@ -124,16 +154,22 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
     }
     if (endpoint === `repos/${REPO}/pulls/11`) {
       const sha = getHeadSha();
+      const merged = cfg.prMerged ? cfg.prMerged() : false;
       return Promise.resolve({
-        state: "open",
-        draft: false,
-        merged: false,
+        state: merged ? "closed" : "open",
+        draft: Boolean(cfg.prDraft),
+        merged,
+        auto_merge: cfg.prAutoMerge ? { merge_method: "squash" } : null,
         html_url: `https://github.com/${REPO}/pull/11`,
         body: cfg.prBody ?? makePrBody(5, sha),
         changed_files: 1,
         user: { login: "builder" },
         base: { ref: "game/tap-dot", sha: BASE_SHA, repo: { full_name: REPO } },
-        head: { ref: headRef, sha, repo: { full_name: REPO } },
+        head: {
+          ref: headRef,
+          sha,
+          repo: headRepo !== null ? { full_name: headRepo } : null,
+        },
       });
     }
     if (endpoint.startsWith(`repos/${REPO}/contents/games/tap-dot/e2e/gameplay.spec.ts?ref=`)) {
@@ -153,21 +189,13 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
     }
     if (endpoint.includes("/actions/workflows/ci.yml/runs?")) {
       const sha = getHeadSha();
-      const runs = cfg.runs
-        ? cfg.runs()
-        : [
-            {
-              id: 77,
-              status: "completed",
-              conclusion: "success",
-              head_sha: sha,
-              head_branch: headRef,
-              html_url: RUN_URL,
-            },
-          ];
+      if (!endpoint.includes("head_sha=") && cfg.branchRuns) {
+        return Promise.resolve({ workflow_runs: cfg.branchRuns });
+      }
+      const runs = cfg.runs ? cfg.runs() : [ciRun("completed", "success", sha, 1, headRef)];
       return Promise.resolve({ workflow_runs: runs });
     }
-    if (endpoint.endsWith("/actions/runs/77/jobs")) {
+    if (/\/actions\/runs\/\d+\/jobs$/.test(endpoint)) {
       return Promise.resolve({
         jobs: cfg.jobs ?? [
           {
@@ -193,23 +221,42 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
         })),
       );
     }
-    if (endpoint.startsWith(`repos/${REPO}/pulls?state=open&base=`)) {
-      return Promise.resolve(openPrNumbers.map((number) => ({ number })));
+    if (endpoint.startsWith(`repos/${REPO}/pulls?state=`)) {
+      const openItems = openPrNumbers.map((number) => ({
+        number,
+        state: "open" as const,
+        merged_at: null,
+        head: { ref: headRef },
+      }));
+      const closedItems = (cfg.closedPrs ?? []).map((c) => ({
+        number: c.number,
+        state: "closed" as const,
+        merged_at: c.mergedAt ?? null,
+        head: { ref: c.headRef },
+      }));
+      return Promise.resolve([...openItems, ...closedItems]);
     }
     if (endpoint === `repos/${REPO}/pulls/11/files`) {
       return Promise.resolve([
         {
-          filename: "games/tap-dot/e2e/gameplay.spec.ts",
+          filename: cfg.filename ?? "games/tap-dot/e2e/gameplay.spec.ts",
           additions: 1,
           patch: cfg.patch ?? DEFAULT_PATCH,
         },
       ]);
     }
+    if (endpoint === `repos/${REPO}/pulls/11/reviews`) {
+      return Promise.resolve(cfg.reviews ?? []);
+    }
     if (endpoint === `repos/${REPO}/issues/11/comments`) {
       return Promise.resolve(cfg.prComments ?? []);
     }
-    if (endpoint === `repos/${REPO}/issues/5/comments`) {
-      return Promise.resolve(cfg.issueComments ?? []);
+    const issueCommentMatch = /^repos\/owner\/fanplay\/issues\/(\d+)\/comments$/.exec(endpoint);
+    if (issueCommentMatch) {
+      const num = Number(issueCommentMatch[1]);
+      if (cfg.issueCommentsMap?.[num]) return Promise.resolve(cfg.issueCommentsMap[num]);
+      if (num === 5) return Promise.resolve(cfg.issueComments ?? []);
+      return Promise.resolve([]);
     }
     return Promise.reject(new Error(`Unexpected apiPages call: ${endpoint}`));
   });

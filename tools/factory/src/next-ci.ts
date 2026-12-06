@@ -4,9 +4,16 @@ import {
   checkGameTests,
   loadGamePr,
   type GamePr,
+  type PullRequest,
 } from "./game-pr.ts";
 import { api, gh } from "./github.ts";
-import { cleanFailureLog, type CiOutcome, type OpenPrEvaluation } from "./next-state.ts";
+import {
+  cleanFailureLog,
+  type CiOutcome,
+  type CiRunRecord,
+  type IssueSnapshot,
+  type OpenPrEvaluation,
+} from "./next-state.ts";
 import { UsageError } from "./workspace.ts";
 
 interface WorkflowRun {
@@ -15,6 +22,7 @@ interface WorkflowRun {
   conclusion: string | null;
   head_sha: string;
   head_branch: string;
+  updated_at?: string;
   html_url: string;
 }
 
@@ -25,9 +33,52 @@ interface PrCheck {
   bucket: string;
 }
 
+function inferPrIssueNumber(pr: PullRequest, issues: readonly IssueSnapshot[]): number | null {
+  const openNums = new Set(issues.filter((i) => i.state === "open").map((i) => i.number));
+  const branchMatch = /^issue\/([1-9]\d*)(?:-|$)/.exec(pr.head.ref)?.[1];
+  if (branchMatch) {
+    const num = Number(branchMatch);
+    if (openNums.size === 0 || openNums.has(num)) return num;
+  }
+  const bodyMatch = /(?:Refs|Closes)\s+#([1-9]\d*)\b/i.exec(pr.body ?? "")?.[1];
+  if (bodyMatch) {
+    const num = Number(bodyMatch);
+    if (openNums.has(num)) return num;
+  }
+  const titleMatch = /#([1-9]\d*)\b/.exec(pr.title ?? "")?.[1];
+  if (titleMatch) {
+    const num = Number(titleMatch);
+    if (openNums.has(num)) return num;
+  }
+  return null;
+}
+
+export async function fetchBranchCiRuns(repo: string, headRef: string): Promise<CiRunRecord[]> {
+  try {
+    const branch = encodeURIComponent(headRef);
+    const { workflow_runs } = await api<{ workflow_runs: WorkflowRun[] }>(
+      `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&branch=${branch}&per_page=20`,
+    );
+    return workflow_runs
+      .filter(
+        (r) => r.head_branch === headRef && (r.status === undefined || r.status === "completed"),
+      )
+      .map((r) => ({
+        id: r.id,
+        headSha: r.head_sha,
+        conclusion: r.conclusion,
+        updatedAt: r.updated_at,
+        url: r.html_url,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export async function validateOpenPr(
   repo: string,
   prNumber: number,
+  issues: readonly IssueSnapshot[] = [],
 ): Promise<{ ok: true; game: GamePr } | { ok: false; invalid: OpenPrEvaluation }> {
   try {
     const game = await loadGamePr(prNumber);
@@ -37,17 +88,23 @@ export async function validateOpenPr(
     return { ok: true, game };
   } catch (error: unknown) {
     if (!(error instanceof UsageError)) throw error;
-    const raw = await api<{ html_url?: string; head: { sha: string } }>(
-      `repos/${repo}/pulls/${prNumber}`,
-    );
+    const raw = await api<PullRequest>(`repos/${repo}/pulls/${prNumber}`);
+    const sameRepo = raw.base.repo.full_name === repo && raw.head.repo?.full_name === repo;
+    const isSync = raw.head.ref.startsWith("sync/");
+    const issue = sameRepo && !isSync ? inferPrIssueNumber(raw, issues) : null;
+    const fixable = sameRepo && !isSync && issue !== null;
     return {
       ok: false,
       invalid: {
         valid: false,
+        fixable,
         number: prNumber,
         url: raw.html_url ?? `https://github.com/${repo}/pull/${prNumber}`,
         sha: raw.head.sha,
-        issue: null,
+        headRef: raw.head.ref,
+        issue,
+        issueUrl: issue !== null ? `https://github.com/${repo}/issues/${issue}` : undefined,
+        authorLogin: raw.user.login,
         reason: error.message,
       },
     };
@@ -94,6 +151,7 @@ async function fetchCiFailure(
 
 export async function pollCi(
   initial: GamePr,
+  issues: readonly IssueSnapshot[],
   timeoutMs: number,
   intervalMs: number,
   now: () => number,
@@ -107,7 +165,7 @@ export async function pollCi(
   const refreshHead = async () => {
     const latest = await api<{ head: { sha: string } }>(`repos/${game.repo}/pulls/${game.number}`);
     if (latest.head.sha === game.pr.head.sha) return "unchanged" as const;
-    const rechecked = await validateOpenPr(game.repo, game.number);
+    const rechecked = await validateOpenPr(game.repo, game.number, issues);
     if (!rechecked.ok) return rechecked.invalid;
     game = rechecked.game;
     return "changed" as const;

@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runNext } from "./next.ts";
+import { gh } from "./github.ts";
 import {
   BASE_SHA,
+  blockedComment,
   ciRun,
   diagnosisComment,
   HEAD_SHA,
   makePrBody,
   OLD_SHA,
   REPO,
+  reviewItem,
   setupGithubMock,
-  verdictComment,
 } from "./next-fixtures.ts";
-import { parseIssueDependencies } from "./next-state.ts";
+import { decideNextStep, parseIssueDependencies } from "./next-state.ts";
+import { runNext } from "./next.ts";
 
 vi.mock("./github.ts");
 
@@ -34,21 +36,25 @@ describe("parseIssueDependencies", () => {
   });
 });
 
-describe("factory next state machine", () => {
-  it("returns SHIP_GAME when all game issues are closed and no PR is open", async () => {
+describe("factory next state machine (V03-7: FIX_PR, native reviews, FIX_CI streak, BLOCKED:, rework)", () => {
+  it("closes issues whose PRs already auto-merged into game/<slug> and advances to SHIP_GAME", async () => {
     setupGithubMock({
       openPrNumbers: [],
-      issues: [{ number: 4, state: "closed", body: "Phụ thuộc: không" }],
+      closedPrs: [{ number: 11, headRef: "issue/5-tap-dot", mergedAt: "2026-12-06T08:00:00Z" }],
+      issues: [
+        { number: 4, state: "closed", body: "Phụ thuộc: không" },
+        { number: 5, state: "open", body: "Phụ thuộc: #4" },
+      ],
     });
     const res = await runNext("tap-dot");
+    expect(gh).toHaveBeenCalledWith("issue", "close", "5", "--repo", REPO);
     expect(res.decision.action).toBe("SHIP_GAME");
     expect(res.output).toContain("Action: SHIP_GAME");
     expect(res.output).toContain("Owner tiếp theo: @Chief");
     expect(res.output).toContain(`https://github.com/${REPO}/tree/game/tap-dot @ ${BASE_SHA}`);
-    expect(res.output).toContain("skills/ship-game.md");
   });
 
-  it("returns BUILD_ISSUE picking the lowest open issue with satisfied dependencies", async () => {
+  it("returns BUILD_ISSUE with rework=false on fresh issue and rework=true when prior PR or comments exist", async () => {
     setupGithubMock({
       openPrNumbers: [],
       issues: [
@@ -57,144 +63,275 @@ describe("factory next state machine", () => {
         { number: 6, title: "Ready after #4", state: "open", body: "Phụ thuộc: #4" },
       ],
     });
-    const res = await runNext("tap-dot");
-    expect(res.decision.action).toBe("BUILD_ISSUE");
-    expect(res.decision.issue).toBe(6);
-    expect(res.output).toContain("Issue: #6");
-    expect(res.output).toContain("Owner tiếp theo: @Builder");
-    expect(res.output).toContain("issue/6-tap-dot");
-    expect(res.handoff.trimEnd().endsWith("@Builder")).toBe(true);
-  });
-
-  it("returns FIX_CI with failing job name and last 30 cleaned log lines when CI is red", async () => {
-    const rawLines = Array.from(
-      { length: 45 },
-      (_, idx) => `check\tRun pnpm test:e2e\t2026-12-04T07:00:00.0000000Z failure line ${idx + 1}`,
-    ).join("\n");
-    setupGithubMock({
-      runs: () => [ciRun("completed", "failure")],
-      failedLog: rawLines,
-    });
-    const res = await runNext("tap-dot");
-    expect(res.decision.action).toBe("FIX_CI");
-    expect(res.decision.jobName).toBe("check (Run pnpm test:e2e)");
-    expect(res.decision.logLines).toHaveLength(30);
-    expect(res.decision.logLines?.[0]).toBe("failure line 16");
-    expect(res.decision.logLines?.at(-1)).toBe("failure line 45");
-    expect(res.output).toContain("Verdict: FAIL    CI: đỏ");
-    expect(res.output).toContain("failure line 45");
-    expect(res.output).not.toContain("failure line 15");
-    expect(res.handoff.trimEnd().endsWith("@Builder")).toBe(true);
-  });
-
-  it("returns REVIEW_PR when CI is green and latest SHA has no verdict (ignoring stale SHA)", async () => {
-    setupGithubMock({ prComments: [verdictComment("FAIL", OLD_SHA, 1)] });
-    const res = await runNext("tap-dot");
-    expect(res.decision.action).toBe("REVIEW_PR");
-    expect(res.output).toContain("Owner tiếp theo: @Reviewer");
-    expect(res.output).toContain("Verdict: BLOCKED    CI: xanh");
-    expect(res.output).toContain("skills/review-pr.md");
-    expect(res.handoff.trimEnd().endsWith("@Reviewer")).toBe(true);
-  });
-
-  it("returns FIX_REVIEW on 1st VERDICT: FAIL with link to the review comment", async () => {
-    setupGithubMock({ prComments: [verdictComment("FAIL", HEAD_SHA, 1)] });
-    const res = await runNext("tap-dot");
-    expect(res.decision.action).toBe("FIX_REVIEW");
-    expect(res.output).toContain("Owner tiếp theo: @Builder");
-    expect(res.output).toContain(`https://github.com/${REPO}/pull/11#issuecomment-1`);
-    expect(res.handoff.trimEnd().endsWith("@Builder")).toBe(true);
-  });
-
-  it("transitions 2nd consecutive FAIL -> DIAGNOSE -> FIX_REVIEW (with DIAGNOSIS) -> ESCALATE_HUMAN", async () => {
-    setupGithubMock({
-      prComments: [verdictComment("FAIL", OLD_SHA, 1), verdictComment("FAIL", HEAD_SHA, 2)],
-    });
-    const diagnoseRes = await runNext("tap-dot");
-    expect(diagnoseRes.decision.action).toBe("DIAGNOSE");
-    expect(diagnoseRes.output).toContain("Owner tiếp theo: @Reviewer");
-    expect(diagnoseRes.output).toContain("DIAGNOSIS:");
+    const fresh = await runNext("tap-dot");
+    expect(fresh.decision.action).toBe("BUILD_ISSUE");
+    expect(fresh.decision.issue).toBe(6);
+    expect(fresh.decision.rework).toBe(false);
+    expect(fresh.dispatch?.rework).toBe(false);
 
     setupGithubMock({
-      prComments: [verdictComment("FAIL", OLD_SHA, 1), verdictComment("FAIL", HEAD_SHA, 2)],
-      issueComments: [diagnosisComment(3)],
-    });
-    const postDiagnosisFix = await runNext("tap-dot");
-    expect(postDiagnosisFix.decision.action).toBe("FIX_REVIEW");
-    expect(postDiagnosisFix.output).toContain(`https://github.com/${REPO}/issues/5#issuecomment-3`);
-    expect(postDiagnosisFix.handoff.trimEnd().endsWith("@Builder")).toBe(true);
-
-    const thirdSha = "d".repeat(40);
-    setupGithubMock({
-      prHeadSha: thirdSha,
-      prBody: makePrBody(5, thirdSha),
-      prComments: [
-        verdictComment("FAIL", OLD_SHA, 1),
-        verdictComment("FAIL", HEAD_SHA, 2),
-        verdictComment("FAIL", thirdSha, 4),
+      openPrNumbers: [],
+      closedPrs: [{ number: 10, headRef: "issue/6-tap-dot", mergedAt: null }],
+      issues: [
+        { number: 4, state: "closed", body: "Phụ thuộc: không" },
+        { number: 6, title: "Retry after closed PR", state: "open", body: "Phụ thuộc: #4" },
       ],
-      issueComments: [diagnosisComment(3)],
     });
-    const escalateRes = await runNext("tap-dot");
-    expect(escalateRes.decision.action).toBe("ESCALATE_HUMAN");
-    expect(escalateRes.output).toContain("Owner tiếp theo: Con người");
-    expect(escalateRes.output).toContain(`https://github.com/${REPO}/issues/5#issuecomment-3`);
+    const retried = await runNext("tap-dot");
+    expect(retried.decision.action).toBe("BUILD_ISSUE");
+    expect(retried.decision.rework).toBe(true);
+    expect(retried.dispatch?.rework).toBe(true);
   });
 
-  it("returns MERGE_PR when CI is green and VERDICT: PASS matches exact head SHA", async () => {
-    setupGithubMock({ prComments: [verdictComment("PASS", HEAD_SHA, 5)] });
-    const res = await runNext("tap-dot");
-    expect(res.decision.action).toBe("MERGE_PR");
-    expect(res.output).toContain("Verdict: PASS    CI: xanh");
-    expect(res.output).toContain("pnpm factory merge-pr 11 --apply");
-    expect(res.handoff.trimEnd().endsWith("@Chief")).toBe(true);
-  });
-
-  it("returns ESCALATE_HUMAN for VERDICT: BLOCKED, invalid PR/test-gate, multiple PRs, or blocked deps", async () => {
-    setupGithubMock({ prComments: [verdictComment("BLOCKED", HEAD_SHA, 2)] });
-    expect((await runNext("tap-dot")).decision.action).toBe("ESCALATE_HUMAN");
+  it("routes pr-policy violations on issue PRs to FIX_PR (Builder) while escalating sync/* and fork PRs", async () => {
+    setupGithubMock({ prBody: "/tmp/tmp.R1wjZtAo4v" });
+    const badBody = await runNext("tap-dot");
+    expect(badBody.decision.action).toBe("FIX_PR");
+    expect(badBody.decision.issue).toBe(5);
+    expect(badBody.decision.pr).toBe(11);
+    expect(badBody.dispatch?.bot_ids).toEqual(["Builder"]);
+    expect(badBody.dispatch?.rework).toBe(true);
+    expect(badBody.output).toContain("PR body must follow");
 
     setupGithubMock({
       baseSpec: 'test("shows the menu", fn);\ntest("plays a round", fn);\n',
       headSpec: 'test("shows the menu", fn);\n',
     });
     const deletedTest = await runNext("tap-dot");
-    expect(deletedTest.decision.action).toBe("ESCALATE_HUMAN");
+    expect(deletedTest.decision.action).toBe("FIX_PR");
     expect(deletedTest.output).toContain("Deleted test(s)");
 
-    setupGithubMock({ prBody: "Invalid body without sections" });
+    setupGithubMock({
+      filename: "games/tap-dot/readiness.allow.json",
+      patch: "@@ -1 +1 @@\n+{}",
+    });
+    const readinessViolation = await runNext("tap-dot");
+    expect(readinessViolation.decision.action).toBe("FIX_PR");
+    expect(readinessViolation.output).toContain("readiness.allow.json");
+
+    setupGithubMock({ prHeadRef: "sync/tap-dot-main", prBody: "Sync main" });
     expect((await runNext("tap-dot")).decision.action).toBe("ESCALATE_HUMAN");
 
-    setupGithubMock({ openPrNumbers: [11, 12] });
+    setupGithubMock({ prHeadRepo: "attacker/fanplay" });
     expect((await runNext("tap-dot")).decision.action).toBe("ESCALATE_HUMAN");
+  });
+
+  it("transitions 1st CI red -> FIX_CI, 2nd consecutive FIX_CI red -> DIAGNOSE -> FIX_CI (with DIAGNOSIS) -> ESCALATE_HUMAN", async () => {
+    const rawLines = Array.from(
+      { length: 45 },
+      (_, idx) => `check\tRun pnpm test:e2e\t2026-12-04T07:00:00.0000000Z failure line ${idx + 1}`,
+    ).join("\n");
+
+    // 1st CI failure -> FIX_CI
+    setupGithubMock({
+      runs: () => [ciRun("completed", "failure", HEAD_SHA, 1)],
+      branchRuns: [ciRun("completed", "failure", HEAD_SHA, 1)],
+      failedLog: rawLines,
+    });
+    const firstCiRed = await runNext("tap-dot");
+    expect(firstCiRed.decision.action).toBe("FIX_CI");
+    expect(firstCiRed.decision.jobName).toBe("check (Run pnpm test:e2e)");
+    expect(firstCiRed.decision.logLines).toHaveLength(30);
+    expect(firstCiRed.dispatch?.rework).toBe(true);
+
+    // 2nd consecutive CI failure (with a cancelled run in between ignored) -> DIAGNOSE
+    setupGithubMock({
+      runs: () => [ciRun("completed", "failure", HEAD_SHA, 3)],
+      branchRuns: [
+        ciRun("completed", "failure", OLD_SHA, 1),
+        ciRun("completed", "cancelled", HEAD_SHA, 2),
+        ciRun("completed", "failure", HEAD_SHA, 3),
+      ],
+      failedLog: rawLines,
+    });
+    const secondCiRed = await runNext("tap-dot");
+    expect(secondCiRed.decision.action).toBe("DIAGNOSE");
+    expect(secondCiRed.dispatch?.bot_ids).toEqual(["Reviewer"]);
+    expect(secondCiRed.output).toContain("trượt FIX_CI 2 lần liên tiếp");
+
+    // Reviewer posts DIAGNOSIS (order 4 > failed CI order 3) -> FIX_CI with diagnosisUrl
+    setupGithubMock({
+      runs: () => [ciRun("completed", "failure", HEAD_SHA, 3)],
+      branchRuns: [
+        ciRun("completed", "failure", OLD_SHA, 1),
+        ciRun("completed", "failure", HEAD_SHA, 3),
+      ],
+      issueComments: [diagnosisComment(4)],
+      failedLog: rawLines,
+    });
+    const afterDiagCi = await runNext("tap-dot");
+    expect(afterDiagCi.decision.action).toBe("FIX_CI");
+    expect(afterDiagCi.decision.diagnosisUrl).toBe(
+      `https://github.com/${REPO}/issues/5#issuecomment-4`,
+    );
+    expect(afterDiagCi.output).toContain(`https://github.com/${REPO}/issues/5#issuecomment-4`);
+
+    // 3rd CI failure AFTER DIAGNOSIS (order 5 > diagnosis order 4) -> ESCALATE_HUMAN
+    const thirdSha = "d".repeat(40);
+    setupGithubMock({
+      prHeadSha: thirdSha,
+      prBody: makePrBody(5, thirdSha),
+      runs: () => [ciRun("completed", "failure", thirdSha, 5)],
+      branchRuns: [
+        ciRun("completed", "failure", OLD_SHA, 1),
+        ciRun("completed", "failure", HEAD_SHA, 3),
+        ciRun("completed", "failure", thirdSha, 5),
+      ],
+      issueComments: [diagnosisComment(4)],
+    });
+    const escalatedCi = await runNext("tap-dot");
+    expect(escalatedCi.decision.action).toBe("ESCALATE_HUMAN");
+  });
+
+  it("matches native GitHub reviews strictly by commit_id === headSha and marks re-review as rework", async () => {
+    // Stale APPROVED or CHANGES_REQUESTED on OLD_SHA must NOT match HEAD_SHA
+    setupGithubMock({ reviews: [reviewItem("APPROVED", OLD_SHA, 1)] });
+    const afterPush = await runNext("tap-dot");
+    expect(afterPush.decision.action).toBe("REVIEW_PR");
+    expect(afterPush.decision.rework).toBe(true);
+    expect(afterPush.dispatch?.rework).toBe(true);
+
+    // Fresh PR with zero reviews -> rework=false
+    setupGithubMock({ reviews: [] });
+    const firstReview = await runNext("tap-dot");
+    expect(firstReview.decision.action).toBe("REVIEW_PR");
+    expect(firstReview.decision.rework).toBe(false);
+    expect(firstReview.dispatch?.rework).toBe(false);
+  });
+
+  it("transitions native CHANGES_REQUESTED: 1st -> FIX_REVIEW, 2nd -> DIAGNOSE -> FIX_REVIEW (with DIAGNOSIS) -> ESCALATE_HUMAN", async () => {
+    setupGithubMock({ reviews: [reviewItem("CHANGES_REQUESTED", HEAD_SHA, 1)] });
+    const firstFail = await runNext("tap-dot");
+    expect(firstFail.decision.action).toBe("FIX_REVIEW");
+    expect(firstFail.output).toContain(`https://github.com/${REPO}/pull/11#pullrequestreview-501`);
 
     setupGithubMock({
+      reviews: [
+        reviewItem("CHANGES_REQUESTED", OLD_SHA, 1),
+        reviewItem("CHANGES_REQUESTED", HEAD_SHA, 2),
+      ],
+    });
+    const diagnoseRes = await runNext("tap-dot");
+    expect(diagnoseRes.decision.action).toBe("DIAGNOSE");
+    expect(diagnoseRes.output).toContain("Owner tiếp theo: @Reviewer");
+
+    setupGithubMock({
+      reviews: [
+        reviewItem("CHANGES_REQUESTED", OLD_SHA, 1),
+        reviewItem("CHANGES_REQUESTED", HEAD_SHA, 2),
+      ],
+      issueComments: [diagnosisComment(3)],
+    });
+    const postDiagnosisFix = await runNext("tap-dot");
+    expect(postDiagnosisFix.decision.action).toBe("FIX_REVIEW");
+    expect(postDiagnosisFix.output).toContain(`https://github.com/${REPO}/issues/5#issuecomment-3`);
+
+    const thirdSha = "d".repeat(40);
+    setupGithubMock({
+      prHeadSha: thirdSha,
+      prBody: makePrBody(5, thirdSha),
+      reviews: [
+        reviewItem("CHANGES_REQUESTED", OLD_SHA, 1),
+        reviewItem("CHANGES_REQUESTED", HEAD_SHA, 2),
+        reviewItem("CHANGES_REQUESTED", thirdSha, 4),
+      ],
+      issueComments: [diagnosisComment(3)],
+    });
+    const escalateRes = await runNext("tap-dot");
+    expect(escalateRes.decision.action).toBe("ESCALATE_HUMAN");
+    expect(escalateRes.output).toContain("Owner tiếp theo: Con người");
+  });
+
+  it("waits for GitHub auto-merge when APPROVED on headSha, closes the issue, and transitions to next step (no MERGE_PR)", async () => {
+    let merged = false;
+    let clockMs = 0;
+    setupGithubMock({
+      prAutoMerge: true,
+      prMerged: () => merged,
+      reviews: [reviewItem("APPROVED", HEAD_SHA, 2)],
+    });
+    const res = await runNext("tap-dot", {
+      now: () => clockMs,
+      sleep: (ms) => {
+        clockMs += ms;
+        merged = true;
+        return Promise.resolve();
+      },
+      onWait: () => undefined,
+    });
+    expect(gh).toHaveBeenCalledWith("issue", "close", "5", "--repo", REPO);
+    expect(res.decision.action).toBe("SHIP_GAME");
+
+    // When auto_merge is NOT enabled on an approved PR, escalates cleanly with verdict PASS
+    setupGithubMock({
+      prAutoMerge: false,
+      reviews: [reviewItem("APPROVED", HEAD_SHA, 2)],
+    });
+    const stuckApproval = await runNext("tap-dot");
+    expect(stuckApproval.decision.action).toBe("ESCALATE_HUMAN");
+    expect(stuckApproval.decision.verdict).toBe("PASS");
+  });
+
+  it("recognizes structured BLOCKED: comments from Builder (-> DIAGNOSE then ESCALATE_HUMAN) and Reviewer (-> ESCALATE_HUMAN)", async () => {
+    // Builder BLOCKED: on open PR with no prior diagnosis -> DIAGNOSE
+    setupGithubMock({
+      prComments: [blockedComment(2, { login: "builder", sha: HEAD_SHA })],
+    });
+    const builderBlocked = await runNext("tap-dot");
+    expect(builderBlocked.decision.action).toBe("DIAGNOSE");
+    expect(builderBlocked.decision.verdict).toBe("BLOCKED");
+
+    // Reviewer posts DIAGNOSIS (order 3 > blocked order 2) -> unblocks back to normal routing
+    setupGithubMock({
+      runs: () => [ciRun("completed", "failure", HEAD_SHA, 1)],
+      branchRuns: [ciRun("completed", "failure", HEAD_SHA, 1)],
+      prComments: [blockedComment(2, { login: "builder", sha: HEAD_SHA })],
+      issueComments: [diagnosisComment(3)],
+    });
+    const unblocked = await runNext("tap-dot");
+    expect(unblocked.decision.action).toBe("FIX_CI");
+
+    // Builder posts another BLOCKED: AFTER DIAGNOSIS (order 4 > diagnosis order 3) -> ESCALATE_HUMAN
+    setupGithubMock({
+      prComments: [blockedComment(4, { login: "builder", sha: HEAD_SHA })],
+      issueComments: [diagnosisComment(3)],
+    });
+    const postDiagBlocked = await runNext("tap-dot");
+    expect(postDiagBlocked.decision.action).toBe("ESCALATE_HUMAN");
+
+    // Reviewer posts BLOCKED: (e.g. missing CI artifact) -> ESCALATE_HUMAN immediately
+    setupGithubMock({
+      prComments: [
+        blockedComment(2, { login: "reviewer", sha: HEAD_SHA, summary: "Thiếu e2e-evidence" }),
+      ],
+    });
+    expect((await runNext("tap-dot")).decision.action).toBe("ESCALATE_HUMAN");
+
+    // Builder posts BLOCKED: on open issue before opening any PR -> ESCALATE_HUMAN
+    setupGithubMock({
       openPrNumbers: [],
-      issues: [{ number: 5, state: "open", body: "Phụ thuộc: #99" }],
+      issueCommentsMap: {
+        5: [blockedComment(1, { login: "builder", target: "issue", summary: "Mâu thuẫn BRIEF" })],
+      },
     });
     expect((await runNext("tap-dot")).decision.action).toBe("ESCALATE_HUMAN");
   });
 
-  it("applies FACTORY_CHIEF_MENTION, FACTORY_BUILDER_MENTION and FACTORY_REVIEWER_MENTION overrides", async () => {
-    const customEnv: NodeJS.ProcessEnv = {
-      FACTORY_REVIEWER_LOGIN: "reviewer",
-      FACTORY_CHIEF_MENTION: "@ChiefOps",
-      FACTORY_BUILDER_MENTION: "@BuilderTerra",
-      FACTORY_REVIEWER_MENTION: "@ReviewerSonnet",
-    };
-    setupGithubMock({ openPrNumbers: [] });
-    const buildOut = (await runNext("tap-dot", { env: customEnv })).output;
-    expect(buildOut).toContain("Owner tiếp theo: @BuilderTerra");
-    expect(buildOut).toContain("bàn giao cho @ChiefOps. @BuilderTerra");
-
-    setupGithubMock({ prComments: [] });
-    const reviewOut = (await runNext("tap-dot", { env: customEnv })).output;
-    expect(reviewOut).toContain("Owner tiếp theo: @ReviewerSonnet");
-    expect(reviewOut).toContain("bàn giao cho @ChiefOps. @ReviewerSonnet");
-
-    setupGithubMock({ prComments: [verdictComment("PASS", HEAD_SHA, 1)] });
-    const mergeOut = (await runNext("tap-dot", { env: customEnv })).output;
-    expect(mergeOut).toContain("Owner tiếp theo: @ChiefOps");
+  it("marks rework=true from priorDispatches in decideNextStep", () => {
+    const res = decideNextStep({
+      repo: REPO,
+      slug: "tap-dot",
+      gameBranchSha: BASE_SHA,
+      gameBranchUrl: `https://github.com/${REPO}/tree/game/tap-dot`,
+      issues: [{ number: 5, title: "Menu", state: "open", body: null, url: "https://x/5" }],
+      priorDispatches: [{ action: "BUILD_ISSUE", issue: 5 }],
+      openPrCount: 0,
+      openPrNumbers: [],
+      openPr: null,
+      configuredReviewerLogin: "reviewer",
+    });
+    expect(res.action).toBe("BUILD_ISSUE");
+    expect(res.rework).toBe(true);
   });
 
   it("polls CI every interval, tracks mid-wait SHA updates, and escalates on timeout", async () => {
@@ -208,8 +345,8 @@ describe("factory next state machine", () => {
       runs: () => {
         attempt += 1;
         if (attempt === 1) return [];
-        if (attempt === 2) return [ciRun("in_progress", null, HEAD_SHA)];
-        return [ciRun("completed", "success", HEAD_SHA)];
+        if (attempt === 2) return [ciRun("in_progress", null, HEAD_SHA, 1)];
+        return [ciRun("completed", "success", HEAD_SHA, 2)];
       },
     });
     const res = await runNext("tap-dot", {

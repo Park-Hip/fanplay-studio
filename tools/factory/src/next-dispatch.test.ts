@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDispatch, DISPATCH_LIMITS, formatNextOutput } from "./next-dispatch.ts";
-import { HEAD_SHA, setupGithubMock, verdictComment } from "./next-fixtures.ts";
+import { HEAD_SHA, reviewItem, setupGithubMock } from "./next-fixtures.ts";
 import type { Mentions, NextDecision } from "./next-state.ts";
 import { runNext } from "./next.ts";
 
@@ -50,14 +50,21 @@ describe("buildDispatch", () => {
     expect(d?.message).toContain("không gọi close_thread");
     expect(d?.message).not.toMatch(/@\w/);
     expect(d?.done_when).toContain("`pnpm factory verify color-slide` PASS");
+    expect(d?.done_when).toContain("gh pr merge --auto --squash");
   });
 
-  it("hands REVIEW_PR and DIAGNOSE to the Reviewer with evidence-based done_when", () => {
+  it("hands REVIEW_PR and DIAGNOSE to the Reviewer with native gh pr review done_when", () => {
     const review = buildDispatch(decision({ action: "REVIEW_PR", pr: 46 }), MENTIONS);
     expect(review?.bot_ids).toEqual(["Reviewer"]);
     expect(review?.rework).toBe(false);
-    expect(review?.done_when).toContain(`SHA: ${SHA}`);
-    expect(review?.done_when).toContain("VERDICT: PASS | FAIL | BLOCKED");
+    expect(review?.done_when).toContain(SHA);
+    expect(review?.done_when).toContain("gh pr review --approve");
+
+    const reReview = buildDispatch(
+      decision({ action: "REVIEW_PR", pr: 46, rework: true }),
+      MENTIONS,
+    );
+    expect(reReview?.rework).toBe(true);
 
     const diagnose = buildDispatch(decision({ action: "DIAGNOSE", pr: 46 }), MENTIONS);
     expect(diagnose?.bot_ids).toEqual(["Reviewer"]);
@@ -65,16 +72,21 @@ describe("buildDispatch", () => {
     expect(diagnose?.reason).toBe("color-slide issue #43: DIAGNOSE");
   });
 
-  it("marks fixes as rework so MausBot does not dedupe them against the first attempt", () => {
+  it("marks FIX_PR, FIX_CI, FIX_REVIEW (and rework=true decisions) as rework", () => {
+    const fixPr = buildDispatch(decision({ action: "FIX_PR", pr: 46 }), MENTIONS);
     const fixCi = buildDispatch(decision({ action: "FIX_CI", pr: 46 }), MENTIONS);
     const fixReview = buildDispatch(decision({ action: "FIX_REVIEW", pr: 46 }), MENTIONS);
+    expect(fixPr?.bot_ids).toEqual(["Builder Luna"]);
+    expect(fixPr?.rework).toBe(true);
+    expect(fixPr?.reason).toBe("color-slide PR #46: FIX_PR");
+    expect(fixPr?.done_when).toContain("pnpm factory pr-policy");
     expect(fixCi?.rework).toBe(true);
     expect(fixReview?.rework).toBe(true);
     expect(fixReview?.reason).toBe("color-slide PR #46: FIX_REVIEW");
   });
 
   it("returns null when Chief or a person acts next", () => {
-    for (const action of ["MERGE_PR", "SHIP_GAME", "ESCALATE_HUMAN"] as const) {
+    for (const action of ["SHIP_GAME", "ESCALATE_HUMAN"] as const) {
       expect(buildDispatch(decision({ action }), MENTIONS)).toBeNull();
     }
   });
@@ -101,26 +113,26 @@ describe("formatNextOutput", () => {
     expect(args).not.toHaveProperty("tool");
   });
 
-  it("prints no dispatch for MERGE_PR", () => {
-    const out = formatNextOutput(decision({ action: "MERGE_PR", pr: 46 }), MENTIONS);
+  it("prints no dispatch for SHIP_GAME or ESCALATE_HUMAN", () => {
+    const out = formatNextOutput(decision({ action: "SHIP_GAME" }), MENTIONS);
     expect(out).not.toContain("coordinate_bots");
   });
 });
 
 describe("runNext dispatch", () => {
-  it("returns the Reviewer dispatch in the result and the printed output", async () => {
+  it("returns the Reviewer dispatch in the result and printed output", async () => {
     setupGithubMock({});
     const res = await runNext("tap-dot");
     expect(res.decision.action).toBe("REVIEW_PR");
     expect(res.dispatch?.bot_ids).toEqual(["Reviewer"]);
-    expect(res.dispatch?.done_when).toContain(`SHA: ${HEAD_SHA}`);
+    expect(res.dispatch?.done_when).toContain(HEAD_SHA);
     expect(res.output).toContain(JSON.stringify(res.dispatch?.done_when));
   });
 
-  it("returns no dispatch for MERGE_PR", async () => {
-    setupGithubMock({ prComments: [verdictComment("PASS", HEAD_SHA, 5)] });
+  it("returns no dispatch when an approved PR without auto-merge escalates to human", async () => {
+    setupGithubMock({ reviews: [reviewItem("APPROVED", HEAD_SHA, 1)] });
     const res = await runNext("tap-dot");
-    expect(res.decision.action).toBe("MERGE_PR");
+    expect(res.decision.action).toBe("ESCALATE_HUMAN");
     expect(res.dispatch).toBeNull();
   });
 });

@@ -7,12 +7,12 @@ import { checkContract, CONTRACT_FILES } from "./contract.ts";
 import { exportMausbotLogs } from "./export-log.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
-import { mergeGamePr } from "./merge-pr.ts";
 import { createGame } from "./new-game.ts";
 import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
-import { issueRef, writePrBody } from "./pr-body.ts";
+import { buildPrBody, issueRef, writePrBody } from "./pr-body.ts";
+import { checkPrPolicy } from "./pr-policy.ts";
 import { runReport } from "./report.ts";
 import { runStep } from "./run.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
@@ -41,12 +41,18 @@ async function main(): Promise<number> {
       event: { type: "string" },
       base: { type: "string" },
       head: { type: "string" },
+      "base-ref": { type: "string" },
+      "head-ref": { type: "string" },
+      "pr-body-file": { type: "string" },
+      pr: { type: "string" },
+      repo: { type: "string" },
       run: { type: "boolean" },
       issue: { type: "string" },
       summary: { type: "string" },
       output: { type: "string" },
+      stdout: { type: "boolean" },
+      "allow-merged": { type: "boolean" },
       "replaced-test": { type: "string", multiple: true },
-      apply: { type: "boolean" },
       "mausbot-log": { type: "string" },
       pause: { type: "string", multiple: true },
       thread: { type: "string" },
@@ -180,6 +186,36 @@ async function main(): Promise<number> {
       console.log(JSON.stringify(await resolveCiScope(options)));
       return 0;
     }
+    case "pr-policy": {
+      const prNumber =
+        values.pr !== undefined
+          ? issueRef(values.pr)
+          : target !== undefined
+            ? issueRef(target)
+            : undefined;
+      const result = await checkPrPolicy({
+        eventName: values.event,
+        prNumber,
+        repo: values.repo,
+        baseRef: values["base-ref"],
+        headRef: values["head-ref"],
+        baseSha: values.base,
+        headSha: values.head,
+        bodyFile: values["pr-body-file"],
+      });
+      if (result.status === "skipped") {
+        console.log(`PR policy skipped: ${result.reason}.`);
+      } else if (result.kind === "sync") {
+        console.log(
+          `PR policy PASS (sync): ${result.headRef} -> ${result.baseRef} @ ${result.headSha}`,
+        );
+      } else {
+        console.log(
+          `PR policy PASS: ${result.slug} #${result.issue} (${result.headRef} -> ${result.baseRef} @ ${result.headSha})`,
+        );
+      }
+      return 0;
+    }
     case "list": {
       const slugs = await listGames();
       if (slugs.length === 0)
@@ -195,26 +231,42 @@ async function main(): Promise<number> {
       return 0;
     }
     case "pr-body": {
-      if (!target || !values.issue || !values.summary || !values.output) {
+      if (!target || !values.issue || !values.summary) {
         throw new UsageError(
-          'Usage: pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] --output <file>',
+          'Usage: pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] [--output <file> | --stdout]',
         );
       }
-      await writePrBody(
+      if (values.stdout === true && values.output !== undefined) {
+        throw new UsageError("Cannot combine --stdout and --output.");
+      }
+      if (values.stdout === true) {
+        const body = await buildPrBody(
+          target,
+          issueRef(values.issue),
+          values.summary,
+          values["replaced-test"] ?? [],
+        );
+        process.stdout.write(body);
+        return 0;
+      }
+      const written = await writePrBody(
         target,
         issueRef(values.issue),
         values.summary,
         values.output,
         values["replaced-test"] ?? [],
       );
+      console.log(`Wrote ${path.relative(ROOT, written) || written}`);
       return 0;
     }
     case "pr-check": {
-      console.log(JSON.stringify(await checkGamePr(issueRef(target ?? ""))));
-      return 0;
-    }
-    case "merge-pr": {
-      await mergeGamePr(issueRef(target ?? ""), values.apply === true);
+      console.log(
+        JSON.stringify(
+          await checkGamePr(issueRef(target ?? ""), undefined, {
+            allowMerged: values["allow-merged"] === true,
+          }),
+        ),
+      );
       return 0;
     }
     case "report": {

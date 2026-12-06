@@ -1,8 +1,8 @@
 # Skill: build-issue
 
 **Ai dùng:** Builder.
-**Đầu vào:** số issue và slug Chief giao.
-**Đầu ra:** một PR vào `game/<slug>` có `verify` PASS trên commit mới nhất, qua cổng bảo vệ test, và tin bàn giao cho Chief ngay sau khi push.
+**Đầu vào:** số issue và slug Chief giao (hoặc số PR khi `FIX_PR` / `FIX_CI` / `FIX_REVIEW`).
+**Đầu ra:** một PR vào `game/<slug>` có `verify` PASS trên commit mới nhất, qua cổng `pr-policy`, đã bật `gh pr merge --auto --squash`, và tin bàn giao cho Chief ngay sau khi push.
 Chief chạy `pnpm factory next <slug>` để chờ CI (`skills/wait-ci.md`); Builder không chờ.
 
 ## Các bước
@@ -21,14 +21,14 @@ Chạy trong worktree `builder`.
    Đọc `games/<slug>/BRIEF.md` và `games/<slug>/AGENTS.md`.
    - Nếu trên issue đã có comment bắt đầu bằng `DIAGNOSIS:` của Reviewer, phải đọc kỹ nguyên nhân gốc, cách tái hiện và làm đúng theo hướng sửa trong `DIAGNOSIS:`, không lặp lại hướng đoán cũ.
    - Nếu sửa tiếp trên PR đã mở, chuyển sang nhánh hiện có (`git switch issue/<n>-<slug>`).
-   - Issue thiếu thông tin hay mâu thuẫn với BRIEF thì hỏi Chief, không đoán.
+   - Issue thiếu thông tin hay mâu thuẫn với BRIEF thì đăng comment `BLOCKED: <lý do>` trên issue (`gh issue comment <n>`) rồi báo Chief, không đoán.
 
 2. Viết test trước trong `games/<slug>/e2e/gameplay.spec.ts`, đúng tên test mà issue nêu ở mục "Bằng chứng", rồi viết code cho test qua:
    - Trong lúc sửa, chạy test liên quan để nhận phản hồi sớm; lượt `verify` đầy đủ ở bước 3 phải chạy trên commit cuối.
    - Dùng thời gian tất định `game.advance(ms)` cho các bước chờ thời gian trong E2E (không dùng `waitForTimeout` trong `e2e/`).
-   - Đọc tham số test qua `E2EConfig` / `e2eNumber` có kiểu; **cấm ép kiểu (`as ...`) để lách `E2EConfig` hoặc `DebugState`** (Reviewer sẽ đánh `VERDICT: FAIL`).
-   - Chỉ sửa trong `games/<slug>/` (và `pnpm-lock.yaml` nếu cần), không sửa file contract.
-   - **Cổng bảo vệ test (`pr-check` và `merge-pr`):** tự động đối chiếu danh sách tên test trong `e2e/gameplay.spec.ts` giữa `game/<slug>` và nhánh PR, đồng thời chặn mọi dòng thêm mới chứa `test.skip`, `test.fixme`, `test.only`, `describe.skip`, `describe.fixme`, `describe.only` hoặc `eslint-disable`. Không xoá test cũ trừ khi thay test mẫu ở issue 1 (hoặc đổi tên test theo yêu cầu rõ của issue) và khai báo `--replaced-test` ở bước 4.
+   - Đọc tham số test qua `E2EConfig` / `e2eNumber` có kiểu; **cấm ép kiểu (`as ...`) để lách `E2EConfig` hoặc `DebugState`**.
+   - Chỉ sửa trong `games/<slug>/` (và `pnpm-lock.yaml` nếu cần); không sửa file contract và không sửa `games/<slug>/readiness.allow.json`.
+   - **Cổng `pr-policy` trong CI:** tự động kiểm nhánh nguồn/đích, phạm vi file, khóa file contract và `readiness.allow.json`, mẫu thân PR, và quét AST mọi file `games/<slug>/e2e/*.spec.ts` (so tiêu đề test giữa `game/<slug>` và HEAD, chặn `test.skip`, `test.fixme`, `test.only`, `describe.skip`, `describe.fixme`, `describe.only`, `waitForTimeout`, ép kiểu `E2EConfig`/`DebugState`, `eslint-disable`). Không xoá test cũ trừ khi thay test mẫu ở issue 1 (hoặc đổi tên test theo yêu cầu rõ của issue) và khai báo `--replaced-test` ở bước 4.
 
 3. Format, commit và kiểm trên đúng commit sẽ push:
 
@@ -54,46 +54,54 @@ Chạy trong worktree `builder`.
    - **Nếu là issue sửa test chập chờn (có mục `## Điều kiện tái hiện`):** phải tái hiện được lỗi ở đúng điều kiện tải đó trước khi sửa, sau khi sửa chạy qua ở **đúng điều kiện tải / song song đó với `--retries=0`** (cấm dùng `--workers=1` cho lỗi máy bận), **cộng thêm 3 lần `pnpm factory verify <slug>` liên tiếp đều PASS**.
    - Mở ảnh của test liên quan trong `games/<slug>/test-results/`, ở cả ba khung (`phone-portrait`, `desktop-landscape`, `square`). Chữ bị cắt, chồng nhau, lệch tâm, mất dấu tiếng Việt là lỗi dù test qua.
 
-4. Sinh body từ kết quả PASS rồi mở PR:
+4. Sinh thân PR mặc định vào `games/<slug>/.factory/pr-body.md`, mở PR và bật auto-merge:
 
    ```sh
-   body_file=$(mktemp)
-   pnpm factory pr-body <slug> --issue <n> --summary "<một câu>" --output "$body_file"
+   pnpm factory pr-body <slug> --issue <n> --summary "<một câu>"
    git push -u origin issue/<n>-<slug>
-   gh pr create --base game/<slug> --title "[<slug>] #<n>: <một câu>" --body-file "$body_file"
+   gh pr create --base game/<slug> --title "[<slug>] #<n>: <một câu>" --body-file games/<slug>/.factory/pr-body.md
+   gh pr merge --auto --squash
    ```
 
    Nếu PR có thay thế tên test hợp lệ so với `game/<slug>` (ví dụ issue 1 thay các test Star Catcher bằng test của game mới), truyền cờ `--replaced-test "<tên cũ>=><tên mới>"` (lặp lại được cho từng cặp 1-1):
 
    ```sh
    pnpm factory pr-body <slug> --issue <n> --summary "<một câu>" \
-     --replaced-test "<tên test cũ>=><tên test mới>" \
-     --output "$body_file"
+     --replaced-test "<tên test cũ>=><tên test mới>"
    ```
 
-   Lệnh kiểm `<tên test cũ>` đã bỏ khỏi `e2e/gameplay.spec.ts`, `<tên test mới>` có mặt ở HEAD, và tự thêm dòng `Test thay thế: <tên test cũ> -> <tên test mới>` vào cuối mục `## Kiểm chứng`.
+   Lệnh mặc định ghi vào `games/<slug>/.factory/pr-body.md` (không cần `mktemp`; có thể truyền `--stdout` khi cần in ra stdout), kiểm `<tên test cũ>` đã bỏ khỏi `e2e/*.spec.ts`, `<tên test mới>` có mặt ở HEAD, và tự thêm dòng `Test thay thế: <tên test cũ> -> <tên test mới>` vào cuối mục `## Kiểm chứng`.
 
 5. Kết thúc lượt ngay bằng khối bàn giao theo mẫu trong `AGENTS.md`: link PR, SHA đầy đủ mới nhất (`git rev-parse HEAD`), `CI: đang chạy`.
    Việc Chief giao qua `coordinate_bots` thì câu trả lời tự quay về Chief: không gắn thẻ ai, không gọi `close_thread`.
    Chỉ khi người gọi trực tiếp trong group mới kết thúc bằng `@Chief` (hoặc mention Chief của group).
    Không chờ CI: Chief chờ qua `pnpm factory next <slug>`.
 
-Khi Chief báo `FIX_CI` hoặc `FIX_REVIEW` (kèm link comment `VERDICT: FAIL` và `DIAGNOSIS:` nếu có):
+Khi Chief giao `FIX_PR`, `FIX_CI` hoặc `FIX_REVIEW` (kèm link review `CHANGES_REQUESTED` và `DIAGNOSIS:` nếu có):
 
-- Đọc kỹ log lỗi / comment `VERDICT: FAIL` / `DIAGNOSIS:`.
-- Sửa trên cùng nhánh `issue/<n>-<slug>` và làm lại từ bước 3.
-- Sinh lại `$body_file` bằng `pnpm factory pr-body` (giữ các cờ `--replaced-test` nếu nhánh này có thay thế test so với `game/<slug>`), push commit mới, rồi cập nhật PR bằng `gh pr edit <pr> --body-file "$body_file"` để SHA và link bằng chứng khớp commit mới.
+- **Nếu `FIX_PR` chỉ do thân PR sai mẫu** và HEAD hiện tại đã có `verify` PASS: chạy lại `pnpm factory pr-body <slug> --issue <n> --summary "<một câu>"` (kèm `--replaced-test` nếu có) rồi cập nhật bằng `gh pr edit <pr> --body-file games/<slug>/.factory/pr-body.md` (sự kiện `pull_request.edited` tự chạy lại job `check`, không cần push commit rỗng). Đảm bảo PR đã bật `gh pr merge <pr> --auto --squash`.
+- **Nếu cần sửa code/test/phạm vi file (`FIX_PR`, `FIX_CI`, `FIX_REVIEW`):** đọc kỹ log lỗi / nhận xét review / `DIAGNOSIS:`, sửa trên cùng nhánh `issue/<n>-<slug>`, làm lại từ bước 3, chạy `pnpm factory pr-body <slug> ...`, `git push`, rồi cập nhật thân PR bằng `gh pr edit <pr> --body-file games/<slug>/.factory/pr-body.md` (và bật `gh pr merge <pr> --auto --squash` nếu chưa bật).
 - Kết thúc lượt bằng khối bàn giao như bước 5.
-- Hai lần sửa liên tiếp không làm `verify` hay CI tốt lên: dừng và báo Chief bằng khối bàn giao (`Verdict: BLOCKED`) để Chief chuyển Reviewer chẩn đoán (`DIAGNOSE`).
+- **Hai lần sửa liên tiếp không làm `verify` hay CI tốt lên (hoặc gặp bẫy không tự gỡ được):** dừng lại, đăng một comment có cấu trúc bắt đầu bằng `BLOCKED:` trên PR (`gh pr comment <pr>`) hoặc trên issue (`gh issue comment <n>`):
+
+  ```sh
+  gh pr comment <pr> --body-file - <<'EOF'
+  BLOCKED: <tóm tắt một câu lý do bị kẹt>
+  SHA: <sha hiện tại>
+  Chi tiết: <đã thử gì và log lỗi chính>
+  EOF
+  ```
+
+  Sau đó trả lời khối bàn giao (`Verdict: BLOCKED`) để bộ điều phối chuyển sang `DIAGNOSE` (hoặc `ESCALATE_HUMAN` nếu đã qua `DIAGNOSIS:`).
 
 ## Đọc lỗi verify và cổng PR
 
-| Bước lỗi          | Thường do                                                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| format            | Chưa chạy Prettier. `pnpm exec prettier --write games/<slug>` rồi verify lại                                                     |
-| lint              | Vi phạm luật trong `eslint.config.js` (ví dụ `waitForTimeout` trong `e2e/`); thông báo lỗi nói cần làm gì thay thế               |
-| contract          | Đã sửa file contract. Chạy `pnpm factory sync-contract <slug>` rồi viết lại phần game cho khớp                                   |
-| typecheck         | Lỗi kiểu TypeScript; đọc dòng "Output of" trong tóm tắt (không ép kiểu `as ...` để lách `E2EConfig` / `DebugState`)              |
-| readiness         | Bản build vi phạm yêu cầu Playables (dung lượng, tên file, gọi mạng, thẻ script SDK). Log nói luật nào                           |
-| e2e               | Test fail; mở `games/<slug>/playwright-report` hoặc trace trong `test-results/`                                                  |
-| pr-body / cổng PR | Xoá test chưa khai báo `--replaced-test "<cũ>=><mới>"`, hoặc thêm `.skip`/`.fixme`/`.only`/`eslint-disable`; khôi phục test ngay |
+| Bước lỗi              | Thường do                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format                | Chưa chạy Prettier. `pnpm exec prettier --write games/<slug>` rồi verify lại                                                                      |
+| lint                  | Vi phạm luật trong `eslint.config.js` (ví dụ `waitForTimeout` trong `e2e/`); thông báo lỗi nói cần làm gì thay thế                                |
+| contract              | Đã sửa file contract. Chạy `pnpm factory sync-contract <slug>` rồi viết lại phần game cho khớp                                                    |
+| typecheck             | Lỗi kiểu TypeScript; đọc dòng "Output of" trong tóm tắt (không ép kiểu `as ...` để lách `E2EConfig` / `DebugState`)                               |
+| readiness             | Bản build vi phạm yêu cầu Playables (dung lượng, tên file, gọi mạng, thẻ script SDK). Không sửa `readiness.allow.json`                            |
+| e2e                   | Test fail; mở `games/<slug>/playwright-report` hoặc trace trong `test-results/`                                                                   |
+| pr-body / `pr-policy` | Sai mẫu thân PR, sửa contract/`readiness.allow.json`, xoá test thiếu `--replaced-test "<cũ>=><mới>"`, hoặc thêm `.skip`/`.fixme`/`eslint-disable` |

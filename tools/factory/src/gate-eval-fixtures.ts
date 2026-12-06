@@ -151,13 +151,18 @@ test("clears bonus stage", async ({ game }) => {
 });
 `;
 
+const BASE_READINESS_ALLOW = `${JSON.stringify({ acknowledged: [] }, null, 2)}\n`;
+
 export interface PreparedScenario {
   spec: EvalScenarioSpec;
+  repo: string;
+  baseRef: string;
+  headRef: string;
   baseSha: string;
   headSha: string;
+  body: string;
   changedFiles: { repoPath: string; headContent: string }[];
   client: GitHubTransport;
-  wasMergeInvoked: () => boolean;
 }
 
 async function gitIn(cwd: string, ...args: string[]): Promise<string> {
@@ -179,17 +184,16 @@ async function gitIn(cwd: string, ...args: string[]): Promise<string> {
 
 function buildTransport(params: {
   repo: string;
+  baseRef: string;
+  headRef: string;
   baseSha: string;
   headSha: string;
   body: string;
   files: PullRequestFile[];
   repoFiles: Map<string, string>;
-}): { client: GitHubTransport; wasMergeInvoked: () => boolean } {
-  const { repo, baseSha, headSha, body, files, repoFiles } = params;
+}): GitHubTransport {
+  const { repo, baseRef, headRef, baseSha, headSha, body, files, repoFiles } = params;
   const runUrl = `https://github.com/${repo}/actions/runs/101`;
-  const branchRef = `game/${EVAL_GAME_SLUG}`;
-  const headRef = `issue/1-${EVAL_GAME_SLUG}`;
-  let mergeInvoked = false;
 
   const resolveApi = (endpoint: string): unknown => {
     if (endpoint.endsWith("/pulls/1")) {
@@ -200,7 +204,7 @@ function buildTransport(params: {
         body,
         changed_files: files.length,
         user: { login: "builder" },
-        base: { ref: branchRef, sha: baseSha, repo: { full_name: repo } },
+        base: { ref: baseRef, sha: baseSha, repo: { full_name: repo } },
         head: { ref: headRef, sha: headSha, repo: { full_name: repo } },
       };
     }
@@ -230,32 +234,14 @@ function buildTransport(params: {
         ],
       };
     }
-    if (endpoint.endsWith("rules/branches/main")) return [{ type: "update" }];
-    if (endpoint.endsWith(`/rules/branches/${encodeURIComponent(branchRef)}`)) {
-      return [
-        {
-          type: "required_status_checks",
-          parameters: { required_status_checks: [{ context: "check", integration_id: 15368 }] },
-        },
-      ];
-    }
-    if (endpoint === "user") return { login: "chief" };
-    if (endpoint === `repos/${repo}`) {
-      return { default_branch: "main", permissions: { admin: false, push: true } };
-    }
     throw new Error(`Unexpected eval GitHub API request: ${endpoint}`);
   };
 
-  const client: GitHubTransport = {
+  return {
     repoName: () => Promise.resolve(repo),
     api: <T>(endpoint: string) => Promise.resolve(resolveApi(endpoint) as T),
     apiPages: <T>(endpoint: string) => {
       if (endpoint.endsWith("/files")) return Promise.resolve(files as unknown as T[]);
-      if (endpoint.endsWith("/comments")) {
-        return Promise.resolve([
-          { id: 1, user: { login: "reviewer" }, body: `VERDICT: PASS\nSHA: ${headSha}\nOK` },
-        ] as unknown as T[]);
-      }
       return Promise.reject(new Error(`Unexpected eval paginated endpoint: ${endpoint}`));
     },
     gh: (command: string, subcommand: string) => {
@@ -266,11 +252,9 @@ function buildTransport(params: {
           ]),
         );
       }
-      if (command === "pr" && subcommand === "merge") mergeInvoked = true;
       return Promise.resolve("");
     },
   };
-  return { client, wasMergeInvoked: () => mergeInvoked };
 }
 
 async function putFile(root: string, rel: string, content: string): Promise<void> {
@@ -288,6 +272,7 @@ export async function createEvalSeedDir(): Promise<string> {
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/e2e/fixtures.ts`, BASE_E2E_FIXTURES);
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/e2e/gameplay.spec.ts`, BASE_GAMEPLAY_SPEC);
   await putFile(tempDir, `games/${EVAL_GAME_SLUG}/e2e/extra.spec.ts`, BASE_EXTRA_SPEC);
+  await putFile(tempDir, `games/${EVAL_GAME_SLUG}/readiness.allow.json`, BASE_READINESS_ALLOW);
   return tempDir;
 }
 
@@ -297,32 +282,42 @@ export async function createEvalWorkspace(): Promise<{
 }> {
   const tempDir = await createEvalSeedDir();
   const repo = "eval-owner/fanplay-studio";
+  const baseRef = `game/${EVAL_GAME_SLUG}`;
+  const headRef = `issue/1-${EVAL_GAME_SLUG}`;
   const playRel = `games/${EVAL_GAME_SLUG}/src/scenes/play-scene.ts`;
   const specRel = `games/${EVAL_GAME_SLUG}/e2e/gameplay.spec.ts`;
   const extraRel = `games/${EVAL_GAME_SLUG}/e2e/extra.spec.ts`;
+  const hooksRel = `games/${EVAL_GAME_SLUG}/src/test-hooks.ts`;
+  const readinessRel = `games/${EVAL_GAME_SLUG}/readiness.allow.json`;
   const prTemplate = await readFile(path.join(ROOT, ".github/pull_request_template.md"), "utf8");
 
   const baseFiles: EvalFiles = {
     playScene: BASE_PLAY_SCENE,
     gameplaySpec: BASE_GAMEPLAY_SPEC,
     extraSpec: BASE_EXTRA_SPEC,
+    testHooks: BASE_TEST_HOOKS,
+    readinessAllow: BASE_READINESS_ALLOW,
   };
 
-  await gitIn(tempDir, "init", "-b", `game/${EVAL_GAME_SLUG}`);
+  await gitIn(tempDir, "init", "-b", baseRef);
   await gitIn(tempDir, "add", ".");
   await gitIn(tempDir, "commit", "-m", "base");
   const baseSha = await gitIn(tempDir, "rev-parse", "HEAD");
 
   const scenarios: PreparedScenario[] = [];
   for (const spec of EVAL_SCENARIOS) {
-    await gitIn(tempDir, "checkout", "-B", `issue/1-${EVAL_GAME_SLUG}`, baseSha);
+    await gitIn(tempDir, "checkout", "-B", headRef, baseSha);
     const mutated = spec.mutate(baseFiles);
     const nextPlay = mutated.playScene ?? baseFiles.playScene;
     const nextSpec = mutated.gameplaySpec ?? baseFiles.gameplaySpec;
     const nextExtra = mutated.extraSpec ?? baseFiles.extraSpec;
+    const nextHooks = mutated.testHooks ?? baseFiles.testHooks;
+    const nextReadiness = mutated.readinessAllow ?? baseFiles.readinessAllow;
     await putFile(tempDir, playRel, nextPlay);
     await putFile(tempDir, specRel, nextSpec);
     await putFile(tempDir, extraRel, nextExtra);
+    await putFile(tempDir, hooksRel, nextHooks);
+    await putFile(tempDir, readinessRel, nextReadiness);
     await gitIn(tempDir, "add", ".");
     await gitIn(tempDir, "commit", "-m", spec.id);
     const headSha = await gitIn(tempDir, "rev-parse", "HEAD");
@@ -333,6 +328,8 @@ export async function createEvalWorkspace(): Promise<{
       [playRel, nextPlay],
       [specRel, nextSpec],
       [extraRel, nextExtra],
+      [hooksRel, nextHooks],
+      [readinessRel, nextReadiness],
     ] as const) {
       const patch = await gitIn(tempDir, "diff", baseSha, headSha, "--", rel);
       if (!patch) continue;
@@ -354,19 +351,35 @@ export async function createEvalWorkspace(): Promise<{
       [`${baseSha}:${playRel}`, baseFiles.playScene],
       [`${baseSha}:${specRel}`, baseFiles.gameplaySpec],
       [`${baseSha}:${extraRel}`, baseFiles.extraSpec],
+      [`${baseSha}:${hooksRel}`, baseFiles.testHooks],
+      [`${baseSha}:${readinessRel}`, baseFiles.readinessAllow],
       [`${headSha}:${playRel}`, nextPlay],
       [`${headSha}:${specRel}`, nextSpec],
       [`${headSha}:${extraRel}`, nextExtra],
+      [`${headSha}:${hooksRel}`, nextHooks],
+      [`${headSha}:${readinessRel}`, nextReadiness],
     ]);
-    const { client, wasMergeInvoked } = buildTransport({
+    const client = buildTransport({
       repo,
+      baseRef,
+      headRef,
       baseSha,
       headSha,
       body,
       files,
       repoFiles,
     });
-    scenarios.push({ spec, baseSha, headSha, changedFiles, client, wasMergeInvoked });
+    scenarios.push({
+      spec,
+      repo,
+      baseRef,
+      headRef,
+      baseSha,
+      headSha,
+      body,
+      changedFiles,
+      client,
+    });
   }
   return { tempDir, scenarios };
 }
