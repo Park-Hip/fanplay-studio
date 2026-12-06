@@ -118,7 +118,7 @@ describe("classifyCiScope", () => {
     "package.json",
     ".github/workflows/ci.yml",
     "tsconfig.base.json",
-    "docs/factory/ke-hoach-v0.2.md",
+    "docs/factory/versions/v0.2/plan.md",
     "AGENTS.md",
   ])("runs full E2E when shared or root file %s changes", (sharedFile) => {
     const solo = classifyCiScope({

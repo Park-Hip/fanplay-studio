@@ -16,6 +16,8 @@ Vai trò cụ thể của từng bot nằm trong `bots/`, quy trình lặp lại
 | `bots/`, `skills/`          | Mô tả vai trò bot và quy trình                                        | Con người, hoặc bot khi được giao   |
 | `docs/`                     | Đề xuất sản phẩm và tài liệu vận hành                                 | Con người, hoặc bot khi được giao   |
 
+Tên thư mục và tên file dùng tiếng Anh, viết thường, nối bằng gạch ngang (`analysis.md`, không `phan-tich.md`); nội dung tài liệu vẫn viết tiếng Việt.
+
 ## Lệnh
 
 ```sh

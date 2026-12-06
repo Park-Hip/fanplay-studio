@@ -4,12 +4,12 @@ Ngày: 2026-12-02.
 Bản chép từ Claude Doc cùng tên (https://claude.ai/artifact/Kti4SiojgDj82WUse2M2EM); bản trong repo là bản gốc từ nay về sau.
 Nghiên cứu chi tiết, có đánh dấu nguồn đã kiểm chứng hay chưa, nằm ở bốn file đi kèm:
 
-1. [Thang tự động hoá](01-thang-tu-dong.md)
+1. [Thang tự động hoá](01-automation-ladder.md)
 2. [Software factory ngoài ngành game](02-software-factory.md)
-3. [Đối thủ](03-doi-thu.md)
-4. [Kiểm chứng và công cụ](04-kiem-chung-cong-cu.md)
+3. [Đối thủ](03-competitors.md)
+4. [Kiểm chứng và công cụ](04-verification-and-tooling.md)
 
-Cách chạy bậc L0 nằm ở [Chạy L0](../../factory/chay-l0.md).
+Cách chạy bậc L0 từng nằm ở [Chạy L0](https://github.com/Park-Hip/fanplay-studio/blob/3e7b7777c06dacecc5fe67b432583015e63089da/docs/factory/run-l0.md) (đã gỡ khỏi repo, chỉ còn trong lịch sử git).
 
 ## Tóm tắt
 

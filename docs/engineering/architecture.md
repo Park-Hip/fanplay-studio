@@ -1,8 +1,10 @@
 # Kiến trúc kỹ thuật
 
+> Các quyết định kiến trúc của factory R&D (nền tảng từ `v0.1` và các thay đổi đã chốt cho `v0.3`) nằm tại [docs/engineering/adr/](adr/README.md).
+
 ## Kiến trúc hệ thống theo đề xuất
 
-![Kiến trúc hệ thống](../assets/kien-truc-he-thong.jpg)
+![Kiến trúc hệ thống](../assets/system-architecture.jpg)
 
 | Hạng mục           | Đề xuất                                                                                                                                                               | Lý do                                                                                 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -15,8 +17,9 @@
 
 ## Những gì repo đã có
 
-Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/spec-v0.1.md), [kế hoạch v0.2](../factory/ke-hoach-v0.2.md) và [vận hành factory](../factory/van-hanh.md)).
+Giai đoạn này, phần "điều phối agent" là đội bot chạy trên MausBot (xem [spec v0.1](../factory/versions/v0.1/plan.md), [kế hoạch v0.2](../factory/versions/v0.2/plan.md) và [vận hành factory](../factory/operations.md)).
 Repo là "nhà máy": mọi thứ bot cần để làm ra một game đạt chuẩn, và mọi kiểm tra để biết game đã đạt chưa.
+Factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [`docs/product/`](../product/).
 
 ```
 fanplay-studio/

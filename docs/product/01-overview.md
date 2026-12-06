@@ -1,7 +1,7 @@
 # Tổng quan: Fanplay Studio
 
 > Nguồn: đề xuất "Creator tool for YouTube Playable Games" trên Lark wiki, bản nháp v0.1 để thảo luận.
-> Tài liệu trong `docs/san-pham/` chia lại nội dung đó theo chủ đề; khi hai bên khác nhau, wiki là bản gốc.
+> Tài liệu trong `docs/product/` chia lại nội dung đó theo chủ đề; khi hai bên khác nhau, wiki là bản gốc.
 
 ## Đề xuất trong 1 phút
 

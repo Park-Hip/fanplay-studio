@@ -9,7 +9,7 @@ Cần kiểm tra nhãn hiệu trước khi chốt.
 
 ## Luồng end-to-end
 
-![Luồng end-to-end từ creator tới game live](../assets/luong-end-to-end.jpg)
+![Luồng end-to-end từ creator tới game live](../assets/end-to-end-flow.jpg)
 
 Trong Phase 0–1, designer của Gamota vận hành pipeline cùng creator (human-in-the-loop).
 Từ Phase 2 mới mở dần cho creator tự dùng, khi pipeline đủ ổn định và đường phát hành đã rõ.
@@ -18,7 +18,7 @@ Từ Phase 2 mới mở dần cho creator tự dùng, khi pipeline đủ ổn đ
 
 Mục tiêu: dựng hồ sơ "DNA" của kênh làm đầu vào cho thiết kế game.
 Dữ liệu lấy từ ba tầng, vì chính sách YouTube API hạn chế những gì được suy luận từ API.
-Chi tiết tầng dữ liệu và nguyên tắc tuân thủ ở [tuân thủ dữ liệu](../ky-thuat/tuan-thu-du-lieu.md).
+Chi tiết tầng dữ liệu và nguyên tắc tuân thủ ở [tuân thủ dữ liệu](../engineering/data-compliance.md).
 
 **Đầu ra: Channel DNA Card**, gồm:
 
@@ -69,11 +69,11 @@ Ví dụ minh hoạ theo kiểu kênh (không phải kênh thật):
 - **Quy tắc độc bản:** mỗi game phải khác các game khác trong catalog về cơ chế, bố cục giao diện và asset cốt lõi.
   Bước originality check chạy trước khi nộp.
 
-Trong repo, Playables Kit là `packages/playables-kit`, khung game là `templates/game-phaser`, và đội bot làm vai trò code agent (xem [vận hành factory](../factory/van-hanh.md)).
+Trong repo, Playables Kit là `packages/playables-kit`, khung game là `templates/game-phaser`, và đội bot làm vai trò code agent (xem [vận hành factory](../factory/operations.md)).
 
 ## Module 4: QA và Compliance tự động
 
-Mỗi bản build chạy bộ **Playables Readiness Check**, ánh xạ thẳng từ yêu cầu chứng nhận của YouTube (chi tiết ở [checklist Playables](../ky-thuat/playables-checklist.md)):
+Mỗi bản build chạy bộ **Playables Readiness Check**, ánh xạ thẳng từ yêu cầu chứng nhận của YouTube (chi tiết ở [checklist Playables](../engineering/playables-checklist.md)):
 
 - **Dung lượng và hiệu năng:** tải ban đầu dưới 30 MiB (mục tiêu dưới 15 MiB), tương tác được trong 5 giây, heap JS tối đa 512 MB, FPS ổn định trên máy cấu hình thấp.
 - **Tích hợp SDK:** đúng thứ tự firstFrameReady rồi gameReady; khi tạm dừng phải dừng hẳn vòng lặp và âm thanh; dữ liệu lưu dưới 3 MiB.

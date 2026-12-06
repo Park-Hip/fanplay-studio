@@ -1,7 +1,7 @@
 # Dựng đội bot trên MausBot
 
 Hướng dẫn này dùng cho cả máy cá nhân (chạy thử) và VPS (bản cho mentor).
-Cài server trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); thiết kế tổng thể xem [spec v0.1](spec-v0.1.md).
+Cài server trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); thiết kế tổng thể xem [spec v0.1](versions/v0.1/plan.md).
 
 MausBot là ứng dụng chat mã nguồn mở (Apache 2.0) cho một đội agent AI.
 Mỗi bot chạy trên agent CLI đã cài và đăng nhập trên máy (Claude Code, Codex...), dùng gói đăng ký của chủ máy.
@@ -33,7 +33,7 @@ git worktree list
 
 Đặt tên tác giả commit cho từng worktree.
 Email là email noreply của tài khoản `gh` đang đăng nhập, để GitHub gắn commit với đúng tài khoản đã push; tên cho biết bot nào viết.
-Không dùng danh tính của tài khoản khác như `github-actions[bot]`: lý do ở [spec v0.1](spec-v0.1.md) mục 7.
+Không dùng danh tính của tài khoản khác như `github-actions[bot]`: commit như vậy không gắn được với ai, lịch sử mất dấu ai viết gì, và ruleset `Fanplay main review` đòi thêm một approval.
 
 ```sh
 git config extensions.worktreeConfig true

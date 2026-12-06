@@ -18,7 +18,7 @@
 - [ ] Prototype Channel DNA bằng Gemini trên 3 kênh công khai (AI engineer).
 - [ ] Bản nháp hợp đồng cấp phép với creator và chính sách dữ liệu (Pháp lý).
 - [x] Cài MausBot và chạy đội bot ở chế độ Ask với game mẫu đầu tiên (xem [cài đặt MausBot](../factory/mausbot-setup.md)).
-      Đã hoàn thành game `tap-dot` vào `main` ngày 04/12/2026 (PR #20); bài học và đợt nâng cấp tiếp theo ở [case study Tap Dot](../factory/case-study-tap-dot.md) và [kế hoạch v0.2](../factory/ke-hoach-v0.2.md).
+      Đã hoàn thành game `tap-dot` vào `main` ngày 04/12/2026 (PR #20); bài học và đợt nâng cấp tiếp theo ở [case study Tap Dot](../factory/versions/v0.1/case-study-tap-dot.md) và [kế hoạch v0.2](../factory/versions/v0.2/plan.md).
 
 ## Còn chưa biết, sẽ trả lời trong Phase 0
 

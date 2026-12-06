@@ -2,7 +2,7 @@
 
 Mỗi file trong thư mục này là "bản mô tả công việc" (charter) của một bot.
 Dán nội dung khối **Instructions** vào **Bot settings → Instructions** của bot tương ứng trong MausBot.
-Mỗi khi cập nhật charter trong `bots/`, nhớ dán đè lại khối **Instructions** vào MausBot theo `docs/factory/mausbot-setup.md`; thiết kế ban đầu ở `docs/factory/spec-v0.1.md`.
+Mỗi khi cập nhật charter trong `bots/`, nhớ dán đè lại khối **Instructions** vào MausBot theo `docs/factory/mausbot-setup.md`; thiết kế ban đầu ở `docs/factory/versions/v0.1/plan.md`.
 
 ## Đội hình v0.2
 

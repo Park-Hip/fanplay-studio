@@ -43,7 +43,7 @@ Trả lời ba câu hỏi: có đường phát hành không, creator có muốn 
 - Spike prompt-to-game với 2 genre kit và Playables Kit.
 - Pháp lý: mẫu hợp đồng cấp phép với creator (tên, hình ảnh, giọng nói, mascot, nhạc), chính sách dữ liệu, rà soát Luật Trí tuệ nhân tạo và Luật Bảo vệ dữ liệu cá nhân của Việt Nam.
 
-**Gate 0 (18/01/2027):** tiêu chí ở [mục tiêu theo cổng](02-muc-tieu-va-nguoi-dung.md#mục-tiêu-theo-cổng).
+**Gate 0 (18/01/2027):** tiêu chí ở [mục tiêu theo cổng](02-goals-and-users.md#mục-tiêu-theo-cổng).
 Nếu không có đường phát hành, dừng hoặc chuyển hướng "web-first": vẫn làm game cho creator nhưng phát hành trên web và mini app, chờ YouTube mở rộng.
 
 ## Phase 1: MVP và pilot (18/01 – 30/04/2027, 15 tuần, gồm nghỉ Tết)
