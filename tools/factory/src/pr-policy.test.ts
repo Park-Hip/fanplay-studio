@@ -175,6 +175,7 @@ describe("pr-body (default .factory/pr-body.md, --stdout, Refs/Closes)", () => {
       ),
     );
     vi.mocked(assertVerifiedBuild).mockResolvedValue({
+      mode: "full",
       game: "tap-dot",
       commit: head,
       dirty: false,
@@ -203,6 +204,45 @@ describe("pr-body (default .factory/pr-body.md, --stdout, Refs/Closes)", () => {
         issue: 5,
         replacedTests: [{ from: "shows the menu with the best score", to: "shows the menu" }],
       });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects --fast verify reports and accepts full verify reports on the head commit (ADR-003 #4)", async () => {
+    vi.mocked(git).mockImplementation((...args) =>
+      Promise.resolve(
+        args[0] === "branch" ? "issue/5-tap-dot" : args[0] === "rev-parse" ? head : "",
+      ),
+    );
+    vi.mocked(assertVerifiedBuild).mockResolvedValue({
+      verdict: "PASS",
+      mode: "fast",
+      game: "tap-dot",
+      commit: head,
+      dirty: false,
+    } as VerifyReport);
+
+    await expect(buildPrBody("tap-dot", 5, "Kiểm tra vòng lặp nhanh.")).rejects.toThrow(
+      /--fast mode \(1 viewport only\).*pnpm factory verify tap-dot/,
+    );
+
+    const dir = await mkdtemp(path.join(tmpdir(), "fanplay-pr-fast-"));
+    try {
+      const targetFile = path.join(dir, "pr-body.md");
+      await expect(
+        writePrBody("tap-dot", 5, "Kiểm tra vòng lặp nhanh.", targetFile),
+      ).rejects.toThrow(/--fast mode \(1 viewport only\)/);
+
+      vi.mocked(assertVerifiedBuild).mockResolvedValue({
+        verdict: "PASS",
+        mode: "full",
+        game: "tap-dot",
+        commit: head,
+        dirty: false,
+      } as VerifyReport);
+      await writePrBody("tap-dot", 5, "Kiểm tra menu.", targetFile);
+      expect((await readFile(targetFile, "utf8")).trim()).toBe(validBody);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

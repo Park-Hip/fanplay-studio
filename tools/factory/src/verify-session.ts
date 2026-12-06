@@ -19,6 +19,7 @@ export interface VerifyStatus {
   id: string;
   pid: number;
   game: string;
+  mode?: "full" | "fast";
   state: "running" | "PASS" | "FAIL" | "BLOCKED";
   startedAt: string;
   updatedAt: string;
@@ -59,7 +60,12 @@ export function readVerifyStatus(dir: string): VerifyStatus | undefined {
   return status;
 }
 
-export function startVerifySession(dir: string, game: string, timeoutMs: number) {
+export function startVerifySession(
+  dir: string,
+  game: string,
+  timeoutMs: number,
+  mode: "full" | "fast" = "full",
+) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
     throw new UsageError("Verify timeout must be positive and no greater than 2147483647ms.");
   }
@@ -81,6 +87,7 @@ export function startVerifySession(dir: string, game: string, timeoutMs: number)
     id,
     pid: process.pid,
     game,
+    mode,
     state: "running",
     startedAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -217,8 +224,9 @@ export async function stopVerify(dir: string): Promise<VerifyStatus | undefined>
 
 export function formatVerifyStatus(status: VerifyStatus | undefined): string {
   if (!status) return "No verify run recorded.";
+  const modeSuffix = status.mode === "fast" ? " [fast]" : "";
   return [
-    `Verify ${status.game}: ${status.state} (run ${status.id}, pid ${status.pid})`,
+    `Verify ${status.game}${modeSuffix}: ${status.state} (run ${status.id}, pid ${status.pid})`,
     `Step: ${status.step ?? "preflight"}; started ${status.startedAt}`,
     ...(status.tests ? [`Tests: ${status.tests.completed}/${status.tests.total} finished`] : []),
     `Last output: ${status.lastOutputAt ?? "none"}${status.lastOutput ? ` ${status.lastOutput}` : ""}`,

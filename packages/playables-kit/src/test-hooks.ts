@@ -1,6 +1,7 @@
 /**
- * Read-only debug state, typed E2E overrides, deterministic loop stepping, and generic save
- * round-trip hooks shared by every Fanplay game (`@fanplay/playables-kit/test-hooks`).
+ * Read-only debug state, typed E2E overrides, deterministic loop stepping, generic save
+ * round-trip hooks, and game-declared invariant checks shared by every Fanplay game
+ * (`@fanplay/playables-kit/test-hooks`).
  *
  * Every hook is inert unless the page defines `globalThis.__FANPLAY_E2E__` before the game loads,
  * which only the Playwright harness (`@fanplay/playables-e2e`) does.
@@ -20,6 +21,22 @@ export interface E2EConfig<TGame extends object & E2EGameShape<TGame> = E2EGameC
   game?: Readonly<TGame> | undefined;
 }
 
+/**
+ * Result of a game-declared invariant check:
+ * - `null`, `undefined`, `""`, or `[]` means all invariants hold.
+ * - A non-empty string or array of strings reports invariant violation message(s) (e.g. soft-lock).
+ */
+export type InvariantCheckResult = string | readonly string[] | null | undefined;
+
+export type InvariantCheckHook = () => InvariantCheckResult;
+
+export interface NamedInvariant {
+  readonly name: string;
+  check(): boolean | string | null | undefined;
+}
+
+export type GameInvariant = InvariantCheckHook | NamedInvariant;
+
 export interface DebugState {
   /** Frames the game loop has run. Stops increasing while the game is paused. */
   readonly frame: number;
@@ -29,6 +46,10 @@ export interface DebugState {
   readonly language: string;
   /** Game-specific values read by that game's own gameplay tests. */
   readonly game: Readonly<Record<string, unknown>>;
+  /** Optional callback returning an invariant violation message (`null`/`undefined` when valid). */
+  readonly checkInvariants?: InvariantCheckHook | undefined;
+  /** Optional active invariant violation messages (empty when all invariants hold). */
+  readonly invariants?: readonly string[] | undefined;
 }
 
 /** Structural subset of `Phaser.Game` needed to skip WebGL rendering on intermediate fast-forward frames. */
@@ -60,9 +81,17 @@ export interface SaveProbeHooks {
   writeSampleSave(): Promise<unknown>;
 }
 
+export interface InvariantProbeHooks {
+  checkInvariants(): string[];
+}
+
 export interface PublishDebugOptions<TSave = unknown> {
   game?: StepControllableGame | undefined;
   save?: SaveRoundTripHook<TSave> | undefined;
+  /** Optional callback returning failure message(s) when a gameplay invariant (e.g. soft-lock) fails. */
+  checkInvariants?: InvariantCheckHook | undefined;
+  /** Optional list of callback or named invariants evaluated during monkey testing. */
+  invariants?: readonly GameInvariant[] | undefined;
 }
 
 declare global {
@@ -70,11 +99,13 @@ declare global {
   var __fanplay: DebugState | undefined;
   var __fanplayRunner: TestRunnerHooks | undefined;
   var __fanplaySave: SaveProbeHooks | undefined;
+  var __fanplayInvariants: InvariantProbeHooks | undefined;
   interface Window {
     __FANPLAY_E2E__?: E2EConfig;
     __fanplay?: DebugState;
     __fanplayRunner?: TestRunnerHooks;
     __fanplaySave?: SaveProbeHooks;
+    __fanplayInvariants?: InvariantProbeHooks;
   }
 }
 
@@ -102,6 +133,70 @@ export function e2eString(key: string, fallback: string): string {
   return typeof value === "string" ? value : fallback;
 }
 
+function pushResult(violations: string[], value: InvariantCheckResult): void {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.length > 0) violations.push(trimmed);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item === "string") {
+        const trimmed = item.trim();
+        if (trimmed.length > 0) violations.push(trimmed);
+      }
+    }
+  }
+}
+
+function formatThrownError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function runInvariantEntry(violations: string[], entry: GameInvariant): void {
+  if (typeof entry === "function") {
+    try {
+      pushResult(violations, entry());
+    } catch (error: unknown) {
+      violations.push(`Invariant check threw: ${formatThrownError(error)}`);
+    }
+    return;
+  }
+  try {
+    const outcome = entry.check();
+    if (outcome === false) {
+      violations.push(entry.name);
+    } else if (typeof outcome === "string" && outcome.trim().length > 0) {
+      violations.push(`${entry.name}: ${outcome.trim()}`);
+    }
+  } catch (error: unknown) {
+    violations.push(`${entry.name}: ${formatThrownError(error)}`);
+  }
+}
+
+function createInvariantProbe(entries: readonly GameInvariant[]): InvariantProbeHooks {
+  return {
+    checkInvariants(): string[] {
+      const violations: string[] = [];
+      const liveState = globalThis.__fanplay;
+      if (liveState) {
+        try {
+          pushResult(violations, liveState.invariants);
+        } catch (error: unknown) {
+          violations.push(`DebugState.invariants threw: ${formatThrownError(error)}`);
+        }
+        if (typeof liveState.checkInvariants === "function") {
+          runInvariantEntry(violations, () => liveState.checkInvariants?.());
+        }
+      }
+      for (const entry of entries) {
+        runInvariantEntry(violations, entry);
+      }
+      return violations;
+    },
+  };
+}
+
 /** Registers a generic save read/write probe for the shared Playables contract suite. */
 export function registerSaveRoundTrip<TSave>(hook: SaveRoundTripHook<TSave>): void {
   if (!activeConfig()) return;
@@ -111,13 +206,20 @@ export function registerSaveRoundTrip<TSave>(hook: SaveRoundTripHook<TSave>): vo
   };
 }
 
+/** Registers game-specific invariant checks evaluated after every deterministic monkey step. */
+export function registerInvariants(hook: InvariantCheckHook | readonly GameInvariant[]): void {
+  if (!activeConfig()) return;
+  const entries = typeof hook === "function" ? [hook] : [...hook];
+  globalThis.__fanplayInvariants = createInvariantProbe(entries);
+}
+
 function isStepControllableGame<TSave>(
   value: StepControllableGame | PublishDebugOptions<TSave>,
 ): value is StepControllableGame {
   return "step" in value && "headlessStep" in value;
 }
 
-/** Publishes live getters, optional fast-step loop control, and optional save round-trip hooks. */
+/** Publishes live getters, optional fast-step loop control, save round-trip, and invariant hooks. */
 export function publishDebugState<TSave = unknown>(
   state: DebugState,
   gameOrOptions?: StepControllableGame | PublishDebugOptions<TSave>,
@@ -125,18 +227,20 @@ export function publishDebugState<TSave = unknown>(
 ): void {
   if (!activeConfig()) return;
   globalThis.__fanplay = state;
+  globalThis.__fanplayRunner = undefined;
+  globalThis.__fanplaySave = undefined;
 
+  const options =
+    gameOrOptions !== undefined && !isStepControllableGame(gameOrOptions)
+      ? gameOrOptions
+      : undefined;
   const game =
     gameOrOptions === undefined
       ? undefined
       : isStepControllableGame(gameOrOptions)
         ? gameOrOptions
         : gameOrOptions.game;
-  const saveHook =
-    save ??
-    (gameOrOptions !== undefined && !isStepControllableGame(gameOrOptions)
-      ? gameOrOptions.save
-      : undefined);
+  const saveHook = save ?? options?.save;
 
   if (game) {
     const renderStep = game.step.bind(game);
@@ -150,4 +254,9 @@ export function publishDebugState<TSave = unknown>(
   if (saveHook) {
     registerSaveRoundTrip(saveHook);
   }
+  const invariantEntries: GameInvariant[] = [
+    ...(options?.checkInvariants ? [options.checkInvariants] : []),
+    ...(options?.invariants ?? []),
+  ];
+  globalThis.__fanplayInvariants = createInvariantProbe(invariantEntries);
 }

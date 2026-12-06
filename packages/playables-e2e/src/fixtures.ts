@@ -57,6 +57,8 @@ export interface GameDriver {
   readSave<TSave = unknown>(): Promise<TSave>;
   /** Triggers a sample save via the game's registered `SaveRoundTripHook` and returns it. */
   writeSampleSave<TSave = unknown>(): Promise<TSave>;
+  /** Evaluates optional game-declared invariants (e.g. soft-lock detection) and returns violation messages. */
+  checkInvariants(): Promise<string[]>;
   calls(): Promise<FakeSdkCall[]>;
   savedData(): Promise<string>;
   consoleErrors(): readonly string[];
@@ -256,6 +258,18 @@ export const test = base.extend<{ game: GameDriver }>({
           }
           const written = await window.__fanplaySave.writeSampleSave();
           return JSON.parse(JSON.stringify(written)) as TSave;
+        }),
+      checkInvariants: () =>
+        page.evaluate(() => {
+          if (window.__fanplayInvariants) {
+            return window.__fanplayInvariants.checkInvariants();
+          }
+          const raw = window.__fanplay?.invariants;
+          if (!Array.isArray(raw)) return [];
+          return raw
+            .filter((item): item is string => typeof item === "string")
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0);
         }),
       calls: () => page.evaluate(() => window.__ytgameFake?.calls ?? []),
       savedData: () => page.evaluate(() => window.__ytgameFake?.savedData ?? ""),

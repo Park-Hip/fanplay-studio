@@ -5,14 +5,23 @@ import { checkContractWrappers } from "./pr-policy.ts";
 import { hashDirectory, hashSources, listFiles } from "./hash.ts";
 import { VERIFY_RUN_ID_ENV } from "./process-tree.ts";
 import { capture, freePort, runStep, type StepResult } from "./run.ts";
-import { ROOT, TEMPLATE_DIR } from "./workspace.ts";
+import { ROOT, TEMPLATE_DIR, UsageError } from "./workspace.ts";
 import { trackStepProgress } from "./verify-progress.ts";
 import { startVerifySession } from "./verify-session.ts";
 
 export type Verdict = "PASS" | "FAIL" | "BLOCKED";
+export type VerifyMode = "full" | "fast";
+
+export const FAST_VIEWPORT_PROJECT = "phone-portrait";
 
 export interface VerifyReport {
   verdict: Verdict;
+  /** `"full"` runs all 3 Playables viewports + monkey test; `"fast"` runs 1 viewport for inner-loop edits. */
+  mode: VerifyMode;
+  /** Human-readable scope notice when `mode === "fast"`, or `null` in full mode. */
+  modeNotice?: string | null;
+  /** Spec paths run in `--fast` mode (relative to the game directory). */
+  fastSpecs?: string[];
   /** Why the verdict is not PASS, in one line. */
   reason: string | null;
   game: string;
@@ -21,13 +30,19 @@ export interface VerifyReport {
   /** Uncommitted changes in the game folder at verification time. */
   dirty: boolean;
   sourceHash: string;
-  /** Hash of dist/ that passed. `factory package` only ships this exact build. */
+  /** Hash of dist/ that passed. `factory package` only ships a full-mode verified build. */
   distHash: string | null;
   steps: StepResult[];
   /** Screenshots and other files a reviewer can open. */
   evidence: string[];
   runId?: string;
   log?: string;
+}
+
+export interface VerifyOptions {
+  timeoutMs?: number | undefined;
+  fast?: boolean | undefined;
+  specs?: readonly string[] | undefined;
 }
 
 export interface Step {
@@ -37,16 +52,97 @@ export interface Step {
   cwd: "game" | "root";
 }
 
+const SAFE_SPEC_REL_PATTERN = /^e2e\/[A-Za-z0-9._/-]+\.spec\.ts$/;
+
+function isSubpath(parentDir: string, candidatePath: string): boolean {
+  const rel = path.relative(path.resolve(parentDir), path.resolve(candidatePath));
+  return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/**
+ * Resolves the E2E spec list for `verify --fast`:
+ * - When explicit `--spec` flags are given, validates that each points to an existing `e2e/*.spec.ts`
+ *   inside `dir` (accepting `gameplay.spec.ts`, `e2e/gameplay.spec.ts`, or repo-relative paths).
+ * - Otherwise selects all non-contract `e2e/*.spec.ts` files in `dir`, falling back to
+ *   `e2e/contract.spec.ts` when no gameplay spec exists yet (e.g. `templates/game-shell`).
+ */
+export async function resolveFastSpecs(
+  dir: string,
+  rawSpecs: readonly string[] = [],
+): Promise<string[]> {
+  const e2eRoot = path.resolve(dir, "e2e");
+  const label = path.relative(ROOT, dir).split(path.sep).join("/") || dir;
+
+  if (rawSpecs.length > 0) {
+    const resolved: string[] = [];
+    for (const raw of rawSpecs) {
+      const trimmed = raw.trim();
+      if (trimmed.length === 0 || trimmed.startsWith("-")) {
+        throw new UsageError(
+          `Invalid --spec ${JSON.stringify(raw)}: expected an e2e/*.spec.ts file inside ${label}.`,
+        );
+      }
+      const normalized = trimmed.replaceAll("\\", "/");
+      const candidates = [
+        path.resolve(dir, normalized),
+        ...(normalized.includes("/") ? [] : [path.resolve(e2eRoot, normalized)]),
+        path.resolve(ROOT, normalized),
+      ];
+      const match = candidates.find(
+        (candidate) =>
+          isSubpath(e2eRoot, candidate) && candidate.endsWith(".spec.ts") && existsSync(candidate),
+      );
+      if (!match) {
+        throw new UsageError(
+          `Spec file ${JSON.stringify(raw)} was not found under ${label}/e2e/*.spec.ts.`,
+        );
+      }
+      const rel = path.relative(path.resolve(dir), match).split(path.sep).join("/");
+      if (!SAFE_SPEC_REL_PATTERN.test(rel)) {
+        throw new UsageError(`Invalid spec path "${rel}".`);
+      }
+      if (!resolved.includes(rel)) resolved.push(rel);
+    }
+    return resolved;
+  }
+
+  const allE2eFiles = await listFiles(e2eRoot);
+  const gameplaySpecs = allE2eFiles
+    .filter((file) => file.endsWith(".spec.ts") && file !== "contract.spec.ts")
+    .sort()
+    .map((file) => `e2e/${file}`);
+  if (gameplaySpecs.length > 0) return gameplaySpecs;
+  if (existsSync(path.join(e2eRoot, "contract.spec.ts"))) {
+    return ["e2e/contract.spec.ts"];
+  }
+  return [];
+}
+
+export function buildFastE2eCommand(specs: readonly string[]): string {
+  const specArgs = specs.map((spec) => JSON.stringify(spec)).join(" ");
+  return `pnpm exec playwright test --project=${FAST_VIEWPORT_PROJECT} --grep-invert "@monkey"${specArgs ? ` ${specArgs}` : ""}`;
+}
+
+export function fastModeNotice(game: string, specs: readonly string[] = []): string {
+  const targetSpecs = specs.length > 0 ? specs.join(", ") : "e2e/*.spec.ts";
+  return `Fast mode (--fast): ran 1 viewport only (${FAST_VIEWPORT_PROJECT}) on ${targetSpecs}. Rejected by pr-body, preview, and package; run full \`pnpm factory verify ${game}\` on the final commit before pushing.`;
+}
+
 /** Cheap checks first, so a formatting slip fails in seconds instead of after the e2e run. */
-export function stepsFor(dir: string): Step[] {
+export function stepsFor(
+  dir: string,
+  options: { fast?: boolean | undefined; specs?: readonly string[] | undefined } = {},
+): Step[] {
   const target = JSON.stringify(path.relative(ROOT, dir).split(path.sep).join("/"));
+  const isFast = options.fast === true || (options.specs?.length ?? 0) > 0;
+  const e2eCommand = isFast ? buildFastE2eCommand(options.specs ?? []) : "pnpm run test:e2e";
   return [
     { name: "format", command: `pnpm exec prettier --check ${target}`, cwd: "root" },
     { name: "lint", command: `pnpm exec eslint --max-warnings 0 ${target}`, cwd: "root" },
     { name: "typecheck", command: "pnpm run typecheck", cwd: "game" },
     { name: "build", command: "pnpm run build", cwd: "game" },
     { name: "readiness", command: "pnpm run readiness", cwd: "game" },
-    { name: "e2e", command: "pnpm run test:e2e", cwd: "game" },
+    { name: "e2e", command: e2eCommand, cwd: "game" },
   ];
 }
 
@@ -79,12 +175,21 @@ export function reportPath(dir: string, extension: "json" | "md"): string {
 export async function verifyGame(
   dir: string,
   label: string,
-  options: { timeoutMs?: number } = {},
+  options: VerifyOptions = {},
 ): Promise<VerifyReport> {
-  const session = startVerifySession(dir, label, options.timeoutMs ?? 20 * 60_000);
+  const rawSpecs = options.specs ?? [];
+  if (rawSpecs.length > 0 && options.fast !== true) {
+    throw new UsageError(
+      "--spec requires --fast (partial E2E runs cannot produce a full verify report).",
+    );
+  }
+  const mode: VerifyMode = options.fast === true ? "fast" : "full";
+  const fastSpecs = mode === "fast" ? await resolveFastSpecs(dir, rawSpecs) : undefined;
+
+  const session = startVerifySession(dir, label, options.timeoutMs ?? 20 * 60_000, mode);
   let report: VerifyReport;
   try {
-    report = await runVerification(dir, label, session);
+    report = await runVerification(dir, label, session, mode, fastSpecs);
   } catch (error) {
     session.finish("BLOCKED", String(error));
     throw error;
@@ -103,13 +208,25 @@ async function runVerification(
   dir: string,
   label: string,
   session: ReturnType<typeof startVerifySession>,
+  mode: VerifyMode,
+  fastSpecs: readonly string[] | undefined,
 ): Promise<VerifyReport> {
-  session.progress(`Verify ${label}: run ${session.status.id}; log ${session.status.log}`);
+  const modeSuffix = mode === "fast" ? ` (fast: ${FAST_VIEWPORT_PROJECT})` : "";
+  session.progress(
+    `Verify ${label}${modeSuffix}: run ${session.status.id}; log ${session.status.log}`,
+  );
   session.progress(
     `Follow: pnpm factory verify-status ${label}; cancel: pnpm factory verify-stop ${label}`,
   );
+  if (mode === "fast") {
+    session.progress(fastModeNotice(label, fastSpecs));
+  }
   const isTemplate = path.resolve(dir) === path.resolve(TEMPLATE_DIR);
+  const modeNotice = mode === "fast" ? fastModeNotice(label, fastSpecs) : null;
   const base = {
+    mode,
+    modeNotice,
+    ...(fastSpecs ? { fastSpecs: [...fastSpecs] } : {}),
     game: label,
     verifiedAt: new Date().toISOString(),
     commit: (await capture("git rev-parse HEAD", ROOT)) ?? null,
@@ -140,7 +257,10 @@ async function runVerification(
     verdict = "BLOCKED";
     reason = "Dependencies are not installed: run `pnpm install` at the repository root.";
   } else {
-    for (const { name, command, cwd } of stepsFor(dir)) {
+    for (const { name, command, cwd } of stepsFor(dir, {
+      fast: mode === "fast",
+      specs: fastSpecs,
+    })) {
       session.step(name);
       session.progress(`▶ ${name}: ${command}`);
       const env: Record<string, string> = {
@@ -230,10 +350,21 @@ export async function readVerifyReport(dir: string): Promise<VerifyReport | unde
 
 /** The evidence block a bot pastes into its PR or hand-off message. */
 export function formatVerifyReport(report: VerifyReport): string {
+  const isFast = report.mode === "fast";
+  const headingSuffix = isFast ? " (fast — 1 viewport only)" : "";
+  const notice = isFast
+    ? (report.modeNotice ?? fastModeNotice(report.game, report.fastSpecs))
+    : null;
+  const modeLine = isFast
+    ? `- Mode: fast (1 viewport only: ${FAST_VIEWPORT_PROJECT}${report.fastSpecs?.length ? `; specs: ${report.fastSpecs.join(", ")}` : ""})`
+    : "- Mode: full (all 3 Playables viewports)";
+
   const lines = [
-    `## Verify: ${report.game} → ${report.verdict}`,
+    `## Verify: ${report.game} → ${report.verdict}${headingSuffix}`,
     "",
+    ...(notice ? [`> **Note:** ${notice}`, ""] : []),
     ...(report.reason ? [`Reason: ${report.reason}`, ""] : []),
+    modeLine,
     `- Commit: ${report.commit ?? "unknown"}${report.dirty ? " (with uncommitted changes)" : ""}`,
     `- Source hash: ${report.sourceHash.slice(0, 12)}`,
     `- Dist hash: ${report.distHash?.slice(0, 12) ?? "none"}`,
@@ -264,8 +395,14 @@ export function formatVerifyReport(report: VerifyReport): string {
  */
 export function formatVerifySummary(report: VerifyReport): string {
   const commit = report.commit ? report.commit.slice(0, 12) : "unknown";
+  const isFast = report.mode === "fast";
   const lines = [
-    `Verify ${report.game}: ${report.verdict}`,
+    `Verify ${report.game}${isFast ? " (fast)" : ""}: ${report.verdict}`,
+    ...(isFast
+      ? [
+          `Mode: fast (1 viewport only: ${FAST_VIEWPORT_PROJECT}; run full \`pnpm factory verify ${report.game}\` before pr-body or push)`,
+        ]
+      : []),
     ...(report.reason ? [`Reason: ${report.reason}`] : []),
     `Commit: ${commit}${report.dirty ? " (with uncommitted changes)" : ""}`,
   ];

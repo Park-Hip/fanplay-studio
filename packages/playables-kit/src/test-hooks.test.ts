@@ -6,6 +6,7 @@ import {
   e2eNumber,
   e2eString,
   publishDebugState,
+  registerInvariants,
   registerSaveRoundTrip,
   type DebugState,
   type StepControllableGame,
@@ -16,6 +17,7 @@ function clearE2EGlobals(): void {
   globalThis.__fanplay = undefined;
   globalThis.__fanplayRunner = undefined;
   globalThis.__fanplaySave = undefined;
+  globalThis.__fanplayInvariants = undefined;
 }
 
 afterEach(() => {
@@ -36,6 +38,7 @@ describe("test-hooks", () => {
       read: () => ({ level: 1 }),
       writeSample: () => Promise.resolve({ level: 2 }),
     });
+    registerInvariants(() => "soft-lock");
 
     expect(e2eNumber("speed", 5)).toBe(5);
     expect(e2eBoolean("skipIntro", false)).toBe(false);
@@ -43,6 +46,7 @@ describe("test-hooks", () => {
     expect(globalThis.__fanplay).toBeUndefined();
     expect(globalThis.__fanplayRunner).toBeUndefined();
     expect(globalThis.__fanplaySave).toBeUndefined();
+    expect(globalThis.__fanplayInvariants).toBeUndefined();
   });
 
   it("reads typed E2E overrides and falls back on missing or mistyped values", async () => {
@@ -174,5 +178,56 @@ describe("test-hooks", () => {
         starsByChapter: { intro: 3 },
       },
     });
+  });
+
+  it("evaluates game-declared invariants from DebugState, PublishDebugOptions, and registerInvariants", () => {
+    globalThis.__FANPLAY_E2E__ = {};
+    let legalMoves = 2;
+    let stuckSeconds = 0;
+
+    publishDebugState(
+      {
+        frame: 5,
+        paused: false,
+        muted: false,
+        language: "en",
+        game: {},
+        get invariants() {
+          return stuckSeconds > 10 ? ["state stalled for over 10s"] : [];
+        },
+      },
+      {
+        checkInvariants: () => (legalMoves <= 0 ? "soft-lock: no legal moves remaining" : null),
+        invariants: [
+          {
+            name: "non-negative-moves",
+            check: () => (legalMoves >= 0 ? true : `negative (${legalMoves})`),
+          },
+        ],
+      },
+    );
+
+    expect(globalThis.__fanplayInvariants?.checkInvariants()).toEqual([]);
+
+    legalMoves = 0;
+    expect(globalThis.__fanplayInvariants?.checkInvariants()).toEqual([
+      "soft-lock: no legal moves remaining",
+    ]);
+
+    legalMoves = -1;
+    stuckSeconds = 12;
+    expect(globalThis.__fanplayInvariants?.checkInvariants()).toEqual([
+      "state stalled for over 10s",
+      "soft-lock: no legal moves remaining",
+      "non-negative-moves: negative (-1)",
+    ]);
+
+    stuckSeconds = 0;
+    registerInvariants(() => {
+      throw new Error("corrupt board");
+    });
+    expect(globalThis.__fanplayInvariants?.checkInvariants()).toEqual([
+      "Invariant check threw: corrupt board",
+    ]);
   });
 });

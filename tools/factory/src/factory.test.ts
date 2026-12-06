@@ -220,4 +220,9 @@ describe("packageGame", () => {
     await put(game, { "dist/assets/index.js": "tampered()" });
     await expect(packageGame(game, "cho-dem")).rejects.toThrow(/differs from the verified build/);
   });
+
+  it("refuses a --fast verification report until full verify runs", async () => {
+    const game = await verifiedGame({ mode: "fast" });
+    await expect(packageGame(game, "cho-dem")).rejects.toThrow(/--fast mode \(1 viewport only\)/);
+  });
 });
