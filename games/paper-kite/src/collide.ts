@@ -125,15 +125,38 @@ function kiteSegments({
   ];
 }
 
+/** True when the segment `a`–`b` comes within `radius` of `centre` (the drawn bead). */
+function segmentHitsCircle(a: Point, b: Point, centre: Point, radius: number): boolean {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSq = dx * dx + dy * dy;
+  // Closest point on the segment to the circle centre, clamped to the segment's ends.
+  const t =
+    lengthSq === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((centre[0] - a[0]) * dx + (centre[1] - a[1]) * dy) / lengthSq));
+  const nearestX = a[0] + t * dx;
+  const nearestY = a[1] + t * dy;
+  return Math.hypot(centre[0] - nearestX, centre[1] - nearestY) <= radius;
+}
+
 /**
- * True when any drawn part of the kite touches either cord of the pair. Cords span from the top
- * and bottom screen edges to the free band, so the safe vertical range is exactly the free band.
+ * True when any drawn part of the kite touches the cording exactly as it is drawn: two rectangles
+ * of the true cord width reaching the free band from the top and bottom edges, plus the round
+ * chime bead at each cord tip. A bounding box would report hits in the corners beside a bead.
  */
 export function kiteHitsCord(kite: KiteProfile, cord: CordGeometry): boolean {
-  const x0 = cord.cordX - cord.cordHalf;
-  const x1 = cord.cordX + cord.cordHalf;
+  const half = cord.cordWidth / 2;
+  const x0 = cord.cordX - half;
+  const x1 = cord.cordX + half;
+  const beadRadius = cord.cordWidth * BEAD_RADIUS;
+  const beads: Point[] = [
+    [cord.cordX, cord.rectTop],
+    [cord.cordX, cord.rectBottom],
+  ];
   const hits = ([a, b]: Segment) =>
-    segmentHitsRect(a, b, x0, -1e9, x1, cord.freeTop) ||
-    segmentHitsRect(a, b, x0, cord.freeBottom, x1, 1e9);
+    segmentHitsRect(a, b, x0, -1e9, x1, cord.rectTop) ||
+    segmentHitsRect(a, b, x0, cord.rectBottom, x1, 1e9) ||
+    beads.some((bead) => segmentHitsCircle(a, b, bead, beadRadius));
   return kiteSegments(kite).some(hits);
 }

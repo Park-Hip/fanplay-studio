@@ -5,6 +5,7 @@
  * Every check is deterministic: `game.advance(ms)` drives Phaser time, no wall-clock waits.
  */
 import { expect, test, type GameDriver } from "@fanplay/playables-e2e";
+import { cordGeometry, kiteHitsCord } from "../src/collide.ts";
 import { RULES } from "../src/theme.ts";
 
 interface PaperKiteState {
@@ -156,6 +157,43 @@ test("scores a gap", async ({ game }) => {
   // A fresh gap is queued ahead of the kite for the next point.
   expect(scored.nextGapX).toBeGreaterThan(scored.scoreLineX);
   await game.evidence("scored-gap");
+});
+
+test("collides with the cording as drawn, not its bounding box", async ({ game }) => {
+  // Issue #91 review: the previous hit test used a bead-radius-wide box along the whole cord, so
+  // the corners beside a round bead reported a hit where nothing is drawn. These are deterministic
+  // geometry checks on the same functions the game runs, reproducing the reviewer's case.
+  const cord = cordGeometry(0.5, 0.5, 200, 200, 0.5, 10);
+  // Cord body spans x = 95..105; upper cord ends at y = 50, lower cord starts at y = 150; each bead
+  // radius is 9 px, centred on those two tips.
+  expect(cord.rectTop).toBe(50);
+  expect(cord.rectBottom).toBe(150);
+  const kite = (cx: number, cy: number) => ({
+    cx,
+    cy,
+    halfWidth: 0.1,
+    halfHeight: 0.1,
+    bottomExtent: 0.2,
+  });
+
+  // The reviewer's repro: a kite entirely outside the body and at least 11 px from the bead centre.
+  expect(kiteHitsCord(kite(108, 158), cord), "a kite beside the bead must not register a hit").toBe(
+    false,
+  );
+  // Beside the lower bead, well clear of both the body and the circle.
+  expect(kiteHitsCord(kite(115, 148), cord)).toBe(false);
+  // Truly touching the cord body.
+  expect(kiteHitsCord(kite(100, 170), cord)).toBe(true);
+  // Truly overlapping the lower bead.
+  expect(kiteHitsCord(kite(100, 145), cord)).toBe(true);
+  // Truly touching the upper cord body.
+  expect(kiteHitsCord(kite(100, 40), cord)).toBe(true);
+  // Truly overlapping the upper bead.
+  expect(kiteHitsCord(kite(100, 55), cord)).toBe(true);
+  // The gap right between the beads is safe.
+  expect(kiteHitsCord(kite(100, 120), cord)).toBe(false);
+  await game.open();
+  expect((await state(game)).phase).toBe("menu");
 });
 
 test("dies on obstacle and edge", async ({ game }) => {
