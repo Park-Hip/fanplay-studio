@@ -9,6 +9,7 @@ const STRINGS = {
     best: (score: number) => `Best: ${score}`,
     score: (score: number) => `Score: ${score}`,
     crashed: "Down!",
+    newBest: "New best!",
   },
   vi: {
     title: "Diều Giấy",
@@ -18,6 +19,7 @@ const STRINGS = {
     best: (score: number) => `Kỷ lục: ${score}`,
     score: (score: number) => `Điểm: ${score}`,
     crashed: "Diều đã rơi!",
+    newBest: "Kỷ lục mới!",
   },
 } satisfies Record<Language, unknown>;
 

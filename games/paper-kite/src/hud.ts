@@ -45,7 +45,7 @@ export class Hud {
     this.score.setFontSize(fontSize(width, height, 0.055)).setPosition(width - margin, margin);
   }
 
-  show(phase: Phase, values: { score: number; best: number }): void {
+  show(phase: Phase, values: { score: number; best: number; newBest?: boolean }): void {
     const { strings } = this;
     const playing = phase === "playing";
     this.title.setVisible(!playing);
@@ -58,7 +58,7 @@ export class Hud {
       this.subtitle.setText(strings.best(values.best));
       this.prompt.setText(strings.tapToFly);
     } else if (phase === "over") {
-      this.title.setText(strings.crashed);
+      this.title.setText(values.newBest === true ? strings.newBest : strings.crashed);
       this.subtitle.setText(`${strings.score(values.score)}  ·  ${strings.best(values.best)}`);
       this.prompt.setText(strings.tapToRetry);
     } else {

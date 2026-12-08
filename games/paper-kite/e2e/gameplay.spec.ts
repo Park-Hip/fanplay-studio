@@ -12,6 +12,8 @@ interface PaperKiteState {
   phase: "menu" | "playing" | "over";
   score: number;
   bestScore: number;
+  /** Score of the round that just ended, or 0 before any round has finished. */
+  lastScore: number;
   /** Vertical position as a fraction of the screen height: 0 is the top edge, 1 the bottom. */
   kiteY: number;
   /** Vertical velocity in screen heights per second: negative rises, positive falls. */
@@ -101,6 +103,47 @@ test("shows the menu", async ({ game }) => {
   expect(result.bestScore).toBe(0);
   expect(result.score).toBe(0);
   await game.evidence("first-screen");
+});
+
+test("shows the menu in Vietnamese", async ({ game }) => {
+  // Issue #92 criterion 1: every UI string has an EN and a VI form, chosen from the SDK language.
+  await game.open({ sdk: { language: "vi-VN" } });
+  const result = await state(game);
+  expect(result.phase).toBe("menu");
+  expect((await game.state()).language).toBe("vi");
+  expect(result.bestScore).toBe(0);
+  await game.evidence("first-screen-vi");
+});
+
+test("restores progress", async ({ game }) => {
+  // Issue #92 criterion 5: a new record raises the best, persists through a versioned save, is
+  // sent with sendScore, and survives reopening. A lower score must not lower the record.
+  await game.open({ hooks: { game: { seed: 1, gapSize: 420 } } });
+  await game.tapCenter();
+  await flyThroughGaps(game, 2);
+  // End the round by letting the kite fall; the round's score becomes the record.
+  await game.advance(4000);
+  const over = await state(game);
+  expect(over.phase).toBe("over");
+  expect(over.lastScore).toBeGreaterThanOrEqual(2);
+  expect(over.bestScore).toBe(over.lastScore);
+  await game.evidence("new-best");
+
+  // The round's score is reported to YouTube.
+  const calls = await game.calls();
+  expect(calls.find((call) => call.type === "sendScore")?.args).toEqual([
+    { value: over.lastScore },
+  ]);
+  // The score was written through the versioned save envelope.
+  const saved = await game.savedData();
+  expect(saved).toContain('"v":1');
+  expect(saved).toContain(`"bestScore":${over.lastScore}`);
+
+  // Reopening the game keeps the record on the menu.
+  await game.open({ sdk: { savedData: saved } });
+  expect((await state(game)).phase).toBe("menu");
+  expect((await state(game)).bestScore).toBe(over.lastScore);
+  await game.evidence("restored-best");
 });
 
 test("scores a gap", async ({ game }) => {
