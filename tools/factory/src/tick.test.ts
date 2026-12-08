@@ -551,4 +551,41 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(allRes.results).toHaveLength(1);
     expect(allRes.results[0]?.status).toBe("dispatched");
   });
+
+  it("ignores concurrency-cancelled duplicate CI runs when a newer run is pending or green", async () => {
+    const cancelledUrl = `https://github.com/${REPO}/actions/runs/71`;
+    const activeUrl = `https://github.com/${REPO}/actions/runs/72`;
+    let secondStatus: "in_progress" | "completed" = "in_progress";
+    let secondConclusion: string | null = null;
+
+    setupGithubMock({
+      reviews: [],
+      runs: () => [
+        { ...ciRun("completed", "cancelled", HEAD_SHA, 1), html_url: cancelledUrl },
+        { ...ciRun(secondStatus, secondConclusion, HEAD_SHA, 2), html_url: activeUrl },
+      ],
+      checks: () => [
+        {
+          name: "check",
+          state: "SUCCESS",
+          bucket: "pass",
+          link: `${activeUrl}/job/99`,
+        },
+      ],
+    });
+
+    // While the superseding run (#72) is still running, tick must stay pending and NOT dispatch FIX_CI.
+    const whileRunning = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(whileRunning.status).toBe("noop_ci_pending");
+    expect(mausbot.turnsStarted).toHaveLength(0);
+
+    // Once the superseding run (#72) succeeds (even if GitHub returns cancelled #71 first), tick dispatches REVIEW_PR.
+    secondStatus = "completed";
+    secondConclusion = "success";
+    const afterSuccess = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(afterSuccess.status).toBe("dispatched");
+    expect(afterSuccess.action).toBe("REVIEW_PR");
+    expect(afterSuccess.targetBot).toBe("Reviewer");
+    expect(afterSuccess.dedupKey).toBe(`REVIEW_PR:11:${HEAD_SHA}:run-72`);
+  });
 });

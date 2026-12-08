@@ -2,9 +2,12 @@ import {
   checkGameFiles,
   checkGameIssue,
   checkGameTests,
+  headCiRunsEndpoint,
   loadGamePr,
+  selectLatestCiRun,
   type GamePr,
   type PullRequest,
+  type WorkflowRun,
 } from "./game-pr.ts";
 import { api, gh } from "./github.ts";
 import {
@@ -16,15 +19,7 @@ import {
 } from "./next-state.ts";
 import { UsageError } from "./workspace.ts";
 
-export interface WorkflowRun {
-  id?: number;
-  status?: string;
-  conclusion: string | null;
-  head_sha: string;
-  head_branch: string;
-  updated_at?: string;
-  html_url: string;
-}
+export type { WorkflowRun } from "./game-pr.ts";
 
 export interface PrCheck {
   name: string;
@@ -173,18 +168,14 @@ export async function pollCi(
 
   for (;;) {
     const sha = game.pr.head.sha;
-    const branch = encodeURIComponent(game.pr.head.ref);
-    const {
-      workflow_runs: [run],
-    } = await api<{ workflow_runs: WorkflowRun[] }>(
-      `repos/${game.repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sha}&branch=${branch}&per_page=1`,
+    const { workflow_runs } = await api<{ workflow_runs: WorkflowRun[] }>(
+      headCiRunsEndpoint(game.repo, sha, game.pr.head.ref),
     );
+    const run = selectLatestCiRun(workflow_runs, sha, game.pr.head.ref);
     const completed =
       run !== undefined &&
       (run.status === undefined || run.status === "completed") &&
-      run.conclusion !== null &&
-      run.head_sha === sha &&
-      run.head_branch === game.pr.head.ref;
+      run.conclusion !== null;
 
     if (completed && run.conclusion !== "success") {
       const headState = await refreshHead();
