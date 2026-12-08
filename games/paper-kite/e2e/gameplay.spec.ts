@@ -1,9 +1,11 @@
 /**
  * Gameplay checks for Diều Giấy (Paper Kite).
  * Issue #89: the playable skeleton. Issue #90: wind-chime gaps and scoring.
+ * Issue #91: cord collision, the speed ramp and round length.
  * Every check is deterministic: `game.advance(ms)` drives Phaser time, no wall-clock waits.
  */
 import { expect, test, type GameDriver } from "@fanplay/playables-e2e";
+import { RULES } from "../src/theme.ts";
 
 interface PaperKiteState {
   phase: "menu" | "playing" | "over";
@@ -28,21 +30,42 @@ interface PaperKiteState {
   kiteBottomFraction: number;
   /** Gap height as a fraction of the screen height. */
   gapFraction: number;
+  /** Safe band inside a pair, smaller than the gap because the chime beads intrude. */
+  gapFreeFraction: number;
+  /** Drift speed in CSS pixels per second at the current score. */
+  scrollSpeedCss: number;
   /** Kite centre and half width as fractions of the screen width; cord half width likewise. */
   kiteXFraction: number;
   kiteHalfWidthFraction: number;
   cordHalfFraction: number;
+  /** What ended the last round: a cord, the top edge or the bottom edge. */
+  endedBy: "cord" | "top" | "bottom" | null;
 }
 
 const state = (game: GameDriver) => game.gameState<PaperKiteState>();
 
-/** The whole drawn kite sits inside the gap centred on `nextGapY`. */
+/** The whole drawn kite sits inside the gap's safe band centred on `nextGapY`. */
 function fitsInGap(s: PaperKiteState): boolean {
-  const halfGap = s.gapFraction / 2;
+  const halfBand = s.gapFreeFraction / 2;
   return (
-    s.kiteY - s.kiteTopFraction >= s.nextGapY - halfGap &&
-    s.kiteY + s.kiteBottomFraction <= s.nextGapY + halfGap
+    s.kiteY - s.kiteTopFraction >= s.nextGapY - halfBand &&
+    s.kiteY + s.kiteBottomFraction <= s.nextGapY + halfBand
   );
+}
+
+/** Taps to hold the kite in the next gap while the cords drift past, a few frames at a time. */
+async function flyThroughGaps(game: GameDriver, gaps: number): Promise<number> {
+  let elapsed = 0;
+  for (;;) {
+    const s = await state(game);
+    if (s.score >= gaps || s.phase !== "playing") return elapsed;
+    // Predict the next position so a tap lands the kite in the middle of the safe band.
+    const lead = s.kiteVy * 0.08;
+    if (s.kiteY + lead > s.nextGapY) await game.tapCenter();
+    await game.advance(64);
+    elapsed += 64;
+    if (elapsed > 25_000) return elapsed;
+  }
 }
 
 test("shows the menu", async ({ game }) => {
@@ -55,14 +78,14 @@ test("shows the menu", async ({ game }) => {
 });
 
 test("scores a gap", async ({ game }) => {
-  // A wider gap (the BRIEF's `gapSize` hook) so the whole kite can be flown through it.
-  await game.open({ hooks: { game: { seed: 1, gapSize: 260 } } });
+  // A wider gap (the BRIEF's `gapFraction` hook) so the whole kite can be flown through it.
+  await game.open({ hooks: { game: { seed: 1, gapFraction: 0.5 } } });
   await game.tapCenter();
   expect((await state(game)).phase).toBe("playing");
   expect((await state(game)).score).toBe(0);
 
   const start = await state(game);
-  expect(start.gapSize).toBe(260);
+  expect(start.gapFraction).toBeCloseTo(0.5, 2);
   expect(start.nextGapX).toBeGreaterThan(0);
   // Scoring happens once the cord's centre has drifted to the scoring line.
   expect(start.scoreLineX).toBeGreaterThan(0);
@@ -93,7 +116,7 @@ test("scores a gap", async ({ game }) => {
     }
     // Bang-bang control toward the current gap's centre.
     if (s.kiteY > s.nextGapY) await game.tapCenter();
-    await game.advance(16);
+    await game.advance(64);
     stepped += 1;
   }
   const scored = await state(game);
@@ -108,6 +131,61 @@ test("scores a gap", async ({ game }) => {
   // A fresh gap is queued ahead of the kite for the next point.
   expect(scored.nextGapX).toBeGreaterThan(scored.scoreLineX);
   await game.evidence("scored-gap");
+});
+
+test("dies on obstacle and edge", async ({ game }) => {
+  // Issue #91: touching a cord ends the round; so does the bottom edge. A normal gap, no help.
+  await game.open({ hooks: { game: { seed: 1 } } });
+  await game.tapCenter();
+  expect((await state(game)).phase).toBe("playing");
+
+  // Hold the kite high, above the first gap, so the upper cord catches it as the pair drifts in.
+  for (let stepped = 0; stepped < 100; stepped += 1) {
+    const s = await state(game);
+    if (s.phase !== "playing") break;
+    if (s.kiteY > 0.18) await game.tapCenter();
+    await game.advance(64);
+  }
+  const hitCord = await state(game);
+  expect(hitCord.phase).toBe("over");
+  expect(hitCord.endedBy).toBe("cord");
+  expect(hitCord.score).toBe(0);
+  await game.evidence("cord-hit");
+
+  // Replay, then let the kite fall: its drawn shape touching the bottom edge also ends the round.
+  await game.advance(500);
+  await game.tapCenter();
+  expect((await state(game)).phase).toBe("playing");
+  await game.advance(4000);
+  const fell = await state(game);
+  expect(fell.phase).toBe("over");
+  expect(fell.endedBy).toBe("bottom");
+});
+
+test("speeds up", async ({ game }) => {
+  // Issue #91: the drift speed climbs with the score, so a normal round stays under 30 seconds.
+  // The default base speed is read at score 0 first, then a faster base shortens the ramp run.
+  await game.open({ hooks: { game: { seed: 1, gapFraction: 0.5 } } });
+  await game.tapCenter();
+  const baseline = await state(game);
+  expect(baseline.score).toBe(0);
+  expect(baseline.scrollSpeedCss).toBeCloseTo(RULES.startSpeedCss, 0);
+
+  await game.open({ hooks: { game: { seed: 1, gapFraction: 0.5, startSpeed: 600 } } });
+  await game.tapCenter();
+  const start = await state(game);
+  expect(start.scrollSpeedCss).toBeCloseTo(600, 0);
+
+  const elapsed = await flyThroughGaps(game, 5);
+  const faster = await state(game);
+  expect(faster.phase, "the kite must survive the ramp to read the higher speed").toBe("playing");
+  expect(faster.score).toBe(5);
+  expect(faster.scrollSpeedCss).toBeGreaterThan(start.scrollSpeedCss);
+  // Each point adds a fixed fraction of the base speed: the same ratio whatever the base.
+  expect(faster.scrollSpeedCss / start.scrollSpeedCss).toBeCloseTo(1 + 5 * RULES.speedPerPoint, 1);
+  // Five gaps at the ramping speed take well under one 30-second round.
+  expect(elapsed).toBeLessThan(30_000);
+  await game.evidence("speed-up");
 });
 
 test("flaps and falls", async ({ game }) => {

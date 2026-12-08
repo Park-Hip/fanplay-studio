@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { e2eNumber, publishDebugState } from "@fanplay/playables-kit/test-hooks";
 import { Background } from "../background.ts";
 import { Chimes } from "../chimes.ts";
+import { kiteHitsCord, cordGeometry, type CordGeometry } from "../collide.ts";
 import { Hud } from "../hud.ts";
 import { stringsFor } from "../i18n.ts";
 import { Kite } from "../kite.ts";
@@ -31,6 +32,8 @@ export class PlayScene extends Phaser.Scene {
   private kiteVy = 0;
   /** Ignores taps right after a round ends, so a late tap does not instantly replay. */
   private acceptStartAt = 0;
+  /** Why the last round ended: a cord, the top edge or the bottom edge. */
+  private endedBy: "cord" | "top" | "bottom" | null = null;
 
   constructor() {
     super("play");
@@ -76,38 +79,78 @@ export class PlayScene extends Phaser.Scene {
     );
     this.kiteY += this.kiteVy * dt;
 
-    this.chimes.update(dt, RULES.scrollSpeed);
+    this.chimes.update(dt, this.scrollSpeed());
     this.countPassedGaps();
     this.drawChimes();
 
-    if (this.hitsEdge()) {
+    if (this.hitsEdge() !== null || this.hitsCord()) {
       this.endRound();
       return;
     }
     this.placeKite();
   }
 
-  /** CSS-pixel gap height, overridable per test via `e2eNumber("gapSize", …)`. */
+  /**
+   * Screen widths per second the cords drift right-to-left. The base speed is given in CSS pixels
+   * per second (tests override it) and the score ramp multiplies it, so every aspect plays alike.
+   */
+  private scrollSpeed(): number {
+    const base = Math.max(10, e2eNumber("startSpeed", RULES.startSpeedCss)) / window.innerWidth;
+    const growth = Math.min(1 + this.score * RULES.speedPerPoint, RULES.speedCap);
+    return base * growth;
+  }
+
+  /** True when the kite's drawn outline touches either cord of any pair in its column. */
+  private hitsCord(): boolean {
+    const { width, height } = this.scale;
+    const profile = {
+      cx: width * RULES.x,
+      cy: this.kiteY * height,
+      halfWidth: this.kite.halfWidth,
+      halfHeight: this.kite.topExtent,
+      bottomExtent: this.kite.bottomExtent,
+    };
+    return this.chimes.pairs.some((pair) => kiteHitsCord(profile, this.cords(pair.x, pair.gapY)));
+  }
+
+  /**
+   * Gap size as a fraction of the screen height, with a floor that always clears the kite's whole
+   * drawn shape (tail included) plus a margin, so it is winnable at every aspect ratio. Tests can
+   * widen it with `e2eNumber("gapFraction", …)`.
+   */
+  private gapFraction(): number {
+    const { height } = this.scale;
+    const shape = (this.kite.topExtent + this.kite.bottomExtent) / height;
+    const floor = Math.max(RULES.gapMinFraction, shape + RULES.gapMargin);
+    return Math.min(0.9, Math.max(floor, e2eNumber("gapFraction", floor)));
+  }
+
+  /** Gap height in CSS pixels, for tests that read it in screen pixels. */
   private gapSizeCss(): number {
-    return Math.max(40, e2eNumber("gapSize", RULES.gapSizeCss));
+    return this.gapFraction() * window.innerHeight;
   }
 
-  /** Cord thickness in CSS pixels, so pair geometry is testable in the same units. */
-  private cordSizeCss(): number {
-    const cssPerPhysical = this.scale.width / window.innerWidth;
-    return Math.max(3, this.scale.width * RULES.cordThickness) / cssPerPhysical;
+  /** Physical pixels per CSS pixel, since Phaser draws at the device's physical resolution. */
+  private cssPerPhysical(): number {
+    return this.scale.width / window.innerWidth;
   }
 
-  /** Kite half width in screen-width fractions. */
-  private kiteHalfWidthFraction(): number {
-    const { width } = this.scale;
-    return this.kite.halfWidth / width;
+  /** Cord thickness in pixels, scaled to the smaller screen side like the kite. */
+  private cordSize(): number {
+    const { width, height } = this.scale;
+    return Math.max(3, Math.min(width, height) * RULES.cordThickness);
   }
 
-  /** Cord center fraction at which a gap scores: its trailing edge clears the kite's left edge. */
+  /** The pair's cording as drawn, at `x` and `gapY`, in the pixels `draw` uses. */
+  private cords(x: number, gapY = 0.5): CordGeometry {
+    const { width, height } = this.scale;
+    return cordGeometry(x, gapY, width, height, this.gapFraction(), this.cordSize());
+  }
+
+  /** Cord centre fraction at which a gap scores: its trailing edge clears the kite's left edge. */
   private scoreLineX(): number {
-    const cordHalf = this.cordSizeCss() / 2 / window.innerWidth;
-    return RULES.x - this.kiteHalfWidthFraction() - cordHalf;
+    const cordHalf = this.cords(0).cordHalf / this.scale.width;
+    return RULES.x - this.kite.halfWidth / this.scale.width - cordHalf;
   }
 
   /**
@@ -128,10 +171,14 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private drawChimes(): void {
+    if (this.phase === "over") {
+      this.chimes.clear();
+      return;
+    }
     const { width, height } = this.scale;
     // Gap size is given in CSS pixels; convert to a fraction of the (physical) screen height.
     const gapFraction = this.gapSizeCss() / window.innerHeight;
-    this.chimes.draw(width, height, gapFraction);
+    this.chimes.draw(width, height, gapFraction, this.cordSize());
   }
 
   private readonly layout = (): void => {
@@ -145,13 +192,15 @@ export class PlayScene extends Phaser.Scene {
   };
 
   /**
-   * True when any drawn part of the kite — diamond or tail — touches the top or bottom edge.
+   * Which screen edge the kite's drawn shape touches — diamond or tail — or `null` while clear.
    * Collision uses the kite's own extents, not just its centre.
    */
-  private hitsEdge(): boolean {
+  private hitsEdge(): "top" | "bottom" | null {
     const { height } = this.scale;
     const centerY = this.kiteY * height;
-    return centerY - this.kite.topExtent <= 0 || centerY + this.kite.bottomExtent >= height;
+    if (centerY - this.kite.topExtent <= 0) return "top";
+    if (centerY + this.kite.bottomExtent >= height) return "bottom";
+    return null;
   }
 
   private placeKite(): void {
@@ -166,6 +215,7 @@ export class PlayScene extends Phaser.Scene {
     this.kiteY = RULES.startY;
     this.kiteVy = 0;
     this.acceptStartAt = 0;
+    this.endedBy = null;
     this.chimes.reset();
     this.hud.show("playing", { score: 0, best: this.save.bestScore });
     this.drawChimes();
@@ -178,11 +228,15 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private endRound(): void {
+    const edge = this.hitsEdge();
+    this.endedBy = edge ?? "cord";
     this.phase = "over";
     this.kiteY = Phaser.Math.Clamp(this.kiteY, 0, 1);
     this.kiteVy = 0;
     this.acceptStartAt = this.time.now + 400;
     this.placeKite();
+    // Wipe the frozen cording so the game-over text reads without a cord cutting through it.
+    this.chimes.clear();
     this.hud.show("over", { score: this.score, best: this.save.bestScore });
   }
 
@@ -201,20 +255,17 @@ export class PlayScene extends Phaser.Scene {
         nextGapX: next?.x ?? -1,
         nextGapY: next?.gapY ?? -1,
         gapSize: this.gapSizeCss(),
-        /** Cord centre fraction at which a gap scores (trailing edge clears the kite's left edge). */
         scoreLineX: this.scoreLineX(),
-        /** Cord width in CSS pixels. */
-        cordSize: this.cordSizeCss(),
-        /** Drawn kite extents as fractions of the screen height, measured from the centre. */
+        cordSize: this.cordSize() / this.cssPerPhysical(),
         kiteTopFraction: this.kite.topExtent / height,
         kiteBottomFraction: this.kite.bottomExtent / height,
-        /** Gap height as a fraction of the screen height. */
         gapFraction: this.gapSizeCss() / window.innerHeight,
-        /** Kite centre and half width as fractions of the screen width. */
         kiteXFraction: RULES.x,
-        kiteHalfWidthFraction: this.kiteHalfWidthFraction(),
-        /** Cord half width as a fraction of the screen width. */
-        cordHalfFraction: this.cordSizeCss() / 2 / window.innerWidth,
+        kiteHalfWidthFraction: this.kite.halfWidth / this.scale.width,
+        cordHalfFraction: this.cords(0).cordHalf / this.scale.width,
+        scrollSpeedCss: this.scrollSpeed() * window.innerWidth,
+        gapFreeFraction: (this.cords(0).freeBottom - this.cords(0).freeTop) / height,
+        endedBy: this.endedBy,
       };
     };
     publishDebugState<SaveData>(
