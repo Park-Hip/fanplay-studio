@@ -25,11 +25,12 @@ export const RULES = {
   kiteWidth: 0.07,
   kiteHeight: 0.1,
   /**
-   * Gap height as a fraction of the screen height. It never shrinks below the kite's own drawn
-   * height plus `gapMargin`, so the whole shape (tail included) always fits at every aspect ratio.
+   * Default gap height as a fraction of the screen height: the kite's own drawn height (tail
+   * included) plus `gapMargin`, with a floor so it stays playable at every aspect ratio. Tests
+   * override it in CSS pixels with `e2eNumber("gapSize", …)`, as the BRIEF specifies.
    */
-  gapMinFraction: 0.2,
-  gapMargin: 0.06,
+  gapMinFraction: 0.34,
+  gapMargin: 0.12,
   /** Where the gap centre may appear, as fractions of the screen height. */
   gapMin: 0.3,
   gapMax: 0.7,

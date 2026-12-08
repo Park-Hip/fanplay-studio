@@ -114,20 +114,21 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Gap size as a fraction of the screen height, with a floor that always clears the kite's whole
-   * drawn shape (tail included) plus a margin, so it is winnable at every aspect ratio. Tests can
-   * widen it with `e2eNumber("gapFraction", …)`.
+   * Gap height in CSS pixels. The default is the kite's drawn height (whole shape, tail included)
+   * plus a margin, so it is winnable at every aspect ratio; tests override it with the BRIEF's
+   * `e2eNumber("gapSize", …)` hook, given in CSS pixels like the rest of the UI.
    */
-  private gapFraction(): number {
+  private gapSizeCss(): number {
     const { height } = this.scale;
     const shape = (this.kite.topExtent + this.kite.bottomExtent) / height;
-    const floor = Math.max(RULES.gapMinFraction, shape + RULES.gapMargin);
-    return Math.min(0.9, Math.max(floor, e2eNumber("gapFraction", floor)));
+    const defaultCss =
+      (Math.max(RULES.gapMinFraction, shape) + RULES.gapMargin) * window.innerHeight;
+    return Math.max(40, e2eNumber("gapSize", defaultCss));
   }
 
-  /** Gap height in CSS pixels, for tests that read it in screen pixels. */
-  private gapSizeCss(): number {
-    return this.gapFraction() * window.innerHeight;
+  /** Gap size as a fraction of the screen height, clamped so it always fits on screen. */
+  private gapFraction(): number {
+    return Math.min(0.9, this.gapSizeCss() / window.innerHeight);
   }
 
   /** Physical pixels per CSS pixel, since Phaser draws at the device's physical resolution. */
