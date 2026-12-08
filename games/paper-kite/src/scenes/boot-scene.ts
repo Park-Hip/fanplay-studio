@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { chimeSoundDataUri, flapSoundDataUri } from "../audio.ts";
 import { emptySave, kit } from "../kit.ts";
 import { THEME } from "../theme.ts";
 import type { PlayData } from "./play-scene.ts";
@@ -34,6 +35,9 @@ export class BootScene extends Phaser.Scene {
         resolve();
       });
     });
+
+    this.load.audio("flap", flapSoundDataUri());
+    this.load.audio("chime", chimeSoundDataUri());
   }
 
   create(): void {

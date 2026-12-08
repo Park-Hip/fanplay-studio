@@ -22,7 +22,9 @@ export class Hud {
     this.title = text(THEME.text, "800");
     this.subtitle = text(THEME.textMuted, "600");
     this.prompt = text(THEME.text, "700");
-    this.score = text(THEME.text, "800").setOrigin(0, 0);
+    // Top-right, right-aligned: the kite flies up and down a left-third column, so the score must
+    // stay clear of it at every aspect ratio.
+    this.score = text(THEME.text, "800").setOrigin(1, 0);
 
     scene.tweens.add({
       targets: this.prompt,
@@ -40,7 +42,7 @@ export class Hud {
     this.title.setFontSize(fontSize(width, height, 0.11)).setPosition(width / 2, height * 0.3);
     this.subtitle.setFontSize(fontSize(width, height, 0.045)).setPosition(width / 2, height * 0.4);
     this.prompt.setFontSize(fontSize(width, height, 0.05)).setPosition(width / 2, height * 0.58);
-    this.score.setFontSize(fontSize(width, height, 0.055)).setPosition(margin, margin);
+    this.score.setFontSize(fontSize(width, height, 0.055)).setPosition(width - margin, margin);
   }
 
   show(phase: Phase, values: { score: number; best: number }): void {

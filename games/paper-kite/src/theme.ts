@@ -5,21 +5,38 @@ export const THEME = {
   cloud: 0xffffff,
   accent: 0xff7a4d,
   accentDeep: 0xc8422a,
+  string: 0x7a5230,
+  chime: 0xffd86b,
   text: "#f7f9ff",
   textMuted: "#c7d2f0",
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
 } as const;
 
-/** Vertical-flight tuning, all relative to the screen height so every aspect plays the same. */
+/** Vertical-flight and scroll tuning, all in fractions of the screen so every aspect plays the same. */
 export const RULES = {
-  gravity: 1.6,
-  flap: 1,
+  gravity: 1.3,
+  // A gentle impulse: one hop rises `flap^2 / (2*gravity)` ≈ 0.10 of the screen, comfortably
+  // less than a gap, so the kite can be steered through a gap at every aspect ratio.
+  flap: 0.5,
   maxFall: 1.6,
   maxRise: 1.3,
   startY: 0.45,
   x: 0.3,
   kiteWidth: 0.07,
   kiteHeight: 0.1,
+  /** Default gap height in CSS pixels; tests override it via `e2eNumber("gapSize", …)`. */
+  gapSizeCss: 180,
+  /** Where the gap centre may appear, as fractions of the screen height. */
+  gapMin: 0.3,
+  gapMax: 0.7,
+  /** Horizontal drift speed in screen widths per second. */
+  scrollSpeed: 0.45,
+  /** Horizontal distance between consecutive gaps, in screen widths. */
+  pairSpacing: 0.8,
+  /** Where the first pair starts, just off the right edge. */
+  firstPairX: 1.15,
+  /** Cord thickness as a fraction of the screen width. */
+  cordThickness: 0.03,
 } as const;
 
 /** Font size scaled to the screen, so every aspect ratio stays legible. */

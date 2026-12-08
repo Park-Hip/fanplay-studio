@@ -10,6 +10,8 @@ export class Kite {
   topExtent = 0;
   /** Drawn distance from the centre down to the end of the tail, in pixels. */
   bottomExtent = 0;
+  /** Drawn half width (the diamond's widest point), in pixels. */
+  halfWidth = 0;
 
   constructor(scene: Phaser.Scene) {
     this.shape = scene.add.graphics().setDepth(5);
@@ -37,6 +39,7 @@ export class Kite {
     // The diamond spans ±height/2; the tail hangs a little past the bottom tip.
     this.topExtent = height / 2;
     this.bottomExtent = height * 0.98;
+    this.halfWidth = width / 2;
     this.draw();
   }
 
