@@ -72,7 +72,7 @@ export class PlayScene extends Phaser.Scene {
       RULES.maxFall,
     );
     this.kiteY += this.kiteVy * dt;
-    if (this.kiteY <= 0 || this.kiteY >= 1) {
+    if (this.hitsEdge()) {
       this.endRound();
       return;
     }
@@ -87,6 +87,16 @@ export class PlayScene extends Phaser.Scene {
     this.kite.setSize(unit * RULES.kiteWidth, unit * RULES.kiteHeight);
     this.placeKite();
   };
+
+  /**
+   * True when any drawn part of the kite — diamond or tail — touches the top or bottom edge.
+   * Collision uses the kite's own extents, not just its centre.
+   */
+  private hitsEdge(): boolean {
+    const { height } = this.scale;
+    const centerY = this.kiteY * height;
+    return centerY - this.kite.topExtent <= 0 || centerY + this.kite.bottomExtent >= height;
+  }
 
   private placeKite(): void {
     const { width, height } = this.scale;

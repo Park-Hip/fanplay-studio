@@ -46,18 +46,36 @@ test("flaps and falls", async ({ game }) => {
   expect(climbed.kiteY).toBeLessThan(afterFlap.kiteY);
 });
 
-test("dies on the edge and replays", async ({ game }) => {
+test("dies on the bottom edge when the kite shape touches it", async ({ game }) => {
   await game.open();
   await game.tapCenter();
   expect((await state(game)).phase).toBe("playing");
 
-  // Let the kite fall all the way to the bottom edge.
+  // Let the kite fall until the drawn shape reaches the bottom, not just its centre.
   await game.advance(4000);
   const over = await state(game);
   expect(over.phase).toBe("over");
-  expect(over.kiteY).toBe(1);
+  // Collision fires on the shape, so the centre is still short of the edge.
+  expect(over.kiteY).toBeGreaterThan(0.85);
+  expect(over.kiteY).toBeLessThan(1);
   expect(over.score).toBe(0);
   await game.evidence("round-over");
+});
+
+test("dies on the top edge and replays", async ({ game }) => {
+  await game.open();
+  await game.tapCenter();
+  expect((await state(game)).phase).toBe("playing");
+
+  // Repeated taps keep the kite climbing until the shape touches the top edge.
+  for (let i = 0; i < 12 && (await state(game)).phase === "playing"; i += 1) {
+    await game.tapCenter();
+    await game.advance(120);
+  }
+  const over = await state(game);
+  expect(over.phase).toBe("over");
+  expect(over.kiteY).toBeLessThan(0.1);
+  expect(over.kiteY).toBeGreaterThan(0);
 
   // A late tap does nothing until the short replay delay has passed.
   await game.advance(500);
