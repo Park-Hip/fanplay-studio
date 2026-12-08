@@ -1,9 +1,7 @@
 import Phaser from "phaser";
 import { emptySave, kit } from "../kit.ts";
+import { THEME } from "../theme.ts";
 import type { PlayData } from "./play-scene.ts";
-
-const SHELL_BG_GLOW = 0x1d2357;
-const SHELL_ACCENT = 0xffc83d;
 
 /**
  * Shows a language-neutral loading screen, reports `firstFrameReady()` once that frame is on
@@ -22,9 +20,9 @@ export class BootScene extends Phaser.Scene {
     const barWidth = unit * 0.45;
     const barHeight = Math.max(4, unit * 0.012);
 
-    this.add.rectangle(width / 2, height / 2, barWidth, barHeight, SHELL_BG_GLOW).setOrigin(0.5);
+    this.add.rectangle(width / 2, height / 2, barWidth, barHeight, THEME.skyTop).setOrigin(0.5);
     const fill = this.add
-      .rectangle((width - barWidth) / 2, height / 2, barWidth * 0.35, barHeight, SHELL_ACCENT)
+      .rectangle((width - barWidth) / 2, height / 2, barWidth * 0.35, barHeight, THEME.accent)
       .setOrigin(0, 0.5);
     this.load.on(Phaser.Loader.Events.PROGRESS, (progress: number) => {
       fill.width = barWidth * Math.max(0.35, progress);
