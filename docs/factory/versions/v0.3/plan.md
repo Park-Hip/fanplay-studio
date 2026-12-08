@@ -3,7 +3,7 @@
 > Kế hoạch · viết 06/12/2026
 > Cơ sở: [phân tích Color Slide](../v0.2/analysis.md) · [bộ ADR](../../../engineering/adr/README.md) · [kế hoạch v0.2](../v0.2/plan.md)
 > Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../product/).
-> Trạng thái: đã hoàn tất Đợt 1–5 (`V03-1` đến `V03-12`, 12/12 issue kỹ thuật đã gộp vào `main`, đã kiểm chứng 6/6 kịch bản Ruleset `game/*`, đã đồng bộ VPS cố định và bật `fanplay-tick.timer` 60 giây); còn Đợt 6 (`V03-13` / #69) chờ người chọn đề bài game đo và ghi % hạn mức gói trước khi khởi chạy.
+> Trạng thái: đã hoàn tất Đợt 1–5 (`V03-1` đến `V03-12`, 12/12 issue kỹ thuật đã gộp vào `main`, đã kiểm chứng 6/6 kịch bản Ruleset `game/*`, đã đồng bộ VPS cố định và bật `fanplay-tick.timer` 60 giây); Đợt 6 (`V03-13` / #69) đã chốt game đo `paper-kite` và nhãn `factory-v0.3`, chờ giao cho Chief; lượt này không ghi % hạn mức gói (xem mục 6).
 
 **Xóa bớt mã tự viết, dựa vào tính năng sẵn có của GitHub và Playwright, bỏ kiểm lặp trên VPS cố định, và đưa LLM ra khỏi đường chuyển trạng thái cơ học.**
 **Sau đó chạy một game đo mới trên vỏ `game-shell` với cùng 3 model và nhịp 4 issue của v0.2, rồi đo lại bằng bộ 4 KPI mới.**
@@ -67,25 +67,25 @@ Các con số của v0.2 ở hai bảng dưới lấy từ [phân tích v0.2](..
 Triển khai tuần tự theo đúng 6 đợt đã chốt ngày 06/12/2026 trong [phân tích v0.2](../v0.2/analysis.md#phạm-vi-và-thứ-tự-v03-tránh-đổi-đồng-loạt-7-trục-cùng-lúc), tránh đổi đồng loạt nhiều trục mà không đo riêng được.
 Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priority:p1` theo mức ưu tiên.
 
-| Mã     | Đợt | Ưu tiên | Issue | Việc                                                                                                              | Cơ sở                       | Trạng thái                  |
-| ------ | --- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------- | --------------------------- | --------------------------- |
-| V03-1  | 1   | P0      | #57   | Sửa công cụ đo (`report`, `export-log`), chạy lại báo cáo v0.1 & v0.2 và đóng v0.2                                | B9, ADR-007                 | Đã xong (#75)               |
-| V03-2  | 1   | P0      | #58   | Sửa bẫy vận hành: `game.evidence()`, bỏ double build, diệt tiến trình `detached`, vá `umask 077`, xóa rác         | B2, B3, B4, B12, R11, R12   | Đã xong (#74)               |
-| V03-3  | 1   | P0      | #59   | Chốt Node 24 toàn repo, bật `erasableSyntaxOnly` và bỏ `tsx` khỏi CLI                                             | B10, ADR-008                | Đã xong (#71)               |
-| V03-4  | 1   | P0      | #60   | CI xuất artifact `e2e-evidence` và Reviewer duyệt từ bằng chứng CI thay vì chạy lại full `verify`                 | B2, ADR-003                 | Đã xong (#73)               |
-| V03-5  | 1   | P0      | #61   | ESLint: chặn ép kiểu `DebugState`, chặn `window.fetch`/`globalThis.*`, giữ `max-lines: 250` và miễn `src/data/**` | B6, R8, ADR-009             | Đã xong (#72)               |
-| V03-6  | 2   | P0      | #62   | Spike `playwright test --list --reporter=json`, thay 2 lexer viết tay, gỡ `@quarantine` và tách `gate-eval`       | B6, B10, R3, R10, ADR-008   | Đã xong (#76)               |
-| V03-7  | 2   | P0      | #63   | Tách `pr-policy` vào CI, bật review gốc + `CODEOWNERS` + Ruleset `game/*` + auto-merge + `FIX_PR`                 | B5, B6, B8, R2, ADR-004     | Đã xong (#78, 6/6 kịch bản) |
-| V03-8  | 3   | P1      | #64   | Spike API cục bộ OpenMausBot `0.1.195` và chốt vai trò MausBot (trực tiếp hay headless)                           | B7, ADR-005                 | Đã xong (#77, Đường A)      |
-| V03-9  | 3   | P1      | #65   | Xây `pnpm factory tick <slug>` (khóa chống giao trùng + `flock`) và systemd timer 60 giây trên VPS                | B7, B8, R4, R5, R6, ADR-005 | Đã xong (#83, timer bật)    |
-| V03-10 | 4   | P1      | #66   | Xây `templates/game-shell/`, `@fanplay/playables-e2e`, chuyển test hooks vào kit và migrate 2 game cũ             | B12, ADR-002                | Đã xong (#84)               |
-| V03-11 | 4   | P1      | #67   | Thêm monkey test có seed trong CI và `pnpm factory verify --fast` cho vòng lặp Builder                            | B2, ADR-003                 | Đã xong (#85)               |
-| V03-12 | 5   | P1      | #68   | Rút gọn hướng dẫn về một nguồn, bỏ nhắc đọc doc trong dispatch, dọn file lỗi thời và đo `promptBytes.stable`      | B11, ADR-006                | Đã xong (#86, -33.8% bytes) |
-| V03-13 | 6   | P1      | #69   | Chạy game đo v0.3 trên `game-shell`, playtest theo checklist, xuất log, lập `analysis.md` và cập nhật bảng        | ADR-007, ADR-009            | Sẵn sàng (chờ game đo)      |
+| Mã     | Đợt | Ưu tiên | Issue | Việc                                                                                                              | Cơ sở                       | Trạng thái                   |
+| ------ | --- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------- | --------------------------- | ---------------------------- |
+| V03-1  | 1   | P0      | #57   | Sửa công cụ đo (`report`, `export-log`), chạy lại báo cáo v0.1 & v0.2 và đóng v0.2                                | B9, ADR-007                 | Đã xong (#75)                |
+| V03-2  | 1   | P0      | #58   | Sửa bẫy vận hành: `game.evidence()`, bỏ double build, diệt tiến trình `detached`, vá `umask 077`, xóa rác         | B2, B3, B4, B12, R11, R12   | Đã xong (#74)                |
+| V03-3  | 1   | P0      | #59   | Chốt Node 24 toàn repo, bật `erasableSyntaxOnly` và bỏ `tsx` khỏi CLI                                             | B10, ADR-008                | Đã xong (#71)                |
+| V03-4  | 1   | P0      | #60   | CI xuất artifact `e2e-evidence` và Reviewer duyệt từ bằng chứng CI thay vì chạy lại full `verify`                 | B2, ADR-003                 | Đã xong (#73)                |
+| V03-5  | 1   | P0      | #61   | ESLint: chặn ép kiểu `DebugState`, chặn `window.fetch`/`globalThis.*`, giữ `max-lines: 250` và miễn `src/data/**` | B6, R8, ADR-009             | Đã xong (#72)                |
+| V03-6  | 2   | P0      | #62   | Spike `playwright test --list --reporter=json`, thay 2 lexer viết tay, gỡ `@quarantine` và tách `gate-eval`       | B6, B10, R3, R10, ADR-008   | Đã xong (#76)                |
+| V03-7  | 2   | P0      | #63   | Tách `pr-policy` vào CI, bật review gốc + `CODEOWNERS` + Ruleset `game/*` + auto-merge + `FIX_PR`                 | B5, B6, B8, R2, ADR-004     | Đã xong (#78, 6/6 kịch bản)  |
+| V03-8  | 3   | P1      | #64   | Spike API cục bộ OpenMausBot `0.1.195` và chốt vai trò MausBot (trực tiếp hay headless)                           | B7, ADR-005                 | Đã xong (#77, Đường A)       |
+| V03-9  | 3   | P1      | #65   | Xây `pnpm factory tick <slug>` (khóa chống giao trùng + `flock`) và systemd timer 60 giây trên VPS                | B7, B8, R4, R5, R6, ADR-005 | Đã xong (#83, timer bật)     |
+| V03-10 | 4   | P1      | #66   | Xây `templates/game-shell/`, `@fanplay/playables-e2e`, chuyển test hooks vào kit và migrate 2 game cũ             | B12, ADR-002                | Đã xong (#84)                |
+| V03-11 | 4   | P1      | #67   | Thêm monkey test có seed trong CI và `pnpm factory verify --fast` cho vòng lặp Builder                            | B2, ADR-003                 | Đã xong (#85)                |
+| V03-12 | 5   | P1      | #68   | Rút gọn hướng dẫn về một nguồn, bỏ nhắc đọc doc trong dispatch, dọn file lỗi thời và đo `promptBytes.stable`      | B11, ADR-006                | Đã xong (#86, -33.8% bytes)  |
+| V03-13 | 6   | P1      | #69   | Chạy game đo v0.3 trên `game-shell`, playtest theo checklist, xuất log, lập `analysis.md` và cập nhật bảng        | ADR-007, ADR-009            | Đã chốt game đo `paper-kite` |
 
 ### Chi tiết đầu ra và điều kiện xong của từng đợt
 
-#### Đợt 1 — Đóng v0.2 bằng số liệu sạch, sửa bẫy P0 và chốt nền tảng
+#### Đợt 1: Đóng v0.2 bằng số liệu sạch, sửa bẫy P0 và chốt nền tảng
 
 - **V03-1 (Công cụ đo & đóng v0.2):**
   - `report-mausbot.ts` đọc `cachedInput` và `botName`, trừ `cachedInput` khỏi `input` tổng, in bảng token (chưa cache / đã cache / output) làm số chính, tách cột nguồn giá (`reported` / `estimated` / `fallback`) và cảnh báo rõ khi `costUsd` rỗng.
@@ -111,7 +111,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Thêm selector chặn ép kiểu `DebugState` vào `eslint.config.js`; mở rộng `no-restricted-properties` chặn `window.fetch` và `globalThis.*`.
   - Giữ `max-lines: 250` cho mã game và miễn riêng `games/*/src/data/**`; thêm test xác nhận file dữ liệu > 250 dòng qua lint còn file scene > 250 dòng bị chặn.
 
-#### Đợt 2 — Cổng PR trong CI, cổng merge gốc của GitHub và dọn mã công cụ
+#### Đợt 2: Cổng PR trong CI, cổng merge gốc của GitHub và dọn mã công cụ
 
 - **V03-6 (Quét test bằng Playwright & gỡ quarantine):**
   - Spike 30-60 phút xác nhận `playwright test --list --reporter=json` xuất đủ tiêu đề và annotation `skip`/`fixme` trên mọi file `e2e/*.spec.ts` (kể cả ca `https://` đứng trước `test.skip` cùng dòng); nếu không đủ, dùng fallback một module AST `ts.createSourceFile`.
@@ -127,7 +127,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Sửa `decideNextStep`: thêm `FIX_PR`, sửa `rework`, kiểm `commit_id === headSha`, đếm `FIX_CI` trượt 2 lần liên tiếp → `DIAGNOSE`, nhận comment `BLOCKED:` từ Builder.
   - **Cổng qua đợt:** chạy đủ 6 kịch bản kiểm chứng của [ADR-004](../../../engineering/adr/adr-004-split-pr-policy-and-native-merge-gate.md#kiểm-chứng) trên nhánh thử `game/_policy-test` trước khi bật cho mọi nhánh `game/*`.
 
-#### Đợt 3 — Điều phối tất định bền vững
+#### Đợt 3: Điều phối tất định bền vững
 
 - **V03-8 (Spike MausBot `0.1.195`):**
   - Kiểm tra OpenMausBot `0.1.195` có API hoặc CLI cục bộ để giao lượt vào đúng thread mà không đánh thức Chief hay không.
@@ -139,7 +139,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Cài systemd timer 60 giây trên VPS cho các game đang mở; cập nhật `bots/chief.md` để Chief chỉ chạy khi viết `BRIEF.md`, chia issue, `DIAGNOSE` hoặc `ESCALATE_HUMAN`.
   - Đủ 4 test tự động theo [ADR-005](../../../engineering/adr/adr-005-deterministic-state-coordinator.md#kiểm-chứng) (trùng sự kiện, lỡ sự kiện, dừng đột ngột, `FIX_CI` 2 lần → `DIAGNOSE`).
 
-#### Đợt 4 — Vỏ `game-shell`, package `@fanplay/playables-e2e`, monkey test và `verify --fast`
+#### Đợt 4: Vỏ `game-shell`, package `@fanplay/playables-e2e`, monkey test và `verify --fast`
 
 - **V03-10 (`game-shell` & `@fanplay/playables-e2e`):**
   - Chuyển test hooks vào subpath riêng của `@fanplay/playables-kit`.
@@ -150,7 +150,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Thêm monkey test có seed (chạm, kéo, pause/resume, đổi kích thước trên 3 khung) vào `@fanplay/playables-e2e`, in seed ra log và fail khi có lỗi console, exception hoặc vi phạm bất biến game khai báo.
   - Thêm `pnpm factory verify <slug> --fast` (1 khung, spec liên quan) cho vòng lặp Builder; `pr-body` từ chối báo cáo `--fast`, bắt buộc 1 lần full verify sau commit cuối trước khi push.
 
-#### Đợt 5 — Dọn hướng dẫn một nguồn
+#### Đợt 5: Dọn hướng dẫn một nguồn
 
 - **V03-12 (Hướng dẫn một nguồn & đo `promptBytes.stable`):**
   - Chỉ làm sau khi các cổng của Đợt 1-4 đã hoạt động thật; không xóa lời nhắc của luật nào chưa có cổng thi hành.
@@ -158,7 +158,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Bỏ câu `"Làm theo charter của bạn và AGENTS.md"` ở phần mở đầu dispatch; sửa mọi mâu thuẫn (thứ tự commit/verify, model thực tế, `BRIEF.md`); xóa hoặc gắn nhãn lỗi thời cho `bots/producer.md` và `docs/factory/operations.md`.
   - Kiểm chứng: mỗi luật cứng trong `AGENTS.md` trỏ được về required check hoặc Ruleset.
 
-#### Đợt 6 — Chạy game đo v0.3 và đóng phiên bản
+#### Đợt 6: Chạy game đo v0.3 và đóng phiên bản
 
 - **V03-13 (Chạy đo, playtest & phân tích):**
   - Chốt mục 6 "Cấu hình lần chạy" trước khi giao game (commit SHA, tag `factory-v0.3`, CPU steal nền VPS, % hạn mức các gói).
@@ -217,17 +217,17 @@ Những việc sau **không làm ở v0.3** để tránh đổi quá nhiều bi�
 
 Điền ngay trước khi giao game đo (`V03-13`), gắn nhãn git `factory-v0.3` tại commit `main` lúc bắt đầu.
 
-| Mục                                | Giá trị                                                                                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Game đo                            | Cần điền (slug, thể loại, số issue kế hoạch)                                                                                                                                                                 |
-| Commit `main` lúc giao game        | Cần điền (gắn nhãn `factory-v0.3`)                                                                                                                                                                           |
-| Đồng bộ vào game giữa chừng        | Mục tiêu: 0                                                                                                                                                                                                  |
-| Máy chạy bot                       | VPS AWS Lightsail Ubuntu 24.04, 2 vCPU, 8 GB RAM + 4 GB swap (cố định); nền trước lượt: load `0.01 / 0.01 / 0.00`, CPU steal `0.0% st` (đo lại trong lượt)                                                   |
-| Điều phối & phiên bản MausBot      | OpenMausBot `0.1.195` ([Đường A](spike-mausbot.md)) + `fanplay-tick.timer` 60s (`flock`), khóa `toolScope.deny` (`close_thread`, `coordinate_bots`), Builder ghim `commandCode/deepseek/deepseek-v4.1-flash` |
-| Model của Chief, Builder, Reviewer | Chief `claude-sonnet-5-5` · Builder `deepseek/deepseek-v4.1-flash` · Reviewer `gpt-6.1-terra` (giữ cố định như v0.2)                                                                                         |
-| Tài khoản GitHub của bot           | `parkhip-bot` (Chief, Builder), `parkhip-bot-junior` (Reviewer, `CODEOWNERS` của `games/**`)                                                                                                                 |
-| Hạn mức gói trước và sau khi chạy  | Bắt buộc ghi % khung 5 giờ và khung tuần của từng gói trước khi đặt hàng và sau khi merge vào `main`                                                                                                         |
-| Log và báo cáo                     | Xuất bằng `pnpm factory export-log <slug>` và `pnpm factory report <slug>`                                                                                                                                   |
+| Mục                                | Giá trị                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Game đo                            | `paper-kite` (Diều Giấy): game một chạm, chạm để diều bay lên và luồn qua khe giữa các dây chuông gió, lưu điểm cao nhất; chỉ lấy luật của dòng game một chạm bay qua khe, tự làm toàn bộ tên, hình và màn; kế hoạch khoảng 4 issue. Lệch gợi ý ở mục 1: không kiểm `game.drag()`, vẫn kiểm vỏ không có `bestScore`              |
+| Commit `main` lúc giao game        | `8123400` (nhãn `factory-v0.3`); các commit sau đó trên `main` trước lúc giao game chỉ sửa tài liệu, không đổi công cụ                                                                                                                                                                                                           |
+| Đồng bộ vào game giữa chừng        | Mục tiêu: 0                                                                                                                                                                                                                                                                                                                      |
+| Máy chạy bot                       | VPS AWS Lightsail Ubuntu 24.04, 2 vCPU, 8 GB RAM + 4 GB swap (cố định); nền trước lượt: load `0.01 / 0.01 / 0.00`, CPU steal `0.0% st` (đo lại trong lượt)                                                                                                                                                                       |
+| Điều phối & phiên bản MausBot      | OpenMausBot `0.1.195` ([Đường A](spike-mausbot.md)) + `fanplay-tick.timer` 60s (`flock`), khóa `toolScope.deny` (`close_thread`, `coordinate_bots`), Builder ghim `commandCode/deepseek/deepseek-v4.1-flash`                                                                                                                     |
+| Model của Chief, Builder, Reviewer | Chief `claude-sonnet-5-5` · Builder `deepseek/deepseek-v4.1-flash` · Reviewer `gpt-6.1-terra` (giữ cố định như v0.2)                                                                                                                                                                                                             |
+| Tài khoản GitHub của bot           | `parkhip-bot` (Chief, Builder), `parkhip-bot-junior` (Reviewer, `CODEOWNERS` của `games/**`)                                                                                                                                                                                                                                     |
+| Hạn mức gói trước và sau khi chạy  | Không đo ở lượt này: người vận hành không lấy được % hạn mức trước lượt, và gói vừa dùng cho việc khác ngay trước đó. KPI-4 chỉ dùng token và USD theo bot từ `pnpm factory report`; mục tiêu "ghi đủ hạn mức trước/sau" ghi là không đạt. Mọi lần người dùng chung tài khoản bot trong lúc chạy ghi giờ vào `logs/incidents.md` |
+| Log và báo cáo                     | Xuất bằng `pnpm factory export-log <slug>` và `pnpm factory report <slug>`                                                                                                                                                                                                                                                       |
 
 ---
 
@@ -239,4 +239,4 @@ Những việc sau **không làm ở v0.3** để tránh đổi quá nhiều bi�
 | --- | ------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
 | 1   | Duyệt danh sách 13 issue `V03-1` đến `V03-13` để tạo trên GitHub với nhãn `factory:v0.3`                            | Trước khi bắt đầu Đợt 1 | Đã xong (#57–#69; #57–#68 đã hoàn tất)                                                               |
 | 2   | Duyệt kết quả 2 spike kỹ thuật: `V03-6` (`playwright --list`) và `V03-8` (MausBot `0.1.195` vs headless)            | Ngay sau mỗi spike      | Đã xong ([spike-playwright-list.md](spike-playwright-list.md), [spike-mausbot.md](spike-mausbot.md)) |
-| 3   | Chọn đề bài game đo v0.3 (gợi ý: game kéo thả có lưu tiến độ để kiểm luôn `game.drag()` và vỏ không có `bestScore`) | Trước khi bắt đầu Đợt 6 | Chờ người chọn đề bài và ghi % hạn mức gói trước lượt `V03-13`                                       |
+| 3   | Chọn đề bài game đo v0.3 (gợi ý: game kéo thả có lưu tiến độ để kiểm luôn `game.drag()` và vỏ không có `bestScore`) | Trước khi bắt đầu Đợt 6 | Đã chốt `paper-kite` (08/12/2026); không ghi % hạn mức (mục 6)                                       |
