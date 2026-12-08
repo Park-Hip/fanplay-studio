@@ -191,6 +191,7 @@ export class PlayScene extends Phaser.Scene {
     const sound = this.sound;
     const gameState = () => {
       const next = this.chimes.nextPair();
+      const { height } = this.scale;
       return {
         phase: this.phase,
         score: this.score,
@@ -204,6 +205,16 @@ export class PlayScene extends Phaser.Scene {
         scoreLineX: this.scoreLineX(),
         /** Cord width in CSS pixels. */
         cordSize: this.cordSizeCss(),
+        /** Drawn kite extents as fractions of the screen height, measured from the centre. */
+        kiteTopFraction: this.kite.topExtent / height,
+        kiteBottomFraction: this.kite.bottomExtent / height,
+        /** Gap height as a fraction of the screen height. */
+        gapFraction: this.gapSizeCss() / window.innerHeight,
+        /** Kite centre and half width as fractions of the screen width. */
+        kiteXFraction: RULES.x,
+        kiteHalfWidthFraction: this.kiteHalfWidthFraction(),
+        /** Cord half width as a fraction of the screen width. */
+        cordHalfFraction: this.cordSizeCss() / 2 / window.innerWidth,
       };
     };
     publishDebugState<SaveData>(

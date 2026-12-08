@@ -14,8 +14,10 @@ export const THEME = {
 
 /** Vertical-flight and scroll tuning, all in fractions of the screen so every aspect plays the same. */
 export const RULES = {
-  gravity: 1.6,
-  flap: 1,
+  gravity: 1.3,
+  // A gentle impulse: one hop rises `flap^2 / (2*gravity)` ≈ 0.10 of the screen, comfortably
+  // less than a gap, so the kite can be steered through a gap at every aspect ratio.
+  flap: 0.5,
   maxFall: 1.6,
   maxRise: 1.3,
   startY: 0.45,

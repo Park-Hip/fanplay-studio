@@ -23,15 +23,26 @@ interface PaperKiteState {
   scoreLineX: number;
   /** Cord width in CSS pixels. */
   cordSize: number;
+  /** Drawn kite extents as fractions of the screen height, measured from the centre. */
+  kiteTopFraction: number;
+  kiteBottomFraction: number;
+  /** Gap height as a fraction of the screen height. */
+  gapFraction: number;
+  /** Kite centre and half width as fractions of the screen width; cord half width likewise. */
+  kiteXFraction: number;
+  kiteHalfWidthFraction: number;
+  cordHalfFraction: number;
 }
 
 const state = (game: GameDriver) => game.gameState<PaperKiteState>();
 
-/** Keeps the kite hovering near mid-screen while time advances, so a fall never ends the round. */
-async function hoverStep(game: GameDriver, ms: number): Promise<void> {
-  const current = await state(game);
-  if (current.kiteVy > 0 && current.kiteY >= 0.4) await game.tapCenter();
-  await game.advance(ms);
+/** The whole drawn kite sits inside the gap centred on `nextGapY`. */
+function fitsInGap(s: PaperKiteState): boolean {
+  const halfGap = s.gapFraction / 2;
+  return (
+    s.kiteY - s.kiteTopFraction >= s.nextGapY - halfGap &&
+    s.kiteY + s.kiteBottomFraction <= s.nextGapY + halfGap
+  );
 }
 
 test("shows the menu", async ({ game }) => {
@@ -44,37 +55,56 @@ test("shows the menu", async ({ game }) => {
 });
 
 test("scores a gap", async ({ game }) => {
-  await game.open({ hooks: { game: { seed: 1, gapSize: 180 } } });
+  // A wider gap (the BRIEF's `gapSize` hook) so the whole kite can be flown through it.
+  await game.open({ hooks: { game: { seed: 1, gapSize: 260 } } });
   await game.tapCenter();
   expect((await state(game)).phase).toBe("playing");
   expect((await state(game)).score).toBe(0);
 
   const start = await state(game);
-  expect(start.gapSize).toBe(180);
+  expect(start.gapSize).toBe(260);
   expect(start.nextGapX).toBeGreaterThan(0);
   // Scoring happens once the cord's centre has drifted to the scoring line.
   expect(start.scoreLineX).toBeGreaterThan(0);
   expect(start.scoreLineX).toBeLessThan(start.nextGapX);
 
-  // Cords drift right-to-left: the next gap moves toward the scoring line as time advances.
-  await game.advance(200);
-  expect((await state(game)).nextGapX).toBeLessThan(start.nextGapX);
-
-  // Step finely until the first gap scores, remembering the frame just before it.
-  let lastBefore: PaperKiteState = await state(game);
-  for (let i = 0; i < 200 && (await state(game)).score === 0; i += 1) {
-    lastBefore = await state(game);
-    await hoverStep(game, 50);
-    expect((await state(game)).phase).toBe("playing");
+  // Fly the kite through the gap: steer it to the gap centre while the cord crosses its column,
+  // and confirm the whole drawn shape sits inside the gap at the moment of the crossing.
+  let sawCrossingInGap = false;
+  let crossingCaptured = false;
+  let lastBefore: PaperKiteState = start;
+  let stepped = 0;
+  while (stepped < 500 && (await state(game)).score === 0) {
+    const s = await state(game);
+    expect(s.phase, "the kite must not crash while flying through the gap").toBe("playing");
+    lastBefore = s;
+    // The cord's column is crossing the kite's column right now.
+    if (Math.abs(s.nextGapX - s.kiteXFraction) <= s.cordHalfFraction) {
+      const fits = fitsInGap(s);
+      expect(
+        fits,
+        `whole kite must be inside the gap while crossing (kiteY=${s.kiteY.toFixed(3)}, gapY=${s.nextGapY.toFixed(3)}, gap=${s.gapFraction.toFixed(3)})`,
+      ).toBe(true);
+      sawCrossingInGap = true;
+      if (!crossingCaptured) {
+        crossingCaptured = true;
+        await game.evidence("in-gap");
+      }
+    }
+    // Bang-bang control toward the current gap's centre.
+    if (s.kiteY > s.nextGapY) await game.tapCenter();
+    await game.advance(16);
+    stepped += 1;
   }
   const scored = await state(game);
-  expect(scored.score).toBeGreaterThanOrEqual(1);
 
-  // The frame before scoring: the cord had not yet cleared the kite, yet nothing was awarded.
+  // The test actually steered the kite through the gap, not just past mid-screen.
+  expect(sawCrossingInGap, "the cord must have crossed the kite while inside the gap").toBe(true);
+  // Nothing was credited before the whole shape cleared the cord.
   expect(lastBefore.score).toBe(0);
   expect(lastBefore.nextGapX).toBeGreaterThan(lastBefore.scoreLineX);
-  // Scoring only happened once the cord's centre reached (or passed) the scoring line.
-  expect(scored.score).toBeGreaterThan(0);
+  // The gap scored exactly once after clearing.
+  expect(scored.score).toBe(1);
   // A fresh gap is queued ahead of the kite for the next point.
   expect(scored.nextGapX).toBeGreaterThan(scored.scoreLineX);
   await game.evidence("scored-gap");
