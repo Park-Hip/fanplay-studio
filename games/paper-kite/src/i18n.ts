@@ -2,14 +2,22 @@ import type { Language } from "./kit.ts";
 
 const STRINGS = {
   en: {
-    title: "Diều Giấy",
+    title: "Paper Kite",
     loading: "Loading…",
-    ready: "Ready — implement gameplay from BRIEF.md",
+    tapToFly: "Tap or click to fly",
+    tapToRetry: "Tap or click to fly again",
+    best: (score: number) => `Best: ${score}`,
+    score: (score: number) => `Score: ${score}`,
+    crashed: "Down!",
   },
   vi: {
     title: "Diều Giấy",
     loading: "Đang tải…",
-    ready: "Sẵn sàng — triển khai gameplay theo BRIEF.md",
+    tapToFly: "Chạm hoặc bấm để thả diều",
+    tapToRetry: "Chạm hoặc bấm để chơi lại",
+    best: (score: number) => `Kỷ lục: ${score}`,
+    score: (score: number) => `Điểm: ${score}`,
+    crashed: "Diều đã rơi!",
   },
 } satisfies Record<Language, unknown>;
 
