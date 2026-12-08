@@ -184,13 +184,41 @@ export async function checkGamePr(
   };
 }
 
+export interface WorkflowRun {
+  id?: number;
+  status?: string;
+  conclusion: string | null;
+  head_sha: string;
+  head_branch: string;
+  updated_at?: string;
+  html_url: string;
+}
+
+export function headCiRunsEndpoint(repo: string, headSha: string, headRef: string): string {
+  const branch = encodeURIComponent(headRef);
+  return `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${headSha}&branch=${branch}&per_page=20`;
+}
+
+export function selectLatestCiRun<T extends WorkflowRun>(
+  runs: readonly T[],
+  headSha: string,
+  headRef: string,
+): T | undefined {
+  const matching = runs
+    .map((run, index) => ({ run, index }))
+    .filter(({ run }) => run.head_sha === headSha && run.head_branch === headRef)
+    .sort((a, b) => {
+      if (a.run.id !== undefined && b.run.id !== undefined && a.run.id !== b.run.id) {
+        return b.run.id - a.run.id;
+      }
+      return a.index - b.index;
+    })
+    .map(({ run }) => run);
+
+  return matching.find((run) => run.conclusion?.toLowerCase() !== "cancelled") ?? matching[0];
+}
+
 export async function checkGameCi(game: GamePr, client: Gh = defaultGitHub()): Promise<void> {
-  interface Run {
-    conclusion: string | null;
-    head_sha: string;
-    head_branch: string;
-    html_url: string;
-  }
   interface Check {
     name: string;
     state: string;
@@ -198,16 +226,14 @@ export async function checkGameCi(game: GamePr, client: Gh = defaultGitHub()): P
     bucket: string;
   }
   const sha = game.pr.head.sha;
-  const branch = encodeURIComponent(game.pr.head.ref);
-  const {
-    workflow_runs: [run],
-  } = await client.api<{ workflow_runs: Run[] }>(
-    `repos/${game.repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sha}&branch=${branch}&per_page=1`,
+  const { workflow_runs } = await client.api<{ workflow_runs: WorkflowRun[] }>(
+    headCiRunsEndpoint(game.repo, sha, game.pr.head.ref),
   );
+  const run = selectLatestCiRun(workflow_runs, sha, game.pr.head.ref);
   if (
-    run?.conclusion !== "success" ||
-    run.head_sha !== sha ||
-    run.head_branch !== game.pr.head.ref
+    run === undefined ||
+    (run.status !== undefined && run.status !== "completed") ||
+    run.conclusion !== "success"
   ) {
     throw new UsageError(`CI workflow must succeed on PR #${game.number} at ${sha}.`);
   }

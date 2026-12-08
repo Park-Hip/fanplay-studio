@@ -13,6 +13,7 @@ import {
   setupGithubMock,
 } from "./next-fixtures.ts";
 import { decideNextStep, parseIssueDependencies } from "./next-state.ts";
+import { selectLatestCiRun } from "./game-pr.ts";
 import { runNext } from "./next.ts";
 
 vi.mock("./github.ts");
@@ -378,5 +379,56 @@ describe("factory next state machine (V03-7: FIX_PR, native reviews, FIX_CI stre
     });
     expect(timedOut.decision.action).toBe("ESCALATE_HUMAN");
     expect(timedOut.output).toContain("Verdict: BLOCKED    CI: đang chạy");
+  });
+
+  it("selects the latest non-cancelled CI run when duplicate runs share the same timestamp", async () => {
+    const branch = "issue/5-tap-dot";
+    const cancelledOld = {
+      ...ciRun("completed", "cancelled", HEAD_SHA, 1, branch),
+      html_url: `https://github.com/${REPO}/actions/runs/71`,
+    };
+    const runningNew = {
+      ...ciRun("in_progress", null, HEAD_SHA, 2, branch),
+      html_url: `https://github.com/${REPO}/actions/runs/72`,
+    };
+    const passedNew = {
+      ...ciRun("completed", "success", HEAD_SHA, 2, branch),
+      html_url: `https://github.com/${REPO}/actions/runs/72`,
+    };
+    const failedNewer = {
+      ...ciRun("completed", "failure", HEAD_SHA, 3, branch),
+      html_url: `https://github.com/${REPO}/actions/runs/73`,
+    };
+
+    expect(selectLatestCiRun([cancelledOld, runningNew], HEAD_SHA, branch)?.id).toBe(72);
+    expect(selectLatestCiRun([cancelledOld, passedNew], HEAD_SHA, branch)?.id).toBe(72);
+    expect(selectLatestCiRun([passedNew, failedNewer], HEAD_SHA, branch)?.id).toBe(73);
+    expect(selectLatestCiRun([cancelledOld], HEAD_SHA, branch)?.id).toBe(71);
+    expect(
+      selectLatestCiRun(
+        [
+          { ...cancelledOld, id: 75 },
+          { ...passedNew, id: 72 },
+        ],
+        HEAD_SHA,
+        branch,
+      )?.id,
+    ).toBe(72);
+
+    setupGithubMock({
+      reviews: [],
+      runs: () => [cancelledOld, passedNew],
+      checks: () => [
+        {
+          name: "check",
+          state: "SUCCESS",
+          bucket: "pass",
+          link: `${passedNew.html_url}/job/1`,
+        },
+      ],
+    });
+    const res = await runNext("tap-dot");
+    expect(res.decision.action).toBe("REVIEW_PR");
+    expect(res.decision.ci).toBe("xanh");
   });
 });

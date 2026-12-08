@@ -1,3 +1,4 @@
+import { headCiRunsEndpoint, selectLatestCiRun } from "./game-pr.ts";
 import { api, apiPages, gh, repoName } from "./github.ts";
 import {
   fetchBranchCiRuns,
@@ -151,18 +152,14 @@ async function inspectHeadCiOnce(params: {
   { kind: "pending"; reason: string } | { kind: "completed"; ci: CiOutcome; runId: number | null }
 > {
   const { repo, prNumber, headSha, headRef } = params;
-  const branch = encodeURIComponent(headRef);
-  const {
-    workflow_runs: [run],
-  } = await api<{ workflow_runs: WorkflowRun[] }>(
-    `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${headSha}&branch=${branch}&per_page=1`,
+  const { workflow_runs } = await api<{ workflow_runs: WorkflowRun[] }>(
+    headCiRunsEndpoint(repo, headSha, headRef),
   );
+  const run = selectLatestCiRun(workflow_runs, headSha, headRef);
   const completed =
     run !== undefined &&
     (run.status === undefined || run.status === "completed") &&
-    run.conclusion !== null &&
-    run.head_sha === headSha &&
-    run.head_branch === headRef;
+    run.conclusion !== null;
 
   if (!completed) {
     return {
