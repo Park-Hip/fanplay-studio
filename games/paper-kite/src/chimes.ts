@@ -63,11 +63,11 @@ export class Chimes {
     });
   }
 
-  /** The closest pair at or ahead of the kite's column, or `undefined` when none is left. */
-  nextPair(kiteXFraction: number): GapPair | undefined {
+  /** The nearest unscored pair, or `undefined` when none are left. */
+  nextPair(): GapPair | undefined {
     let best: GapPair | undefined;
     for (const pair of this.pairs) {
-      if (pair.scored || pair.x < kiteXFraction) continue;
+      if (pair.scored) continue;
       if (best === undefined || pair.x < best.x) best = pair;
     }
     return best;

@@ -92,11 +92,33 @@ export class PlayScene extends Phaser.Scene {
     return Math.max(40, e2eNumber("gapSize", RULES.gapSizeCss));
   }
 
-  /** Awards +1 for each unscored gap whose column the kite has now passed. */
+  /** Cord thickness in CSS pixels, so pair geometry is testable in the same units. */
+  private cordSizeCss(): number {
+    const cssPerPhysical = this.scale.width / window.innerWidth;
+    return Math.max(3, this.scale.width * RULES.cordThickness) / cssPerPhysical;
+  }
+
+  /** Kite half width in screen-width fractions. */
+  private kiteHalfWidthFraction(): number {
+    const { width } = this.scale;
+    return this.kite.halfWidth / width;
+  }
+
+  /** Cord center fraction at which a gap scores: its trailing edge clears the kite's left edge. */
+  private scoreLineX(): number {
+    const cordHalf = this.cordSizeCss() / 2 / window.innerWidth;
+    return RULES.x - this.kiteHalfWidthFraction() - cordHalf;
+  }
+
+  /**
+   * A gap scores only once the whole kite has passed the cord: the cord's trailing (left) edge
+   * must clear the kite's leading (left) edge. Scoring earlier would credit a gap the kite is
+   * still overlapping.
+   */
   private countPassedGaps(): void {
-    const kiteX = RULES.x;
+    const line = this.scoreLineX();
     for (const pair of this.chimes.pairs) {
-      if (!pair.scored && pair.x <= kiteX) {
+      if (!pair.scored && pair.x <= line) {
         pair.scored = true;
         this.score += 1;
         this.hud.setScore(this.score);
@@ -168,7 +190,7 @@ export class PlayScene extends Phaser.Scene {
     const phaser = this.game;
     const sound = this.sound;
     const gameState = () => {
-      const next = this.chimes.nextPair(RULES.x);
+      const next = this.chimes.nextPair();
       return {
         phase: this.phase,
         score: this.score,
@@ -178,6 +200,10 @@ export class PlayScene extends Phaser.Scene {
         nextGapX: next?.x ?? -1,
         nextGapY: next?.gapY ?? -1,
         gapSize: this.gapSizeCss(),
+        /** Cord centre fraction at which a gap scores (trailing edge clears the kite's left edge). */
+        scoreLineX: this.scoreLineX(),
+        /** Cord width in CSS pixels. */
+        cordSize: this.cordSizeCss(),
       };
     };
     publishDebugState<SaveData>(

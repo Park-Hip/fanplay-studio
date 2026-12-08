@@ -19,9 +19,20 @@ interface PaperKiteState {
   nextGapY: number;
   /** Gap height in CSS pixels. */
   gapSize: number;
+  /** Cord centre fraction at which a gap scores (trailing edge clears the kite's left edge). */
+  scoreLineX: number;
+  /** Cord width in CSS pixels. */
+  cordSize: number;
 }
 
 const state = (game: GameDriver) => game.gameState<PaperKiteState>();
+
+/** Keeps the kite hovering near mid-screen while time advances, so a fall never ends the round. */
+async function hoverStep(game: GameDriver, ms: number): Promise<void> {
+  const current = await state(game);
+  if (current.kiteVy > 0 && current.kiteY >= 0.4) await game.tapCenter();
+  await game.advance(ms);
+}
 
 test("shows the menu", async ({ game }) => {
   await game.open();
@@ -41,24 +52,31 @@ test("scores a gap", async ({ game }) => {
   const start = await state(game);
   expect(start.gapSize).toBe(180);
   expect(start.nextGapX).toBeGreaterThan(0);
+  // Scoring happens once the cord's centre has drifted to the scoring line.
+  expect(start.scoreLineX).toBeGreaterThan(0);
+  expect(start.scoreLineX).toBeLessThan(start.nextGapX);
 
-  // Cords drift right-to-left: the next gap moves toward the kite's column as time advances.
+  // Cords drift right-to-left: the next gap moves toward the scoring line as time advances.
   await game.advance(200);
   expect((await state(game)).nextGapX).toBeLessThan(start.nextGapX);
-  // Nothing is scored until the gap actually reaches the kite's column.
-  expect((await state(game)).score).toBe(0);
 
-  // Flap on a gravity-balanced cadence (a tap gives -1 height/s, gravity 1.6/s²) so the kite
-  // hovers near mid-screen and stays alive while the first gap crosses its column.
-  for (let i = 0; i < 8 && (await state(game)).score === 0; i += 1) {
-    await game.tapCenter();
-    await game.advance(1250);
+  // Step finely until the first gap scores, remembering the frame just before it.
+  let lastBefore: PaperKiteState = await state(game);
+  for (let i = 0; i < 200 && (await state(game)).score === 0; i += 1) {
+    lastBefore = await state(game);
+    await hoverStep(game, 50);
     expect((await state(game)).phase).toBe("playing");
   }
   const scored = await state(game);
   expect(scored.score).toBeGreaterThanOrEqual(1);
+
+  // The frame before scoring: the cord had not yet cleared the kite, yet nothing was awarded.
+  expect(lastBefore.score).toBe(0);
+  expect(lastBefore.nextGapX).toBeGreaterThan(lastBefore.scoreLineX);
+  // Scoring only happened once the cord's centre reached (or passed) the scoring line.
+  expect(scored.score).toBeGreaterThan(0);
   // A fresh gap is queued ahead of the kite for the next point.
-  expect(scored.nextGapX).toBeGreaterThan(0);
+  expect(scored.nextGapX).toBeGreaterThan(scored.scoreLineX);
   await game.evidence("scored-gap");
 });
 
