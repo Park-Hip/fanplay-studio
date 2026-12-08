@@ -7,6 +7,7 @@ import { Hud } from "../hud.ts";
 import { stringsFor } from "../i18n.ts";
 import { Kite } from "../kite.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
+import { persistRound, recordRound } from "../progress.ts";
 import { RULES } from "../theme.ts";
 
 export interface PlayData {
@@ -34,6 +35,8 @@ export class PlayScene extends Phaser.Scene {
   private acceptStartAt = 0;
   /** Why the last round ended: a cord, the top edge or the bottom edge. */
   private endedBy: "cord" | "top" | "bottom" | null = null;
+  /** Score of the round that just ended, or 0 before any round has finished. */
+  private lastScore = 0;
 
   constructor() {
     super("play");
@@ -238,7 +241,12 @@ export class PlayScene extends Phaser.Scene {
     this.placeKite();
     // Wipe the frozen cording so the game-over text reads without a cord cutting through it.
     this.chimes.clear();
-    this.hud.show("over", { score: this.score, best: this.save.bestScore });
+    // A new record raises the saved best; anything else leaves it untouched. Both persist.
+    this.lastScore = this.score;
+    const { save, newBest } = recordRound(this.save.bestScore, this.score);
+    this.save = save;
+    this.hud.show("over", { score: this.score, best: save.bestScore, newBest });
+    persistRound(save, this.score);
   }
 
   private publishDebugState(): void {
@@ -251,6 +259,7 @@ export class PlayScene extends Phaser.Scene {
         phase: this.phase,
         score: this.score,
         bestScore: this.save.bestScore,
+        lastScore: this.lastScore,
         kiteY: this.kiteY,
         kiteVy: this.kiteVy,
         nextGapX: next?.x ?? -1,
