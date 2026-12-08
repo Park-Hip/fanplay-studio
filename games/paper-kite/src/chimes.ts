@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { BEAD_RADIUS, cordGeometry } from "./collide.ts";
 import { RULES, THEME } from "./theme.ts";
 
 export interface GapPair {
@@ -73,22 +74,29 @@ export class Chimes {
     return best;
   }
 
-  draw(width: number, height: number, gapFraction: number): void {
+  /** Wipes the cording, e.g. when a round ends and the over-panel must read cleanly. */
+  clear(): void {
+    this.graphics.clear();
+  }
+
+  draw(width: number, height: number, gapFraction: number, cordWidth: number): void {
     const g = this.graphics.clear();
-    const cordWidth = Math.max(3, width * RULES.cordThickness);
-    const half = (gapFraction * height) / 2;
     for (const pair of this.pairs) {
-      const cx = pair.x * width;
-      const gapCenter = pair.gapY * height;
-      const topEnd = Math.max(0, gapCenter - half);
-      const bottomStart = Math.min(height, gapCenter + half);
+      const { cordX, rectTop, rectBottom } = cordGeometry(
+        pair.x,
+        pair.gapY,
+        width,
+        height,
+        gapFraction,
+        cordWidth,
+      );
       g.fillStyle(THEME.string, 1);
-      g.fillRect(cx - cordWidth / 2, 0, cordWidth, topEnd);
-      g.fillRect(cx - cordWidth / 2, bottomStart, cordWidth, height - bottomStart);
+      g.fillRect(cordX - cordWidth / 2, 0, cordWidth, rectTop);
+      g.fillRect(cordX - cordWidth / 2, rectBottom, cordWidth, height - rectBottom);
       // A little chime bead at each cord tip facing the gap.
       g.fillStyle(THEME.chime, 1);
-      g.fillCircle(cx, topEnd, cordWidth * 0.9);
-      g.fillCircle(cx, bottomStart, cordWidth * 0.9);
+      g.fillCircle(cordX, rectTop, cordWidth * BEAD_RADIUS);
+      g.fillCircle(cordX, rectBottom, cordWidth * BEAD_RADIUS);
     }
   }
 }

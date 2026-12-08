@@ -24,13 +24,22 @@ export const RULES = {
   x: 0.3,
   kiteWidth: 0.07,
   kiteHeight: 0.1,
-  /** Default gap height in CSS pixels; tests override it via `e2eNumber("gapSize", …)`. */
-  gapSizeCss: 180,
+  /**
+   * Default gap height as a fraction of the screen height: the kite's own drawn height (tail
+   * included) plus `gapMargin`, with a floor so it stays playable at every aspect ratio. Tests
+   * override it in CSS pixels with `e2eNumber("gapSize", …)`, as the BRIEF specifies.
+   */
+  gapMinFraction: 0.34,
+  gapMargin: 0.12,
   /** Where the gap centre may appear, as fractions of the screen height. */
   gapMin: 0.3,
   gapMax: 0.7,
-  /** Horizontal drift speed in screen widths per second. */
-  scrollSpeed: 0.45,
+  /** Cord drift speed at score 0, in CSS pixels per second; tests override via `e2eNumber("startSpeed", …)`. */
+  startSpeedCss: 160,
+  /** Fraction added to the drift speed per point, so a round tightens up and usually ends under 30 s. */
+  speedPerPoint: 0.18,
+  /** Upper bound on the multiplier, reached around 11 points, keeping the ramp bounded. */
+  speedCap: 3.2,
   /** Horizontal distance between consecutive gaps, in screen widths. */
   pairSpacing: 0.8,
   /** Where the first pair starts, just off the right edge. */
