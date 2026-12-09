@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-12-09T01:23:54.177033+00:00",
+  "checks": {
+    "sourceSha256": "PASS",
+    "jsonlCountsAndThreadFilter": "PASS: 25 usage, 1244 spans",
+    "chatCounts": "PASS: 355 messages, 680 activities, 22 Action dispatches, 15 failed activities",
+    "redactionScanner": "PASS: 6 generated artifacts",
+    "offlineReportReproduction": "PASS: byte-for-byte match"
+  },
+  "sha256": {
+    "logs/chat.md": "66170b88a3a40232a6dbf2a7aaf473191cc9b682534229def058beca5d7b25e4",
+    "logs/usage.jsonl": "2cc5c65613bf5738ca2075851dd4498e43c0bfa2282bc89be8cc883e4e5547af",
+    "logs/spans.jsonl": "f85e9e1100ad1dcfa94ab80ce0c66d3b83d421d62cecb2c720dded5f5aae132a",
+    "logs/github.json": "ac4ad5689f2c78e8269183cc7adafd7dd78b05d35c666dd1e8055a98bf8ae520",
+    "logs/export-metadata.json": "3776d72a56e7dcf8ec5e943f25fc9b38623f90e882474aa71cc51e2a91d17f6f",
+    "report-paper-kite.md": "0319fa943f88fd6f2ff7e5f91b14ad002595308c8333c56b923434caf28fb9b3"
+  }
+}
