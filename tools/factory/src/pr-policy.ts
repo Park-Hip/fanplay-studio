@@ -167,10 +167,14 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
 
 /**
  * The head's contract wrappers must match `templates/game-shell` as the game branch had it where
- * the PR branched off (the merge base), not as `main` has it now. The gate runs from `main` (ADR-010), whose template can
- * be newer than a game branch that has not synced yet; comparing with main would reject every PR
- * on such a branch, while the path lock already forbids the PR from touching the wrappers. Only a
- * base without a template falls back to the template of the running code.
+ * the PR branched off (the merge base), not as `main` has it now.
+ *
+ * The gate runs from `main` (ADR-010), whose template and wrapper list can be newer than a game
+ * branch that has not synced yet. Comparing with `main` would reject every PR on such a branch,
+ * while the path lock already forbids the PR from touching the wrappers. So the wrappers checked
+ * are those the merge-base template has (limited to `CONTRACT_WRAPPERS`); a wrapper that `main`
+ * added later is not demanded of the old branch. A merge base without any such template falls
+ * back to `main`'s wrapper list and template, which fails closed.
  */
 async function verifyContractWrappersAtRev(
   cwd: string,
@@ -179,14 +183,30 @@ async function verifyContractWrappersAtRev(
   baseRev: string,
   fallbackTemplateDir: string,
 ): Promise<void> {
-  for (const wrapper of CONTRACT_WRAPPERS) {
+  const baseTemplates = await Promise.all(
+    CONTRACT_WRAPPERS.map(
+      async (wrapper) =>
+        [
+          wrapper,
+          await readGitFileOrNull(cwd, baseRev, `templates/game-shell/${wrapper}`),
+        ] as const,
+    ),
+  );
+  const fromBase = baseTemplates.flatMap(([wrapper, text]) =>
+    text === null ? [] : [{ wrapper, expected: text }],
+  );
+  const expectedWrappers =
+    fromBase.length > 0
+      ? fromBase
+      : await Promise.all(
+          CONTRACT_WRAPPERS.map(async (wrapper) => ({
+            wrapper,
+            expected: await readFile(path.join(fallbackTemplateDir, wrapper), "utf8"),
+          })),
+        );
+  for (const { wrapper, expected } of expectedWrappers) {
     const repoPath = `games/${slug}/${wrapper}`;
-    const [actual, baseTemplate] = await Promise.all([
-      readGitFileOrNull(cwd, headRev, repoPath),
-      readGitFileOrNull(cwd, baseRev, `templates/game-shell/${wrapper}`),
-    ]);
-    const expected =
-      baseTemplate ?? (await readFile(path.join(fallbackTemplateDir, wrapper), "utf8"));
+    const actual = await readGitFileOrNull(cwd, headRev, repoPath);
     if (actual === null) {
       throw new UsageError(`Missing contract wrapper ${repoPath} at PR head (AGENTS.md rule 3).`);
     }
