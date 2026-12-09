@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { UsageError } from "./workspace.ts";
+import { assertSlug, UsageError } from "./workspace.ts";
 
 /**
  * Read-only git access for `pr-policy`. The policy runs from the base branch (ADR-010), so the
@@ -112,18 +112,42 @@ function splitNames(out: string): string[] {
   return out.split("\0").filter((entry) => entry.length > 0);
 }
 
+/** Slug of the throwaway branch `game/_policy-test`, which has no game of its own. */
+const POLICY_TEST_SLUG = "_policy-test";
+
+/**
+ * The game files a sync PR into `baseRef` must never touch: `games/<slug>/` for `game/<slug>`.
+ * The policy-test branch has no game of its own, so it protects every game. Fails closed when
+ * the slug cannot be derived.
+ */
+export function syncProtectedPrefix(baseRef: string): string {
+  const slug = /^game\/([A-Za-z0-9._-]+)$/.exec(baseRef)?.[1];
+  if (slug === undefined) {
+    throw new UsageError(`Cannot derive the game of base branch "${baseRef}" for the sync PR.`);
+  }
+  if (slug === POLICY_TEST_SLUG) return "games/";
+  assertSlug(slug);
+  return `games/${slug}/`;
+}
+
 /**
  * A `sync/*` PR may only carry content from `main` (ADR-010). Every path it changes relative to
  * the game branch must be identical at the head and at the tip of `main` (deleted in both counts
- * as identical), and no `games/**` path may change: game code only moves through issue PRs, and
- * main's copy of a game can be older than the game branch's.
+ * as identical). Nothing under the target game (`protectedPrefix`) may change at all: its code
+ * only moves through issue PRs, and main's copy can be older than the game branch's. Other games
+ * may change, because merging main brings in whatever main changed there, as long as the content
+ * is main's.
  */
 export async function assertSyncOnlyFromMain(
   cwd: string,
   baseSha: string,
   headSha: string,
   mainRef: string,
+  protectedPrefix: string,
 ): Promise<void> {
+  if (!/^games\/(?:[A-Za-z0-9._-]+\/)?$/.test(protectedPrefix)) {
+    throw new UsageError(`Invalid protected game path "${protectedPrefix}" for the sync PR.`);
+  }
   assertSafeGitRef("main", mainRef);
   let mainTip: string;
   try {
@@ -137,10 +161,10 @@ export async function assertSyncOnlyFromMain(
   const changed = splitNames(
     await gitAt(cwd, ["diff", ...PLAIN_DIFF_FLAGS, "--name-only", "-z", compareBase, headSha]),
   );
-  const games = changed.filter((p) => p === "games" || p.startsWith("games/"));
+  const games = changed.filter((p) => p.startsWith(protectedPrefix));
   if (games.length > 0) {
     throw new UsageError(
-      `Sync PR must not change game files (${games.slice(0, 5).join(", ")}); game code only changes through issue PRs.`,
+      `Sync PR must not change game files of the target game (${games.slice(0, 5).join(", ")}); game code only changes through issue PRs.`,
     );
   }
   const differFromMain = new Set(

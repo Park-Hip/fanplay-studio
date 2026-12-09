@@ -13,6 +13,7 @@ import {
   PLAIN_DIFF_FLAGS,
   readGitFileOrNull,
   resolveCompareBase,
+  syncProtectedPrefix,
 } from "./pr-policy-git.ts";
 import {
   checkDiffAdditions,
@@ -363,7 +364,13 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
         `Sync PRs must be opened by the repository owner (author: ${authorLogin ?? "unknown"}, owner: ${ownerLogin ?? "unknown"}).`,
       );
     }
-    await assertSyncOnlyFromMain(cwd, baseSha, headSha, options.mainRef ?? DEFAULT_MAIN_REF);
+    await assertSyncOnlyFromMain(
+      cwd,
+      baseSha,
+      headSha,
+      options.mainRef ?? DEFAULT_MAIN_REF,
+      syncProtectedPrefix(baseRef),
+    );
     return { status: "passed", kind: "sync", baseRef, headRef, headSha };
   }
 

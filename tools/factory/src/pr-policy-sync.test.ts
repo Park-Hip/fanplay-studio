@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./github.ts";
 import { checkPrPolicy } from "./pr-policy.ts";
+import { syncProtectedPrefix } from "./pr-policy-git.ts";
 
 vi.mock("./github.ts");
 
@@ -53,16 +54,18 @@ describe("pr-policy sync PRs carry only content from main (ADR-010)", () => {
     await gitIn(work, "init", "-b", "game/tap-dot");
     await write(work, "games/tap-dot/e2e/gameplay.spec.ts", specTwoTests);
     await write(work, "games/tap-dot/src/main.ts", "export const v = 1;\n");
+    await write(work, "games/color-slide/src/main.ts", "export const c = 1;\n");
     await write(work, "tools/a.ts", "export const a = 1;\n");
     await write(work, "docs/gone.md", "old\n");
     await gitIn(work, "add", ".");
     await gitIn(work, "commit", "-m", "base");
     const fork = await gitIn(work, "rev-parse", "HEAD");
 
-    // main moved on: changed a tool, added one, deleted a doc.
+    // main moved on: changed a tool and another game, added a tool, deleted a doc.
     await gitIn(work, "checkout", "-b", "main", fork);
     await write(work, "tools/a.ts", "export const a = 2;\n");
     await write(work, "tools/new.ts", "export const n = 1;\n");
+    await write(work, "games/color-slide/src/main.ts", "export const c = 2;\n");
     await gitIn(work, "rm", "-q", "docs/gone.md");
     await gitIn(work, "add", ".");
     await gitIn(work, "commit", "-m", "main change");
@@ -107,15 +110,18 @@ describe("pr-policy sync PRs carry only content from main (ADR-010)", () => {
       ...extra,
     });
 
-  it("passes a plain merge of main, including a file deleted on main", async () => {
+  it("passes a plain merge of main, including another game's changes and a file deleted on main", async () => {
     const headSha = await syncHead();
+    expect(await gitIn(work, "diff", "--name-only", gameTip, headSha)).toContain(
+      "games/color-slide/src/main.ts",
+    );
     await expect(run(headSha)).resolves.toMatchObject({ status: "passed", kind: "sync", headSha });
     expect(await gitIn(work, "ls-tree", "-r", "--name-only", headSha)).not.toContain(
       "docs/gone.md",
     );
   });
 
-  it("rejects a sync PR that changes game files, even to the content main has", async () => {
+  it("rejects a sync PR that changes the target game, even to the content main has", async () => {
     const weakened = await syncHead(() =>
       write(work, "games/tap-dot/e2e/gameplay.spec.ts", specTwoTests),
     );
@@ -126,6 +132,25 @@ describe("pr-policy sync PRs carry only content from main (ADR-010)", () => {
       write(work, "games/tap-dot/src/main.ts", "export const v = 1;\n"),
     );
     await expect(run(fromMain)).rejects.toThrow(/must not change game files.*src\/main\.ts/);
+  });
+
+  it("rejects another game's files unless they are exactly main's", async () => {
+    const altered = await syncHead(() =>
+      write(work, "games/color-slide/src/main.ts", "export const c = 'weak';\n"),
+    );
+    await expect(run(altered)).rejects.toThrow(/not on main \(games\/color-slide\/src\/main\.ts\)/);
+  });
+
+  it("protects the whole games tree on the policy-test branch and fails closed on an unknown base", async () => {
+    const headSha = await syncHead();
+    await expect(run(headSha, { baseRef: "game/_policy-test" })).rejects.toThrow(
+      /must not change game files of the target game \(games\/color-slide\/src\/main\.ts\)/,
+    );
+    expect(syncProtectedPrefix("game/tap-dot")).toBe("games/tap-dot/");
+    expect(syncProtectedPrefix("game/_policy-test")).toBe("games/");
+    for (const bad of ["game/", "main", "game/a/b", "game/../x", ""]) {
+      expect(() => syncProtectedPrefix(bad), bad).toThrow();
+    }
   });
 
   it("rejects content that differs from main: edited, added or deleted-against-main paths", async () => {
