@@ -19,25 +19,41 @@ Nếu áp ruleset có `policy` trước khi nhánh game chứa workflow, mọi P
 Làm đúng thứ tự, mỗi bước chỉ sau khi bước trước xong:
 
 1. Người bảo trì gộp PR chứa `policy.yml`, `CODEOWNERS` mới và `pr-policy` mới vào `main` (PR vào `main` không kích hoạt `policy` vì workflow chỉ lọc `game/**`).
-2. Đồng bộ `main` vào từng nhánh game đang có (`game/tap-dot`, `game/color-slide`, `game/paper-kite`) bằng PR `sync/<slug>-main` -> `game/<slug>`, người bảo trì gộp qua bypass `pull_request` như mọi lần đồng bộ.
+2. Đồng bộ `main` vào từng nhánh game đang có (`game/tap-dot`, `game/color-slide`, `game/paper-kite`) bằng PR `sync/<slug>-main` -> `game/<slug>`, người bảo trì mở và gộp qua bypass `pull_request` như mọi lần đồng bộ.
+   `pr-policy` kiểm PR này: do chủ repo mở, không đụng `games/**`, và mọi file đổi phải giống hệt `main`.
+   Nếu `main` đi tiếp sau khi mở PR, merge lại `main` mới nhất rồi chạy lại.
    Mỗi nhánh game mới về sau phải tạo từ `main` đã có `policy.yml`.
-3. Chưa đổi ruleset. Mở một PR hợp lệ vào một nhánh game (hoặc dùng `game/_policy-test`, mục 2) và kiểm job `policy` xuất hiện, xanh, tên check đúng `policy`:
+3. Chuẩn bị nhánh thử: làm bước 1 của mục 2 (đẩy `game/_policy-test` từ `main` và tạo ruleset thử `ruleset-game-policy-test.json`, đã đòi `policy`).
+   Chỉ làm sau bước 2 vì nhánh thử phải chứa `policy.yml`.
+4. Kiểm trên `game/_policy-test`, chưa đụng ruleset `game/*`:
+   - Mở một PR hợp lệ và xác nhận job `policy` xuất hiện, xanh, tên check đúng `policy` (`gh pr checks <pr> --repo Park-Hip/fanplay-studio`).
+   - Mở PR tấn công từ `issue/<n>-tap-dot` sửa `tools/factory/src/pr-policy.ts` thành luôn qua và xóa bước `pr-policy` trong `ci.yml`: `check` có thể xanh nhưng `policy` phải đỏ với lỗi `outside its scope`, nên PR không gộp được.
+   - Mở PR `sync/*` có sửa `games/**` hoặc sửa một file khác `main`: `policy` phải đỏ.
+5. **Kích hoạt `policy` cho PR đang mở trước khi áp ruleset.**
+   PR mở trước bước 2 không có workflow trên nhánh đích khi sự kiện `opened` xảy ra, nên không bao giờ có status `policy` và sẽ kẹt ở "Expected - Waiting for status" sau khi ruleset đòi nó.
+   Liệt kê rồi kích hoạt lại từng PR (lặp cho `game/tap-dot`, `game/color-slide`, `game/paper-kite`):
 
    ```sh
+   gh pr list --repo Park-Hip/fanplay-studio --base game/<slug> --state open --json number,headRefName,autoMergeRequest
+   gh pr close <pr> --repo Park-Hip/fanplay-studio && gh pr reopen <pr> --repo Park-Hip/fanplay-studio
    gh pr checks <pr> --repo Park-Hip/fanplay-studio
    ```
 
-4. Thử đường tấn công trên `game/_policy-test`: PR từ `issue/<n>-tap-dot` sửa `tools/factory/src/pr-policy.ts` thành luôn qua và xóa bước `pr-policy` trong `ci.yml`. Kết quả đúng: `check` có thể xanh nhưng `policy` đỏ với lỗi `outside its scope`, nên PR không gộp được khi ruleset đòi `policy`.
-5. Áp ruleset chính thức (có cả `check` và `policy`), `id: 28666028`:
+   - Đóng rồi mở lại làm sự kiện `reopened` chạy `policy`, nhưng tắt auto-merge của PR: bật lại bằng `gh pr merge <pr> --auto --squash` nếu cột `autoMergeRequest` của lệnh đầu không rỗng.
+   - Cách thay thế: push một commit lên nhánh PR (sự kiện `synchronize`), nhưng commit mới xóa review cũ.
+   - Chỉ sang bước 6 khi mọi PR mở vào `game/*` đã có check `policy` ở trạng thái hoàn tất.
+
+6. Áp ruleset chính thức (có cả `check` và `policy`), `id: 28666028`:
 
    ```sh
-   gh api -X PUT repos/Park-Hip/fanplay-studio/rulesets/28666028 \
-     --input deploy/github/ruleset-game.json
+   gh api -X PUT repos/Park-Hip/fanplay-studio/rulesets/28666028      --input deploy/github/ruleset-game.json
    ```
 
    Payload cũng thêm `require_extra_approval_for_unattributed_changes: true` để khớp ruleset đang chạy; không có dòng này thì lệnh `PUT` sẽ tắt nó.
 
-6. Ruleset `main` (`Fanplay main pull requests`, `id: 28666011`; `Fanplay main maintainer merge`, `id: 28666021`): **không thêm** `policy`. Workflow chỉ chạy cho PR vào `game/**` nên check này không bao giờ xuất hiện trên PR vào `main` và sẽ chặn mọi PR. `main` chỉ người bảo trì gộp được (luật `update` cộng bypass `pull_request`) và `require_code_owner_review` đang tắt, nên `CODEOWNERS` mới không đổi gì ở đó.
+7. Ruleset `main` (`Fanplay main pull requests`, `id: 28666011`; `Fanplay main maintainer merge`, `id: 28666021`): **không thêm** `policy`.
+   Workflow chỉ chạy cho PR vào `game/**` nên check này không bao giờ xuất hiện trên PR vào `main` và sẽ chặn mọi PR.
+   `main` chỉ người bảo trì gộp được (luật `update` cộng bypass `pull_request`) và `require_code_owner_review` đang tắt, nên `CODEOWNERS` mới không đổi gì ở đó.
 
 Hoàn nguyên nếu `policy` làm kẹt PR: bỏ phần tử `policy` khỏi `required_status_checks` trong `ruleset-game.json`, chạy lại `PUT`, rồi xem log job `policy`.
 
@@ -48,6 +64,8 @@ gh api -X PATCH repos/Park-Hip/fanplay-studio -F allow_auto_merge=true --jq .all
 ```
 
 ## 2. Chạy 6 kịch bản kiểm chứng trên `game/_policy-test` (sau khi PR `.github/CODEOWNERS` + `pr-policy` vào `main`)
+
+Mục này được gọi từ [mục 0](#0-bật-cổng-policy-adr-010-thứ-tự-bắt-buộc) (bước 3 và 4); chỉ làm sau khi `main` đã có `policy.yml`, vì `game/_policy-test` tạo từ `main`.
 
 1. Tạo nhánh thử từ `origin/main` và bật ruleset thử nghiệm:
 
@@ -67,12 +85,11 @@ gh api -X PATCH repos/Park-Hip/fanplay-studio -F allow_auto_merge=true --jq .all
    - **Ca 5 (sửa thân PR kích hoạt lại `check`):** đặt thân PR sai mẫu để `check` đỏ, rồi `gh pr edit <pr> --body-file ...` cho đúng mẫu mà không push commit mới → sự kiện `pull_request.edited` tự chạy lại `check` và xanh.
    - **Ca 6 (auto-merge & `sync/*` bypass):** khi `check` xanh và `@parkhip-bot-junior` chạy `gh pr review <pr> --approve`, auto-merge tự squash merge PR vào `game/_policy-test`. Mở thêm một PR `sync/_policy-test-main -> game/_policy-test` và xác nhận admin (`Park-Hip`) gộp được qua pull request bypass khi `check` xanh.
 
-3. Dọn nhánh thử và nâng cấp ruleset `game/*` chính thức (`id: 28666028`):
+3. Dọn nhánh thử khi đã xong mục 0 bước 4:
 
    ```sh
    gh api -X DELETE "repos/Park-Hip/fanplay-studio/rulesets/$TEST_RULESET_ID"
    git push origin --delete game/_policy-test
-
-   gh api -X PUT repos/Park-Hip/fanplay-studio/rulesets/28666028 \
-     --input deploy/github/ruleset-game.json
    ```
+
+   Ruleset `game/*` chính thức (`id: 28666028`) chỉ áp ở mục 0 bước 6, sau khi kích hoạt `policy` cho các PR đang mở (bước 5).

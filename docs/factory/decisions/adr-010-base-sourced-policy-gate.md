@@ -15,6 +15,8 @@
 - `.github/CODEOWNERS` chỉ có `games/** @parkhip-bot-junior`.
   `.github/`, `tools/`, `packages/`, `templates/`, `deploy/`, `bots/`, `skills/`, `AGENTS.md` không có Code Owner nào (F-046).
   Một PR `sync/*` đụng các đường dẫn này chỉ cần 1 approval của bất kỳ ai có quyền ghi, kể cả tài khoản bot.
+- `pr-policy` cho PR `sync/*` qua ngay khi tên nhánh hợp lệ và thân không rỗng, trước mọi kiểm tra diff hay test.
+  Bot có quyền ghi đẩy được nhánh `sync/x`, mở PR vào `game/<slug>` làm yếu test trong `games/<slug>/` và gộp bằng một approval của `@parkhip-bot-junior`, Code Owner của `games/**`; `CODEOWNERS` mới không chặn được đường này.
 - Bot giữ credential ghi trong shell ([P-016](../practices/p-016-no-write-credentials-in-agent-shell.md), F-010), nên "bot không tắt được cổng" chỉ đúng khi cổng nằm ngoài tầm sửa của PR.
 
 ## Phương án đã cân nhắc
@@ -39,8 +41,12 @@
    - Tải đầu PR bằng `git fetch origin +refs/pull/<n>/head:refs/remotes/pull/<n>/head`: chỉ là git object, không checkout, không đổi working tree.
    - Chạy `pnpm factory pr-policy`; không bước nào cài, build, import hay chạy thứ gì từ đầu PR, và không `${{ }}` nào chứa văn bản do PR đặt (tên nhánh, tiêu đề, thân) nằm trong script.
 2. **`pr-policy` coi PR là dữ liệu.**
-   Nó đã đọc nội dung đầu PR bằng `git show`, `git diff`, `git ls-tree`; nay gom phần này vào `pr-policy-git.ts`, thêm `--no-ext-diff --no-textconv`, nhận sự kiện `pull_request_target`, và từ chối chạy khi working tree không đúng commit base (đang ở đầu PR hay commit khác).
+   Nó đã đọc nội dung đầu PR bằng `git show`, `git diff`, `git ls-tree`; nay gom phần này vào `pr-policy-git.ts`, thêm `--no-ext-diff --no-textconv --text` (diff luôn là văn bản thuần, file chứa byte NUL vẫn lộ dòng thêm), nhận sự kiện `pull_request_target`, và từ chối chạy khi working tree không đúng commit base (đang ở đầu PR hay commit khác).
    Mẫu thân PR, SHA, nhánh, draft, fork lấy từ payload sự kiện (`GITHUB_EVENT_PATH`), cũng là dữ liệu.
+   **PR `sync/*` chỉ được mang nội dung từ `main`:** mọi path đổi so với nhánh game phải giống hệt ở đầu PR và ở đầu `main` (cùng bị xóa thì tính là giống), và không được đổi path nào dưới `games/**`.
+   Bản `games/<slug>/` trên `main` có thể cũ hơn nhánh game, nên đưa nó về `main` cũng là làm yếu game; mã game chỉ đổi qua PR issue.
+   Workflow tải đầu `main` thành `refs/remotes/origin/main` cùng lúc với đầu PR; thiếu ref này thì `pr-policy` thất bại.
+   Phòng thủ nhiều lớp: tác giả PR `sync/*` phải là chủ repo, lấy từ payload (`repository.owner.login` so với `pull_request.user.login`, hoặc từ API khi chạy `--pr`), không ghi sẵn tên tài khoản.
 3. **Giữ bước `pr-policy` trong `check` làm phản hồi sớm.**
    Bản này chạy code của PR nên PR có thể làm yếu nó; vai trò chỉ là để lỗi của bot trung thực hiện ngay chỗ `tick` và Builder đang đọc.
    Cổng thật là `policy`.
@@ -49,7 +55,8 @@
 5. **`CODEOWNERS`: người sở hữu mặc định, bot chỉ sở hữu `games/**`.**
    `* @Park-Hip` đứng trước, `games/** @parkhip-bot-junior` đứng sau (mẫu cuối khớp thì thắng), và `contract.spec.ts`, `playwright.config.ts`, `readiness.allow.json` trong game quay về người.
    `pnpm-lock.yaml` cũng thuộc người: PR game đổi lockfile cần người duyệt.
-6. **Thứ tự triển khai bắt buộc** (chi tiết lệnh ở [`deploy/github/README.md`](../../../deploy/github/README.md)): gộp vào `main`, đồng bộ `main` vào mọi `game/<slug>`, kiểm `policy` chạy và xanh, thử PR tấn công trên `game/_policy-test`, rồi mới áp ruleset.
+   `tick` và `next` nhận ra trường hợp này: PR đã `APPROVED` mà đổi lockfile hay file khóa thì chuyển `ESCALATE_HUMAN` kèm lý do "chờ Code Owner review của người bảo trì", không chờ auto-merge và không giao lại cho bot; `skills/build-issue.md`, `bots/builder.md`, `bots/reviewer.md` dặn Builder và Reviewer bàn giao cho người khi PR thêm phụ thuộc.
+6. **Thứ tự triển khai bắt buộc** (chi tiết lệnh ở [`deploy/github/README.md`](../../../deploy/github/README.md)): gộp vào `main`, đồng bộ `main` vào mọi `game/<slug>`, dựng `game/_policy-test`, kiểm `policy` chạy xanh và thử PR tấn công, kích hoạt lại `policy` cho mọi PR đang mở (PR mở trước khi nhánh có workflow không bao giờ có status `policy` và sẽ kẹt ở "Expected"), rồi mới áp ruleset.
 
 ## Lý do
 
@@ -72,16 +79,22 @@
   Giảm bằng thứ tự triển khai ở README.
 - **Hai lần chạy `pr-policy` cho mỗi PR.**
   Rẻ (vài giây, không cài Playwright), đổi lại bản sao trong `check` giữ luồng `tick` / `FIX_CI` như cũ.
-- **`tick`, `pr-check` chưa đọc kết quả `policy`.**
-  Khi `policy` đỏ mà `check` xanh (đường PR cố làm yếu cổng), PR đứng chờ cho tới khi người nhìn thấy; chấp nhận vì đó là tình huống bất thường, cần người.
-- **PR `sync/*` chỉ bị `pr-policy` kiểm tên nhánh và thân khác rỗng.**
-  An toàn dựa vào Code Owner là người, chưa kiểm máy rằng nội dung sync đúng là `main`.
+- **`tick`, `next` và `pr-check` đã coi check `policy` đỏ hoặc đang chờ là chặn.**
+  Họ xét mọi check của PR, không chỉ run `ci.yml`: bất kỳ check nào không `pass` hay `skipping` đều chặn (`game-pr.ts`, `next-ci.ts`, `tick-github.ts`).
+  Phần còn thiếu là nguyên nhân lỗi: check `policy` thuộc run khác với run `ci.yml` xanh, nên log phải lấy từ run mà link của check chỉ tới, không từ run xanh; công cụ nay làm vậy để Builder nhận `FIX_CI` kèm lý do.
+  Còn lại: số lượt `FIX_CI` liên tiếp chỉ đếm run `ci.yml`, nên `policy` đỏ lặp lại chưa tự chuyển sang `DIAGNOSE`.
+- **PR `sync/*` phải sạch hơn trước.**
+  Sync chỉ qua khi mọi file đổi đều giống `main` và không đụng `games/**`; nếu `main` đi tiếp sau khi mở PR, lần chạy lại sẽ đỏ cho tới khi merge lại `main`.
+  Nội dung của `main` do người duyệt nên được tin; chủ repo vẫn bypass được khi cần đồng bộ trường hợp đặc biệt (ví dụ game khác vừa vào `main`).
 - **Lockfile do người duyệt** làm chậm PR game đổi phụ thuộc hoặc game mới; đổi lại chuỗi cung ứng không do bot tự quyết.
 - **`pr-policy` vẫn phân tích file TypeScript do PR viết** (chỉ parse, không chạy); lỗi trình phân tích là rủi ro còn lại, chấp nhận.
 
 ## Kiểm chứng
 
 1. Kiểm thử đơn vị (đã có): `pr-policy-base-sourced.test.ts` dựng bản sao chỉ có nhánh base, tải đầu PR qua `refs/pull/<n>/head`, chạy `pr-policy` và khẳng định: pass, working tree không đổi, mã trong PR (spec có tác dụng phụ, `postinstall`) không bao giờ chạy, đọc spec từ đầu PR chứ không từ working tree, PR sửa `pr-policy.ts` / workflow / `CODEOWNERS` vẫn bị từ chối, và từ chối chạy khi working tree không phải commit base.
+   `pr-policy-sync.test.ts` khẳng định PR `sync/*` chỉ qua khi mọi file đổi giống `main`, bị từ chối khi đổi `games/**`, sửa, thêm hay xóa file khác `main`, khi `main` đã đi tiếp, khi thiếu ref `main` và khi tác giả không phải chủ repo.
+   `pr-policy-plain-diff.test.ts` khẳng định diff không chạy textconv hay chương trình diff ngoài của repo và vẫn thấy dòng thêm trong file có byte NUL; gỡ một cờ `--no-ext-diff`, `--no-textconv` hay `--text` làm test đỏ.
+   Các test của `next` và `tick` khẳng định log lấy từ run của check `policy` đỏ và PR đổi lockfile được chuyển cho người.
 2. `policy-workflow.test.ts` khóa hình dạng workflow; `codeowners.test.ts` khóa quy tắc sở hữu.
 3. Thử thật trên `game/_policy-test` (README mục 0, bước 3-4): PR hợp lệ thì `policy` xanh; PR sửa `pr-policy.ts` thành luôn qua cộng xóa bước trong `ci.yml` thì `check` có thể xanh nhưng `policy` đỏ và không gộp được.
 4. Sau khi áp ruleset, một lượt chạy game đo ghi vào [sổ luật](../rule-ledger.md): 0 PR gộp khi `policy` đỏ.
@@ -91,4 +104,4 @@
 - GitHub đổi ngữ nghĩa `pull_request_target`, hoặc ruleset "Require workflows" dùng được cho repo này.
 - Lệch luật giữa `game/<slug>` và `main` gây hơn một lần `policy` đỏ oan: cân nhắc lấy code cổng từ `main` thay vì nhánh đích.
 - Q-006 chốt dịch vụ giữ credential: chuyển cổng sang dịch vụ tất định (phương án E).
-- Thấy một PR `sync/*` mang nội dung khác `main`: thêm kiểm máy cho sync.
+- Kiểm đồng bộ quá chặt làm kẹt việc đồng bộ hợp lệ (ví dụ game khác vào `main` và cần chuyển sang nhánh game): nới có kiểm soát, giữ nguyên tắc nội dung phải từ `main`.
