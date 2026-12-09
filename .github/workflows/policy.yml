@@ -18,7 +18,7 @@ name: Policy
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, ready_for_review]
-    branches: ["game/**"]
+    branches: ["diag/**"]
 
 concurrency:
   group: policy-${{ github.event.pull_request.number }}
