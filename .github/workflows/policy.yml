@@ -1,18 +1,21 @@
-# Required gate for game pull requests (ADR-010). The PR is data here, never code.
+# Required gate for game pull requests (ADR-010, amended 2026-12-09). The PR is data here, never code.
 #
-# `pull_request_target` runs the workflow file and the code of the BASE branch, so a PR cannot
-# rewrite `pr-policy`, this workflow or `ci.yml` to grade itself. The job checks out the base commit,
-# installs dependencies from the base lockfile, then fetches the PR head as git objects only.
-# `pr-policy` reads the head through `git show` and `git diff`; it never checks out, installs,
-# builds, imports or executes anything from the head.
+# `pull_request_target` takes this workflow file from the default branch (`main`), and the job
+# below checks out the tip of `main` too. `pr-policy` therefore always runs the trusted code that
+# only the maintainer can merge, whatever the PR or its game branch contains: a PR cannot rewrite
+# the gate that grades it, and a game branch that has not synced yet cannot carry an old gate that
+# skips the event. The PR base and head are fetched as git objects only; `pr-policy` reads them
+# through `git show` and `git diff`, and never checks out, installs, builds, imports or executes
+# anything from them. It refuses to run unless HEAD is the tip of `origin/main`.
+#
+# GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it.
+# The policy must allow this event for `.github/workflows/policy.yml` only; see
+# deploy/github/README.md for how to recreate it.
 #
 # Rules for editing this file:
-# - Never check out, install or run anything from `github.event.pull_request.head`.
+# - Never check out, install or run anything from the PR base or head.
 # - Never interpolate `github.event.*` text (branch names, titles, bodies) into a `run:` script.
 # - Keep `permissions` read-only and use no secrets; `policy-workflow.test.ts` enforces all of this.
-#
-# Because the workflow is read from the base branch, it cannot run on the PR that introduces it.
-# See deploy/github/README.md for the rollout order.
 name: Policy
 
 on:
@@ -33,14 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # The trusted code: the base commit of the PR, with its full history for merge-base.
+      # The trusted code: the tip of the default branch, with its full history. HEAD must stay on
+      # this commit; `origin/main` is not refreshed later so `pr-policy` can verify that.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
 
-      # Version comes from "packageManager" in package.json (base). No cache: nothing from a
+      # Version comes from "packageManager" in package.json (main). No cache: nothing from a
       # pull_request_target run should feed a cache that other runs restore.
       - uses: pnpm/action-setup@v6
 
@@ -48,15 +52,15 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Base lockfile, no lifecycle scripts: `pr-policy` only needs the TypeScript parser.
+      # Main's lockfile, no lifecycle scripts: `pr-policy` only needs the TypeScript parser.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # Git objects only: no checkout, no working tree change. Also refreshes the tip of main,
-      # which sync PRs are compared with. The PR number is the only expression used; the token
-      # is scoped to this step.
-      - name: Fetch PR head and main as git objects
+      # Git objects only: no checkout, no working tree change. The PR number and the base SHA are
+      # the only expressions used (a number and a hash); the token is scoped to this step.
+      - name: Fetch PR base and head as git objects
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
@@ -64,9 +68,10 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
             fetch --no-tags --no-recurse-submodules origin \
             "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" \
-            "+refs/heads/main:refs/remotes/origin/main"
+            "${BASE_SHA}"
 
-      # Reads the PR from $GITHUB_EVENT_PATH and refuses to run unless the working tree is the base.
-      # A sync/* PR must carry only content that is identical on origin/main, and no game files.
+      # Reads the PR from $GITHUB_EVENT_PATH and fails closed unless HEAD is the tip of origin/main
+      # and the base, head and main objects are all present. A sync/* PR must carry only content
+      # that is identical on origin/main, and no file of the target game.
       - name: Check game PR policy
         run: pnpm factory pr-policy

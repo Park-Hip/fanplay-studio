@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { ROOT } from "./workspace.ts";
 
 /**
- * ADR-010: `.github/workflows/policy.yml` is the required, base-sourced gate. It must stay a
- * `pull_request_target` workflow that treats the PR head as data. These assertions fail the build
+ * ADR-010: `.github/workflows/policy.yml` is the required gate, sourced from the tip of `main`. It
+ * must stay a `pull_request_target` workflow that treats the PR base and head as data. These assertions fail the build
  * if an edit turns it back into something that could execute PR code or grade itself.
  */
 
@@ -45,7 +45,7 @@ function runCommands(workflow: string): string[] {
   return commands;
 }
 
-describe("policy workflow (base-sourced gate, ADR-010)", () => {
+describe("policy workflow (main-sourced gate, ADR-010)", () => {
   it("triggers only on pull_request_target for game branches", async () => {
     const workflow = await policyWorkflow();
     expect(workflow).toMatch(/^on:\n {2}pull_request_target:\n/m);
@@ -69,17 +69,33 @@ describe("policy workflow (base-sourced gate, ADR-010)", () => {
     expect(workflow).toMatch(/group: policy-\$\{\{ github\.event\.pull_request\.number \}\}/);
   });
 
-  it("checks out only the base commit and keeps no credentials in the repository", async () => {
+  it("checks out only the tip of the default branch and keeps no credentials in the repository", async () => {
     const workflow = await policyWorkflow();
     const checkouts = workflow.split("actions/checkout@").slice(1);
     expect(checkouts).toHaveLength(1);
     expect(workflow).toMatch(
-      /uses: actions\/checkout@v\d+\n\s+with:\n\s+ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
+      /uses: actions\/checkout@v\d+\n\s+with:\n\s+ref: \$\{\{ github\.event\.repository\.default_branch \}\}\n\s+fetch-depth: 0\n/,
     );
     expect(workflow).toMatch(/persist-credentials: false/);
+    // The PR is data: neither its head nor its merge ref is ever checked out.
     expect(workflow).not.toMatch(/github\.event\.pull_request\.head/);
     expect(workflow).not.toMatch(/github\.head_ref/);
     expect(workflow).not.toMatch(/refs\/pull\/[^\s"]*\/merge/);
+  });
+
+  it("uses only the approved expressions, and the base SHA only as fetch input", async () => {
+    const workflow = await policyWorkflow();
+    const expressions = [...workflow.matchAll(/\$\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1]);
+    expect(new Set(expressions)).toEqual(
+      new Set([
+        "github.event.pull_request.number",
+        "github.event.repository.default_branch",
+        "github.event.pull_request.base.sha",
+        "github.token",
+      ]),
+    );
+    expect(workflow).toMatch(/BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+    expect(workflow).not.toMatch(/ref: \$\{\{ github\.event\.pull_request/);
   });
 
   it("never interpolates event expressions into scripts", async () => {
@@ -89,15 +105,17 @@ describe("policy workflow (base-sourced gate, ADR-010)", () => {
     }
   });
 
-  it("runs only the approved commands: base install, head fetch, pr-policy", async () => {
+  it("runs only the approved commands: main's install, PR object fetch, pr-policy", async () => {
     const commands = runCommands(await policyWorkflow());
     expect(commands).toHaveLength(3);
     expect(commands[0]).toBe("pnpm install --frozen-lockfile --ignore-scripts");
     const fetchScript = (commands[1] ?? "").replaceAll(BACKSLASH_NEWLINE, "");
     expect(fetchScript).toContain(
-      'fetch --no-tags --no-recurse-submodules origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" "+refs/heads/main:refs/remotes/origin/main"',
+      'fetch --no-tags --no-recurse-submodules origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" "${BASE_SHA}"',
     );
-    // Only `fetch` may touch git; nothing may move the working tree off the base commit.
+    // `origin/main` must stay as checked out so pr-policy can prove HEAD is its tip.
+    expect(fetchScript).not.toMatch(/refs\/heads|refs\/remotes\/origin|:refs\/remotes\/(?!pull\/)/);
+    // Only `fetch` may touch git; nothing may move the working tree off the trusted commit.
     expect(fetchScript.replace(/refs\/(?:remotes\/)?(?:pull|origin)\//g, "")).not.toMatch(
       /\b(?:checkout|switch|merge|pull|reset|rebase|worktree|apply|cherry-pick)\b/,
     );
