@@ -290,7 +290,7 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
     const baseSha = await initGameRepo();
     expect(await checkPrPolicy({ cwd: workDir, eventName: "push" })).toEqual({
       status: "skipped",
-      reason: 'event "push" is not pull_request',
+      reason: 'event "push" is not pull_request or pull_request_target',
     });
     expect(
       await checkPrPolicy({

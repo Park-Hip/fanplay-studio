@@ -1,10 +1,17 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
+import {
+  assertBaseCheckout,
+  assertSafeGitRef,
+  gitAt,
+  listSpecPathsAtRev,
+  PLAIN_DIFF_FLAGS,
+  readGitFileOrNull,
+  resolveCompareBase,
+} from "./pr-policy-git.ts";
 import {
   checkDiffAdditions,
   verifySpecFiles,
@@ -13,9 +20,14 @@ import {
 } from "./test-gate.ts";
 import { assertSlug, ROOT, TEMPLATE_DIR, UsageError } from "./workspace.ts";
 
-const exec = promisify(execFile);
 const POLICY_TEST_SLUG = "_policy-test";
 const READINESS_ALLOW_FILE = "readiness.allow.json";
+
+/**
+ * `pull_request_target` is how CI runs the gate from the base branch (ADR-010); `pull_request`
+ * remains for the early-feedback copy inside `check` and for local runs.
+ */
+const PR_EVENTS = new Set(["pull_request", "pull_request_target"]);
 
 /**
  * Thin wrapper files in `games/<slug>/` that call into `@fanplay/playables-e2e`.
@@ -140,60 +152,6 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
   }
 }
 
-async function gitAt(cwd: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await exec("git", args, { cwd, maxBuffer: 32 * 1024 * 1024 });
-  return stdout;
-}
-
-function assertSafeGitRef(label: string, ref: string): void {
-  if (!ref || ref.startsWith("-") || /[\s\0]/.test(ref)) {
-    throw new UsageError(`Invalid git ${label} ref "${ref}".`);
-  }
-}
-
-async function resolveCompareBase(cwd: string, baseSha: string, headSha: string): Promise<string> {
-  try {
-    await gitAt(cwd, ["cat-file", "-e", `${headSha}^{commit}`]);
-    const mb = (await gitAt(cwd, ["merge-base", baseSha, headSha])).trim();
-    return mb || baseSha;
-  } catch {
-    throw new UsageError(
-      `Cannot read commits ${baseSha}..${headSha} in local git repository. Fetch full history first.`,
-    );
-  }
-}
-
-async function readGitFileOrNull(
-  cwd: string,
-  rev: string,
-  filePath: string,
-): Promise<string | null> {
-  try {
-    return await gitAt(cwd, ["show", `${rev}:${filePath}`]);
-  } catch {
-    return null;
-  }
-}
-
-async function listSpecPathsAtRev(cwd: string, rev: string, slug: string): Promise<string[]> {
-  try {
-    const out = await gitAt(cwd, [
-      "ls-tree",
-      "-r",
-      "--name-only",
-      "-z",
-      rev,
-      "--",
-      `games/${slug}/e2e`,
-    ]);
-    return out
-      .split("\0")
-      .filter((p) => p.endsWith(".spec.ts") && p !== `games/${slug}/e2e/contract.spec.ts`);
-  } catch {
-    return [];
-  }
-}
-
 async function verifyContractWrappersAtRev(
   cwd: string,
   slug: string,
@@ -228,7 +186,7 @@ async function inspectIssuePrGit(
   const compareBase = await resolveCompareBase(cwd, baseSha, headSha);
   const nameOut = await gitAt(cwd, [
     "diff",
-    "--no-renames",
+    ...PLAIN_DIFF_FLAGS,
     "--name-only",
     "-z",
     compareBase,
@@ -245,7 +203,7 @@ async function inspectIssuePrGit(
       .map(async (filename) => {
         const patch = await gitAt(cwd, [
           "diff",
-          "--no-renames",
+          ...PLAIN_DIFF_FLAGS,
           "--unified=3",
           compareBase,
           headSha,
@@ -294,9 +252,12 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     !explicitTarget &&
     options.eventPath === undefined &&
     eventName !== undefined &&
-    eventName.trim() !== "pull_request"
+    !PR_EVENTS.has(eventName.trim())
   ) {
-    return { status: "skipped", reason: `event "${eventName.trim()}" is not pull_request` };
+    return {
+      status: "skipped",
+      reason: `event "${eventName.trim()}" is not pull_request or pull_request_target`,
+    };
   }
 
   let repo = options.repo;
@@ -370,6 +331,9 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   }
   assertSafeGitRef("base", baseSha);
   assertSafeGitRef("head", headSha);
+  if (eventName?.trim() === "pull_request_target") {
+    await assertBaseCheckout(cwd, baseSha, headSha);
+  }
 
   if (headRef.startsWith("sync/")) {
     if (!/^sync\/[A-Za-z0-9._-]+$/.test(headRef)) {
