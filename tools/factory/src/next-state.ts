@@ -409,6 +409,18 @@ export function decideNextStep(snapshot: GameSnapshot): NextDecision {
   }
 
   if (latestReview.kind === "APPROVED") {
+    const waitingFor = openPr.maintainerOwnedPaths ?? [];
+    if (waitingFor.length > 0) {
+      return {
+        ...baseFields,
+        action: "ESCALATE_HUMAN",
+        verdict: "BLOCKED",
+        ci: "xanh",
+        rework: false,
+        commentUrl: latestReview.url,
+        reason: `PR #${openPr.number} @ ${openPr.sha} đã có CI xanh và review APPROVED hợp lệ (${latestReview.url}) nhưng chờ Code Owner review của người bảo trì cho ${waitingFor.join(", ")}; bot không tự gộp được, người bảo trì cần duyệt PR.`,
+      };
+    }
     return {
       ...baseFields,
       action: "ESCALATE_HUMAN",

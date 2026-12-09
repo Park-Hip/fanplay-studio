@@ -10,11 +10,13 @@ import {
   OLD_SHA,
   REPO,
   reviewItem,
+  RUN_URL,
   setupGithubMock,
 } from "./next-fixtures.ts";
 import { decideNextStep, parseIssueDependencies } from "./next-state.ts";
 import { selectLatestCiRun } from "./game-pr.ts";
 import { runNext } from "./next.ts";
+import { runForFailedCheck } from "./next-ci.ts";
 
 vi.mock("./github.ts");
 
@@ -430,5 +432,180 @@ describe("factory next state machine (V03-7: FIX_PR, native reviews, FIX_CI stre
     const res = await runNext("tap-dot");
     expect(res.decision.action).toBe("REVIEW_PR");
     expect(res.decision.ci).toBe("xanh");
+  });
+});
+
+describe("failed checks outside ci.yml and maintainer-owned paths (ADR-010)", () => {
+  const policyRunUrl = `https://github.com/${REPO}/actions/runs/90`;
+  const policyLog =
+    "policy\tCheck game PR policy\t2026-12-09T08:00:00.0000000Z Error: Game PR changes a file outside its scope: tools/x.ts";
+
+  it("fetches the failed log of the run a red policy check belongs to, not the green ci.yml run", async () => {
+    setupGithubMock({
+      reviews: [],
+      checks: () => [
+        { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+        { name: "policy", state: "FAILURE", bucket: "fail", link: `${policyRunUrl}/job/5` },
+      ],
+      failedLog: policyLog,
+    });
+    const res = await runNext("tap-dot");
+    expect(res.decision.action).toBe("FIX_CI");
+    expect(res.decision.jobName).toBe("policy");
+    expect(res.decision.logLines?.join("\n")).toContain("outside its scope: tools/x.ts");
+    expect(gh).toHaveBeenCalledWith("run", "view", "90", "--repo", REPO, "--log-failed");
+    expect(gh).not.toHaveBeenCalledWith("run", "view", "71", "--repo", REPO, "--log-failed");
+  });
+
+  it("points at the link instead of an unrelated log when a failed check has no Actions run", async () => {
+    setupGithubMock({
+      reviews: [],
+      checks: () => [
+        { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+        { name: "external", state: "FAILURE", bucket: "fail", link: "https://ci.example/build/7" },
+      ],
+      failedLog: "log of the green ci.yml run",
+    });
+    const res = await runNext("tap-dot");
+    expect(res.decision.action).toBe("FIX_CI");
+    expect(res.decision.logLines).toEqual(["Xem chi tiết log tại https://ci.example/build/7"]);
+    expect(gh).not.toHaveBeenCalledWith(
+      "run",
+      "view",
+      expect.anything(),
+      "--repo",
+      REPO,
+      "--log-failed",
+    );
+  });
+
+  it("trusts a failed check's run only for this repository and this PR head", async () => {
+    setupGithubMock({ reviews: [] });
+    const ci = { ...ciRun("completed", "success", HEAD_SHA, 1), id: 77 };
+    const checkAt = (link: string) => ({ name: "policy", state: "FAILURE", bucket: "fail", link });
+
+    // Same run as ci.yml: unchanged. A run of this repository on the PR head: its own id.
+    expect(await runForFailedCheck(REPO, ci, checkAt(`${RUN_URL}/job/1`), HEAD_SHA)).toEqual(ci);
+    expect(
+      await runForFailedCheck(REPO, ci, checkAt(`${policyRunUrl}/job/5`), HEAD_SHA),
+    ).toMatchObject({ id: 90, html_url: policyRunUrl });
+
+    // Another repository, a lookalike host, a non-numeric id and a non-run link fall back to the link.
+    for (const link of [
+      "https://github.com/other/repo/actions/runs/90/job/5",
+      `https://github.com.evil.example/${REPO}/actions/runs/90`,
+      `https://github.com/${REPO}/actions/runs/abc`,
+      `https://github.com/${REPO}/pull/11`,
+      "",
+    ]) {
+      const run = await runForFailedCheck(REPO, ci, checkAt(link), HEAD_SHA);
+      expect(run.id, link).toBeUndefined();
+      expect(run.html_url, link).toBe(link || ci.html_url);
+    }
+
+    // A run of another commit never supplies the log.
+    setupGithubMock({ reviews: [], otherRunHeadSha: OLD_SHA });
+    const stale = await runForFailedCheck(REPO, ci, checkAt(`${policyRunUrl}/job/5`), HEAD_SHA);
+    expect(stale.id).toBeUndefined();
+  });
+
+  it("does not read a log from a run of another commit or repository", async () => {
+    setupGithubMock({
+      reviews: [],
+      otherRunHeadSha: OLD_SHA,
+      checks: () => [
+        { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+        { name: "policy", state: "FAILURE", bucket: "fail", link: `${policyRunUrl}/job/5` },
+      ],
+      failedLog: "log of an unrelated run",
+    });
+    const res = await runNext("tap-dot");
+    expect(res.decision.action).toBe("FIX_CI");
+    expect(res.decision.logLines).toEqual([`Xem chi tiết log tại ${policyRunUrl}/job/5`]);
+    expect(gh).not.toHaveBeenCalledWith("run", "view", "90", "--repo", REPO, "--log-failed");
+  });
+
+  it("counts repeated red policy checks toward DIAGNOSE and then the human, like ci.yml failures", async () => {
+    const policyFail = { conclusion: "failure", completedAt: "2026-12-09T08:05:00Z" };
+    const checks = () => [
+      { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+      { name: "policy", state: "FAILURE", bucket: "fail", link: `${policyRunUrl}/job/5` },
+    ];
+    const green = (sha: string, order: number) => ({
+      ...ciRun("completed", "success", sha, order),
+      updated_at: `2026-12-09T08:0${order}:00Z`,
+    });
+
+    // First red policy: FIX_CI.
+    setupGithubMock({
+      runs: () => [green(HEAD_SHA, 1)],
+      branchRuns: [green(HEAD_SHA, 1)],
+      policyChecks: { [HEAD_SHA]: policyFail },
+      checks,
+    });
+    expect((await runNext("tap-dot")).decision.action).toBe("FIX_CI");
+
+    // The Builder pushed a new head and policy is red again: second consecutive failure -> DIAGNOSE.
+    setupGithubMock({
+      prHeadSha: HEAD_SHA,
+      runs: () => [green(HEAD_SHA, 2)],
+      branchRuns: [green(OLD_SHA, 1), green(HEAD_SHA, 2)],
+      policyChecks: { [OLD_SHA]: policyFail, [HEAD_SHA]: policyFail },
+      checks,
+    });
+    const second = await runNext("tap-dot");
+    expect(second.decision.action).toBe("DIAGNOSE");
+    expect(second.output).toContain("trượt FIX_CI 2 lần liên tiếp");
+
+    // A green policy on the older head breaks the streak: still FIX_CI.
+    setupGithubMock({
+      prHeadSha: HEAD_SHA,
+      runs: () => [green(HEAD_SHA, 2)],
+      branchRuns: [green(OLD_SHA, 1), green(HEAD_SHA, 2)],
+      policyChecks: { [HEAD_SHA]: policyFail },
+      checks,
+    });
+    expect((await runNext("tap-dot")).decision.action).toBe("FIX_CI");
+
+    // The Reviewer's DIAGNOSIS predates the newest red policy, so the human is next.
+    setupGithubMock({
+      prHeadSha: HEAD_SHA,
+      runs: () => [green(HEAD_SHA, 3)],
+      branchRuns: [green(OLD_SHA, 1), green(HEAD_SHA, 3)],
+      policyChecks: {
+        [OLD_SHA]: policyFail,
+        [HEAD_SHA]: { conclusion: "failure", completedAt: "2026-12-09T08:10:00Z" },
+      },
+      checks,
+      issueComments: [diagnosisComment(1)],
+    });
+    const afterDiagnosis = await runNext("tap-dot");
+    expect(afterDiagnosis.decision.action).toBe("ESCALATE_HUMAN");
+  });
+
+  it("routes an approved PR that touches the lockfile to the maintainer instead of waiting for auto-merge", async () => {
+    // Auto-merge is on: without the maintainer paths, next would wait for a merge that cannot land.
+    setupGithubMock({
+      prAutoMerge: true,
+      extraFiles: ["pnpm-lock.yaml"],
+      reviews: [reviewItem("APPROVED", HEAD_SHA, 2)],
+    });
+    const res = await runNext("tap-dot", {
+      now: () => 0,
+      sleep: () => Promise.reject(new Error("must not wait for auto-merge")),
+      onWait: () => undefined,
+    });
+    expect(res.decision.action).toBe("ESCALATE_HUMAN");
+    expect(res.decision.verdict).toBe("BLOCKED");
+    expect(res.decision.reason).toContain("Code Owner review của người bảo trì");
+    expect(res.decision.reason).toContain("pnpm-lock.yaml");
+    expect(res.decision.reason).not.toContain("kiểm tra auto-merge");
+  });
+
+  it("keeps the generic stuck-approval message for PRs without maintainer-owned files", async () => {
+    setupGithubMock({ prAutoMerge: false, reviews: [reviewItem("APPROVED", HEAD_SHA, 2)] });
+    const res = await runNext("tap-dot");
+    expect(res.decision.action).toBe("ESCALATE_HUMAN");
+    expect(res.decision.reason).toContain("kiểm tra auto-merge");
   });
 });

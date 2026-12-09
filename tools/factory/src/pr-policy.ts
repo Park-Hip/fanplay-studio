@@ -1,10 +1,20 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
+import {
+  assertBaseCheckout,
+  assertSyncOnlyFromMain,
+  DEFAULT_MAIN_REF,
+  assertSafeGitRef,
+  gitAt,
+  listSpecPathsAtRev,
+  PLAIN_DIFF_FLAGS,
+  readGitFileOrNull,
+  resolveCompareBase,
+  syncProtectedPrefix,
+} from "./pr-policy-git.ts";
 import {
   checkDiffAdditions,
   verifySpecFiles,
@@ -13,9 +23,14 @@ import {
 } from "./test-gate.ts";
 import { assertSlug, ROOT, TEMPLATE_DIR, UsageError } from "./workspace.ts";
 
-const exec = promisify(execFile);
 const POLICY_TEST_SLUG = "_policy-test";
 const READINESS_ALLOW_FILE = "readiness.allow.json";
+
+/**
+ * `pull_request_target` is how CI runs the gate from the base branch (ADR-010); `pull_request`
+ * remains for the early-feedback copy inside `check` and for local runs.
+ */
+const PR_EVENTS = new Set(["pull_request", "pull_request_target"]);
 
 /**
  * Thin wrapper files in `games/<slug>/` that call into `@fanplay/playables-e2e`.
@@ -80,6 +95,11 @@ export interface PrPolicyOptions {
   baseRepo?: string | undefined;
   headRepo?: string | null | undefined;
   templateDir?: string | undefined;
+  /** Author and repository owner of the PR; sync PRs need both and they must match. */
+  authorLogin?: string | undefined;
+  ownerLogin?: string | undefined;
+  /** Ref holding the tip of `main` that sync PRs are compared with. */
+  mainRef?: string | undefined;
   client?: PrPolicyClient | undefined;
 }
 
@@ -98,8 +118,9 @@ export type PrPolicyResult =
     };
 
 interface EventPayload {
-  repository?: { full_name?: string };
+  repository?: { full_name?: string; owner?: { login?: string } };
   pull_request?: {
+    user?: { login?: string };
     body?: string | null;
     draft?: boolean;
     base?: { ref?: string; sha?: string; repo?: { full_name?: string } };
@@ -108,6 +129,7 @@ interface EventPayload {
 }
 
 interface ApiPull {
+  user?: { login?: string };
   body: string | null;
   draft: boolean;
   base: { ref: string; sha: string; repo: { full_name: string } };
@@ -137,60 +159,6 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
         `Forbidden modification to contract wrapper ${locked}. Contract wrappers are locked (AGENTS.md rule 3).`,
       );
     }
-  }
-}
-
-async function gitAt(cwd: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await exec("git", args, { cwd, maxBuffer: 32 * 1024 * 1024 });
-  return stdout;
-}
-
-function assertSafeGitRef(label: string, ref: string): void {
-  if (!ref || ref.startsWith("-") || /[\s\0]/.test(ref)) {
-    throw new UsageError(`Invalid git ${label} ref "${ref}".`);
-  }
-}
-
-async function resolveCompareBase(cwd: string, baseSha: string, headSha: string): Promise<string> {
-  try {
-    await gitAt(cwd, ["cat-file", "-e", `${headSha}^{commit}`]);
-    const mb = (await gitAt(cwd, ["merge-base", baseSha, headSha])).trim();
-    return mb || baseSha;
-  } catch {
-    throw new UsageError(
-      `Cannot read commits ${baseSha}..${headSha} in local git repository. Fetch full history first.`,
-    );
-  }
-}
-
-async function readGitFileOrNull(
-  cwd: string,
-  rev: string,
-  filePath: string,
-): Promise<string | null> {
-  try {
-    return await gitAt(cwd, ["show", `${rev}:${filePath}`]);
-  } catch {
-    return null;
-  }
-}
-
-async function listSpecPathsAtRev(cwd: string, rev: string, slug: string): Promise<string[]> {
-  try {
-    const out = await gitAt(cwd, [
-      "ls-tree",
-      "-r",
-      "--name-only",
-      "-z",
-      rev,
-      "--",
-      `games/${slug}/e2e`,
-    ]);
-    return out
-      .split("\0")
-      .filter((p) => p.endsWith(".spec.ts") && p !== `games/${slug}/e2e/contract.spec.ts`);
-  } catch {
-    return [];
   }
 }
 
@@ -228,7 +196,7 @@ async function inspectIssuePrGit(
   const compareBase = await resolveCompareBase(cwd, baseSha, headSha);
   const nameOut = await gitAt(cwd, [
     "diff",
-    "--no-renames",
+    ...PLAIN_DIFF_FLAGS,
     "--name-only",
     "-z",
     compareBase,
@@ -245,7 +213,7 @@ async function inspectIssuePrGit(
       .map(async (filename) => {
         const patch = await gitAt(cwd, [
           "diff",
-          "--no-renames",
+          ...PLAIN_DIFF_FLAGS,
           "--unified=3",
           compareBase,
           headSha,
@@ -294,9 +262,12 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     !explicitTarget &&
     options.eventPath === undefined &&
     eventName !== undefined &&
-    eventName.trim() !== "pull_request"
+    !PR_EVENTS.has(eventName.trim())
   ) {
-    return { status: "skipped", reason: `event "${eventName.trim()}" is not pull_request` };
+    return {
+      status: "skipped",
+      reason: `event "${eventName.trim()}" is not pull_request or pull_request_target`,
+    };
   }
 
   let repo = options.repo;
@@ -308,6 +279,8 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   let draft = options.draft ?? false;
   let baseRepo = options.baseRepo;
   let headRepo = options.headRepo;
+  let authorLogin = options.authorLogin;
+  let ownerLogin = options.ownerLogin;
 
   if (options.prNumber !== undefined) {
     repo = repo ?? env.GITHUB_REPOSITORY ?? (await client.repoName());
@@ -317,6 +290,8 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     baseSha ??= pr.base.sha;
     headSha ??= pr.head.sha;
     body ??= pr.body ?? "";
+    authorLogin ??= pr.user?.login;
+    ownerLogin ??= repo.split("/")[0];
     draft = options.draft ?? pr.draft;
     baseRepo ??= pr.base.repo.full_name;
     headRepo =
@@ -328,6 +303,8 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
       const payload = JSON.parse(rawEvent) as EventPayload;
       const pr = payload.pull_request;
       repo = repo ?? payload.repository?.full_name ?? pr?.base?.repo?.full_name;
+      ownerLogin ??= payload.repository?.owner?.login;
+      authorLogin ??= pr?.user?.login;
       if (pr) {
         baseRef ??= pr.base?.ref;
         headRef ??= pr.head?.ref;
@@ -370,6 +347,9 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   }
   assertSafeGitRef("base", baseSha);
   assertSafeGitRef("head", headSha);
+  if (eventName?.trim() === "pull_request_target") {
+    await assertBaseCheckout(cwd, baseSha, headSha);
+  }
 
   if (headRef.startsWith("sync/")) {
     if (!/^sync\/[A-Za-z0-9._-]+$/.test(headRef)) {
@@ -378,6 +358,19 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     if (!body || body.trim() === "") {
       throw new UsageError("Sync PR body cannot be empty.");
     }
+    // Defense in depth: only the repository owner (the maintainer) opens sync PRs.
+    if (!authorLogin || authorLogin.toLowerCase() !== ownerLogin?.toLowerCase()) {
+      throw new UsageError(
+        `Sync PRs must be opened by the repository owner (author: ${authorLogin ?? "unknown"}, owner: ${ownerLogin ?? "unknown"}).`,
+      );
+    }
+    await assertSyncOnlyFromMain(
+      cwd,
+      baseSha,
+      headSha,
+      options.mainRef ?? DEFAULT_MAIN_REF,
+      syncProtectedPrefix(baseRef),
+    );
     return { status: "passed", kind: "sync", baseRef, headRef, headSha };
   }
 
