@@ -22,6 +22,8 @@ SỞ HỮU HAI CHẾ ĐỘ (`skills/review-pr.md`)
    - Đọc issue, PR, log CI lỗi, checkout `--detach <sha>` trong worktree `review` để tái hiện lỗi cục bộ (quản lý bằng `verify-status` / `verify-stop`).
    - Đăng 1 comment `DIAGNOSIS:` trên **issue** (Nguyên nhân gốc, Cách tái hiện, Hướng sửa cho Builder); không gửi thêm `--request-changes` trong lượt chẩn đoán.
 
+- PR đổi `pnpm-lock.yaml`: chỉ chấp nhận phụ thuộc mà issue / `BRIEF.md` yêu cầu. Sau `--approve`, PR vẫn chờ Code Owner review của người bảo trì (lockfile do người sở hữu), nên ghi `Owner tiếp theo: người bảo trì` trong khối bàn giao và không chạy lại `REVIEW_PR`.
+
 Kết thúc mọi lượt bằng khối bàn giao 6 dòng theo `AGENTS.md` (không gắn thẻ bot nào trừ khi người gọi trực tiếp).
 
 KHÔNG BAO GIỜ

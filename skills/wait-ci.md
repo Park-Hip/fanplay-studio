@@ -19,7 +19,7 @@ pnpm factory tick --all [--dry-run] [--json]
    - Ánh xạ 8 hành động sang người nhận trong room `"Factory"`:
      - `@Builder`: `BUILD_ISSUE`, `FIX_PR`, `FIX_CI` (lần 1 hoặc sau `DIAGNOSIS:`), `FIX_REVIEW` (lần 1 hoặc sau `DIAGNOSIS:`).
      - `@Reviewer`: `REVIEW_PR`, `DIAGNOSE` (trượt `CHANGES_REQUESTED` ≥ 2 lần, trượt `FIX_CI` ≥ 2 lần liên tiếp, hoặc Builder đăng `BLOCKED:`).
-     - `@Chief`: `SHIP_GAME`, `ESCALATE_HUMAN` (PR `sync/*`, Reviewer `BLOCKED:`, vướng phụ thuộc, hoặc vẫn lỗi sau `DIAGNOSIS:`).
+     - `@Chief`: `SHIP_GAME`, `ESCALATE_HUMAN` (PR `sync/*`, Reviewer `BLOCKED:`, vướng phụ thuộc, vẫn lỗi sau `DIAGNOSIS:`, hoặc PR đã `APPROVED` nhưng đổi file do người bảo trì sở hữu như `pnpm-lock.yaml` nên chờ Code Owner review của người).
 4. **Chống giao trùng (`dedupKey`):** so `dedupKey = "<action>:<pr|issue|0>:<headSha>:<lastEventId>"` với `.factory/tick/<slug>.json`; nếu trùng → thoát `0` (`noop_same_key`).
 5. **Giải quyết `threadId` & kiểm rảnh `/api/threads/<threadId>/job`:** ưu tiên `--thread`, `threadId` đã lưu, hoặc duy nhất 1 luồng chưa lưu trữ mở đầu bằng `[<slug>]` (nếu `0` hoặc `> 1` luồng khớp → thoát `2`). Nếu luồng đang `busy`, `queued > 0` hoặc `running`/`waiting`/`needs-input` → thoát `0` (`noop_thread_busy`), không ghi khóa.
 6. **Gửi `POST /api/groups/<channelId>/messages` (`hop = 0`):** đính kèm `mentions: [targetBotId]` và `sendId: "tick-<32-hex>"` chống chạy đúp kể cả khi `SIGKILL`, rồi ghi nguyên tử `.factory/tick/<slug>.json`.
