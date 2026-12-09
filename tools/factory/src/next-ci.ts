@@ -7,9 +7,11 @@ import {
   selectLatestCiRun,
   type GamePr,
   type PullRequest,
+  type PullRequestFile,
   type WorkflowRun,
 } from "./game-pr.ts";
-import { api, gh } from "./github.ts";
+import { api, apiPages, gh } from "./github.ts";
+import { maintainerOwnedPaths } from "./maintainer-owned.ts";
 import {
   cleanFailureLog,
   type CiOutcome,
@@ -104,6 +106,38 @@ export async function validateOpenPr(
       },
     };
   }
+}
+
+/** Files of the PR that only the maintainer can approve (lockfile, locked game files). */
+export async function fetchMaintainerOwnedPaths(repo: string, prNumber: number): Promise<string[]> {
+  const files = await apiPages<PullRequestFile>(`repos/${repo}/pulls/${prNumber}/files`);
+  return maintainerOwnedPaths(
+    files.flatMap(({ filename, previous_filename }) =>
+      previous_filename ? [filename, previous_filename] : [filename],
+    ),
+  );
+}
+
+/**
+ * The workflow run behind a failed PR check. Checks from other workflows (the base-sourced
+ * `policy` job, ADR-010) belong to their own run, not to the green ci.yml run, so the log must
+ * come from the run the check's link names. A link that names no Actions run (an external
+ * status) yields a run without an id, which makes the failure point at the link instead of
+ * showing an unrelated log.
+ */
+export function runForFailedCheck(ciRun: WorkflowRun, check: PrCheck): WorkflowRun {
+  const match = /\/actions\/runs\/(\d+)(?:\/|$)/.exec(check.link);
+  const id = match?.[1] === undefined ? undefined : Number(match[1]);
+  if (id === ciRun.id) return ciRun;
+  const base = {
+    conclusion: ciRun.conclusion,
+    head_sha: ciRun.head_sha,
+    head_branch: ciRun.head_branch,
+  };
+  if (id === undefined || match === null) {
+    return { ...base, html_url: check.link || ciRun.html_url };
+  }
+  return { ...base, id, html_url: `${check.link.slice(0, match.index)}/actions/runs/${id}` };
 }
 
 export async function fetchCiFailure(
@@ -201,7 +235,11 @@ export async function pollCi(
         const headState = await refreshHead();
         if (typeof headState === "object") return { ok: false, invalid: headState };
         if (headState === "changed") continue;
-        const failure = await fetchCiFailure(game.repo, run, failedCheck.name);
+        const failure = await fetchCiFailure(
+          game.repo,
+          runForFailedCheck(run, failedCheck),
+          failedCheck.name,
+        );
         return {
           ok: true,
           game,

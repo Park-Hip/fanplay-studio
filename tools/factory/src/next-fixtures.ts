@@ -126,6 +126,8 @@ export interface MockGithubConfig {
   prMerged?: () => boolean;
   prAutoMerge?: boolean;
   filename?: string;
+  /** Extra changed files beside the spec, e.g. `pnpm-lock.yaml` (counted in `changed_files`). */
+  extraFiles?: readonly string[];
   baseSpec?: string;
   headSpec?: string;
   patch?: string;
@@ -170,7 +172,7 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
         auto_merge: cfg.prAutoMerge ? { merge_method: "squash" } : null,
         html_url: `https://github.com/${REPO}/pull/11`,
         body: cfg.prBody ?? makePrBody(5, sha),
-        changed_files: 1,
+        changed_files: 1 + (cfg.extraFiles?.length ?? 0),
         user: { login: "builder" },
         base: { ref: "game/tap-dot", sha: BASE_SHA, repo: { full_name: REPO } },
         head: {
@@ -293,6 +295,7 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
           additions: 1,
           patch: cfg.patch ?? DEFAULT_PATCH,
         },
+        ...(cfg.extraFiles ?? []).map((filename) => ({ filename, additions: 0 })),
       ]);
     }
     if (endpoint === `repos/${REPO}/pulls/11/reviews`) {

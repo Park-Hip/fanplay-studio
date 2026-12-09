@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { isMaintainerOwnedPath, maintainerOwnedPaths } from "./maintainer-owned.ts";
 import { CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { ROOT } from "./workspace.ts";
 
@@ -53,4 +54,39 @@ describe("CODEOWNERS", () => {
       expect(lockedIndex, file).toBeGreaterThan(botIndex);
     }
   });
+
+  it("agrees with the maintainer-owned path list that tick and next use to route approved PRs", async () => {
+    const rules = await readRules();
+    const owners = (file: string): string[] =>
+      rules.findLast((rule) => patternMatches(rule.pattern, file))?.owners ?? [];
+    const samples = [
+      "pnpm-lock.yaml",
+      "AGENTS.md",
+      ".github/CODEOWNERS",
+      "tools/factory/src/pr-policy.ts",
+      "games/tap-dot/src/main.ts",
+      "games/tap-dot/e2e/gameplay.spec.ts",
+      "games/tap-dot/e2e/contract.spec.ts",
+      "games/tap-dot/playwright.config.ts",
+      "games/tap-dot/readiness.allow.json",
+    ];
+    for (const file of samples) {
+      expect(isMaintainerOwnedPath(file), file).toBe(owners(file).includes(MAINTAINER));
+    }
+    expect(maintainerOwnedPaths(["games/a/src/x.ts", "pnpm-lock.yaml", "pnpm-lock.yaml"])).toEqual([
+      "pnpm-lock.yaml",
+    ]);
+  });
 });
+
+/** The subset of CODEOWNERS pattern syntax this file uses: `*`, `**`, and a leading `/` anchor. */
+function patternMatches(pattern: string, file: string): boolean {
+  if (pattern === "*") return true;
+  const source = pattern
+    .replace(/^\//, "")
+    .replaceAll(".", String.raw`\.`)
+    .replaceAll("**", "<globstar>")
+    .replaceAll("*", "[^/]*")
+    .replaceAll("<globstar>", ".*");
+  return new RegExp(`^${source}$`).test(file);
+}
