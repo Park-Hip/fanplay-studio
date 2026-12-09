@@ -2,6 +2,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { USAGE } from "./cli-usage.ts";
+import { checkDocs, formatDocsReport } from "./docs-check.ts";
 import { exportMausbotLogs } from "./export-log.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
@@ -159,6 +160,13 @@ async function main(): Promise<number> {
       if (report.passed) console.log(text);
       else console.error(text);
       return report.passed ? 0 : 1;
+    }
+    case "docs-check": {
+      const report = await checkDocs(ROOT);
+      const text = formatDocsReport(report);
+      if (report.issues.length === 0) console.log(text);
+      else console.error(text);
+      return report.issues.length === 0 ? 0 : 1;
     }
     case "ci-scope": {
       if (target !== undefined) {

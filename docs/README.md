@@ -15,7 +15,7 @@
 ## Kỹ thuật
 
 - [Kiến trúc](engineering/architecture.md): kiến trúc đề xuất và những gì repo đã có.
-- [Quyết định kiến trúc (ADR)](engineering/adr/README.md): kiến trúc nền của factory R&D và các quyết định đã chốt cho `v0.3`.
+- [Quyết định kiến trúc (ADR)](factory/decisions/README.md): kiến trúc nền của factory R&D và các quyết định đã chốt cho `v0.3`.
 - [Checklist Playables](engineering/playables-checklist.md): yêu cầu chứng nhận và nơi repo kiểm từng yêu cầu.
 - [Tuân thủ dữ liệu](engineering/data-compliance.md): Channel DNA, chính sách YouTube API, quy tắc cho bot.
 
@@ -24,19 +24,19 @@
 > Factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu ở mục [Sản phẩm](#sản-phẩm).
 > Chỉ số của factory không dùng để đánh giá cổng nào, và tiêu chí của cổng không phải tiêu chí nghiệm thu của factory.
 
+- [Bản đồ factory](factory/README.md): tìm gì ở đâu, nguyên tắc nền, vòng học.
+  - [Thành phần](factory/components/README.md): 11 phần của factory và độ trưởng thành của từng phần.
+  - [Practice](factory/practices/README.md): cách làm đang dùng, đang thử, đang cân nhắc, kèm bằng chứng.
+  - [Nghiên cứu](factory/research/README.md): nguồn, câu hỏi mở, các study và phát hiện.
+  - [Thiết kế](factory/designs/README.md): đề xuất chưa chốt, như [nền tảng v1](factory/designs/foundation-v1.md).
+  - [Quyết định (ADR)](factory/decisions/README.md), [bảng chỉ số](factory/metrics.md), [sổ luật](factory/rule-ledger.md).
 - [Vòng lặp phiên bản](factory/versions/README.md): mỗi phiên bản ghi gì, lúc nào, theo mẫu nào; danh sách các phiên bản.
-  - [Bảng chỉ số](factory/versions/metrics.md): chỉ số chính của mọi phiên bản đặt cạnh nhau, kèm định nghĩa và nguồn.
-  - [Sổ luật](factory/versions/rule-ledger.md): luật đang theo dõi, viết ở file nào, chặn bằng gì, và bị vượt ở lần chạy nào.
   - v0.1: [spec](factory/versions/v0.1/plan.md), [case study Tap Dot](factory/versions/v0.1/case-study-tap-dot.md), [phân tích Tap Dot](factory/versions/v0.1/analysis.md), [báo cáo số liệu](factory/versions/v0.1/report-tap-dot.md).
   - v0.2: [kế hoạch](factory/versions/v0.2/plan.md), [báo cáo số liệu](factory/versions/v0.2/report-color-slide.md), [phân tích Color Slide](factory/versions/v0.2/analysis.md).
   - v0.3: [kế hoạch](factory/versions/v0.3/plan.md), [biên bản spike `playwright test --list`](factory/versions/v0.3/spike-playwright-list.md), [biên bản spike MausBot](factory/versions/v0.3/spike-mausbot.md).
-- [Cài MausBot](factory/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
+- [Cài MausBot](factory/runbooks/mausbot-setup.md): cài đặt, tạo bot, nhóm chat, chạy thử.
 - Charter của bot: [`bots/`](../bots/README.md).
 - Quy trình lặp lại: [`skills/`](../skills/README.md).
-
-## Nghiên cứu
-
-- [Từ tự điều phối agent đến game factory tự động](research/automated-factory/README.md): thang L0-L4, bài học từ software factory, đối thủ, kiểm chứng và công cụ.
 
 ## Khác
 

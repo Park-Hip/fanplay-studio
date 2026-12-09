@@ -1,0 +1,157 @@
+# Sổ luật
+
+> Bảng sống: cập nhật khi phân tích xong một phiên bản, khi một luật đổi cách chặn, và khi luật chuyển sang file khác.
+> Trạng thái: **đã chốt hết v0.2**; cột hiện tại đối chiếu với `main` tại `87043d5` (v0.3 đã triển khai và đã chạy `paper-kite`).
+> Mọi ghi nhận của v0.3 là **sơ bộ** cho tới khi có `versions/v0.3/analysis.md`.
+
+Sổ trả lời một câu hỏi: luật nào đang được chặn, chặn bằng gì, và đã gãy ở lần chạy nào.
+Bài học của v0.1 và v0.2 là luật chỉ nằm trong chữ hoặc cổng mềm thì sớm muộn bị vượt (F-051), nên sổ phân biệt rõ cổng trên máy chủ với công cụ ở máy.
+
+## Thay đổi cách ghi ngày 2026-12-09
+
+Sổ được rà lại khi dựng kho tri thức `docs/factory/`; bản trước không còn đúng ở bốn điểm:
+
+1. **Nhãn "Công cụ" gộp hai thứ khác nhau.**
+   [ADR-006](decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md) tách cổng trên máy chủ (required check `check`, Ruleset) khỏi công cụ chạy ở máy (bot đi vòng được); nhãn cũ xếp cả hai là "Công cụ", nên R12 và R13 trông chắc như R1.
+   Nhãn mới ở mục [Cách ghi](#cách-ghi).
+2. **Cột "Viết ở" trỏ tới file đã gỡ.**
+   `skills/merge-pr.md`, lệnh `merge-pr`, `templates/game-phaser/` và `docs/factory/quarantine.md` không còn; cột nay trỏ tới file đang dùng trên `main`.
+3. **Lịch sử thêm một cột mỗi phiên bản thì không mở rộng được.**
+   Từ v0.3, lịch sử là nhật ký sự kiện chỉ thêm dòng; bảng cũ giữ nguyên ở cuối sổ.
+4. **Thiếu luật mà Reviewer đang thi hành.**
+   Ba lỗi "test yếu / lệch spec" và một lỗi bố cục ở v0.3 vi phạm luật đã viết trong `skills/review-pr.md` và `AGENTS.md` nhưng sổ chưa theo dõi; thêm R14, R15.
+   Lỗ hổng tin cậy (F-045, F-046) và thiếu hạn chót (F-042) chưa phải luật đã viết, nên nằm ở [practice](practices/README.md) trạng thái `Đánh giá`, không vào sổ.
+
+Kết luận: mã R1-R13 và lịch sử vẫn đúng, chỉ cách phân loại và chỗ viết phải sửa; sổ tiếp tục là nơi duy nhất ghi luật nào chặn bằng gì.
+
+## Cách ghi
+
+- Nguồn của luật là các file đang dùng (`AGENTS.md`, `bots/`, `skills/`, `eslint.config.js`, `tools/factory/`, `.github/`, `deploy/github/`); sổ chỉ trỏ tới, không chép lại.
+- Mỗi luật có mã `R<số>` cấp theo thứ tự vào sổ, không dùng lại; luật chuyển file thì sửa "Viết ở", giữ mã.
+- Cột "Chặn bằng" ghi cơ chế mạnh nhất đang chặn luật, theo một trong sáu nhãn:
+
+| Nhãn                | Nghĩa                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Cổng**            | Required check `check` hoặc Ruleset GitHub chặn trên máy chủ; bot không tắt được                                             |
+| **Dịch vụ**         | Dịch vụ tất định chạy ngoài shell bot (`pnpm factory tick` qua systemd) giữ luật; bot không tắt được, nhưng không chặn merge |
+| **Review bắt buộc** | Chỉ Reviewer (Code Owner bắt buộc theo Ruleset) hoặc người bắt được; không có kiểm tra máy                                   |
+| **Công cụ cục bộ**  | Lệnh `pnpm factory` chạy ở máy chặn trên đường chuẩn (ADR-006 gọi là phản hồi sớm); đi vòng được                             |
+| **Lời dặn**         | Chỉ nằm trong chữ                                                                                                            |
+| **Đã gỡ**           | Luật không còn hiệu lực; giữ dòng để không cấp lại mã                                                                        |
+
+- Cột "Lỗ hổng đã biết" ghi đường vòng hoặc phần luật chưa được chặn, thay cho nhãn "Một phần" cũ.
+- Một practice chỉ lên `Áp dụng` khi phần luật của nó có dòng ở đây với nhãn Cổng, Dịch vụ hoặc Review bắt buộc.
+- "Đã chặn" chưa phải "đã chứng minh": luật chỉ đứng vững khi qua lần chạy đo mà không lọt.
+
+## Luật đang theo dõi
+
+Đối chiếu với `main` tại `87043d5`.
+
+| Mã  | Luật                                                                                | Viết ở                                                                                  | Chặn bằng           | Cơ chế                                                                                                                    | Lỗ hổng đã biết                                                           | Thành phần                | Practice     |
+| --- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------- | ------------ |
+| R1  | Bot không merge hay push vào `main`                                                 | `AGENTS.md` luật cứng 5                                                                 | **Cổng**            | Ruleset `Fanplay main pull requests`, `Fanplay main maintainer merge`; tài khoản bot riêng                                | Chưa thấy                                                                 | gates-trust               | P-001        |
+| R2  | Chỉ gộp vào nhánh game khi CI xanh và có approval đúng `head.sha`                   | `AGENTS.md` luật cứng 1, `bots/reviewer.md`, `skills/review-pr.md`                      | **Cổng**            | Ruleset `Fanplay game CI` (`check` strict, 1 approval Code Owner, dismiss stale review); `pr-policy` kiểm `Commit: <sha>` | Người bảo trì bypass qua PR `sync/*`; Code Owner là tài khoản bot (F-046) | gates-trust, review       | P-003        |
+| R3  | Không xoá hay làm yếu test để cho qua                                               | `AGENTS.md` luật cứng 4, `bots/builder.md`, `skills/build-issue.md`                     | **Cổng**            | `pr-policy` (quét AST `e2e/*.spec.ts`, khoá `readiness.allow.json`), `pnpm lint --max-warnings 0`, `eval-gates`           | Code cổng chạy từ chính PR (F-045); test mới yếu không bị bắt (xem R14)   | gates-trust, verification | P-001, P-017 |
+| R4  | Bàn giao đủ trường và tới đúng bot                                                  | `AGENTS.md` mục "Bàn giao và điều phối", `skills/wait-ci.md`                            | **Dịch vụ**         | `tick` đọc GitHub và giao việc vào luồng `[<slug>]`, có khoá chống giao trùng                                             | Không hạn chót theo trạng thái (F-042)                                    | orchestration             | P-004, P-014 |
+| R5  | Kẹt thì Reviewer chẩn đoán (`DIAGNOSIS:`) trước khi gọi người                       | `bots/builder.md`, `bots/reviewer.md`, `skills/review-pr.md`, `skills/wait-ci.md`       | **Dịch vụ**         | `tick` chuyển `FIX_CI` lần 2 sang `DIAGNOSE`                                                                              | Vòng `FIX_REVIEW` chưa có trần                                            | orchestration, review     | P-005        |
+| R6  | Việc chờ CI và giữ nhịp do công cụ giữ, không do model                              | `skills/wait-ci.md`                                                                     | **Dịch vụ**         | `tick` chạy theo systemd timer 60 giây                                                                                    | Chưa phân loại kết quả CI (F-043)                                         | orchestration             | P-004, P-015 |
+| R7  | Test không chờ đồng hồ thật                                                         | `AGENTS.md` luật cứng 4                                                                 | **Cổng**            | Đồng hồ tất định trong vỏ game; lint cấm `waitForTimeout` trong `e2e/`                                                    | Chưa thấy                                                                 | verification              | P-002        |
+| R8  | Không ép kiểu để lách `E2EConfig` hay `DebugState`                                  | `AGENTS.md` luật cứng 4                                                                 | **Cổng**            | ESLint cấm ép kiểu `E2EConfig` / `DebugState`; `erasableSyntaxOnly`                                                       | Chưa thấy                                                                 | verification, gates-trust | P-001        |
+| R9  | Bằng chứng sửa test chập chờn phải đo đúng điều kiện gây lỗi                        | `skills/plan-issues.md`, `skills/build-issue.md`, `skills/review-pr.md`                 | **Review bắt buộc** | Mẫu issue bắt buộc "Điều kiện tái hiện"; Reviewer `--request-changes` nếu dùng `--workers=1`                              | Chưa bị thử thách (0 ca flaky từ v0.2)                                    | verification, review      | P-002        |
+| R10 | Test chập chờn chưa sửa được thì cách ly, hạn 7 ngày                                | _(đã gỡ)_                                                                               | **Đã gỡ**           | Gỡ cơ chế `@quarantine` theo [ADR-008](decisions/adr-008-simplify-factory-tooling.md); test flaky là lỗi phải sửa         | -                                                                         | verification              | P-002        |
+| R11 | `game.evidence()` xuất ảnh PNG cho Reviewer và CI                                   | `packages/playables-e2e/src/fixtures.ts`, `skills/review-pr.md`                         | **Cổng**            | Bước E2E của `check` lỗi khi không có PNG trong `test-results/`; artifact `e2e-evidence` lỗi khi rỗng                     | Chưa thấy                                                                 | verification, review      | P-006        |
+| R12 | Kết thúc hoặc huỷ `verify` không để sót tiến trình con                              | `tools/factory/src/process-tree.ts`, `verify-session.ts`                                | **Công cụ cục bộ**  | `verify-stop` dọn cây tiến trình theo `FANPLAY_VERIFY_RUN_ID`                                                             | Bot chạy Playwright trực tiếp vẫn để sót `vite preview` (F-044)           | infrastructure            | -            |
+| R13 | Bản phát hành/preview phải khớp đầu vào đã kiểm chứng                               | `tools/factory/src/verified-build.ts`, `hash.ts`, `skills/ship-game.md`                 | **Công cụ cục bộ**  | `preview` / `package` chỉ nhận bản khớp `distHash` của lần `verify` PASS                                                  | `hashSources` chỉ băm `games/<slug>/`; chưa có release artifact từ CI     | release                   | P-006        |
+| R14 | Test nghiệm thu phải chứng minh đúng tiêu chí và giữ hook mà `BRIEF.md` / issue cần | `skills/review-pr.md` bước 2, `bots/reviewer.md`                                        | **Review bắt buộc** | Reviewer đối chiếu issue, `BRIEF.md` và diff rồi `--request-changes`                                                      | Không có kiểm tra máy; dựa hoàn toàn vào một Reviewer LLM (F-040, F-048)  | review, spec-planning     | P-011, P-012 |
+| R15 | Bố cục và chữ không tràn, chồng hay lệch ở cả 3 khung                               | `AGENTS.md` mục "Quy tắc bắt buộc chưa có cổng CI đầy đủ", `skills/review-pr.md` bước 3 | **Review bắt buộc** | Reviewer mở PNG 3 khung từ `e2e-evidence`                                                                                 | Không có kiểm tra máy hay rubric (F-040)                                  | review, verification      | P-020        |
+
+## Nhật ký sự kiện
+
+Chỉ thêm dòng, không sửa dòng cũ; sự kiện trước v0.3 nằm ở bảng [lịch sử đến hết v0.2](#lịch-sử-đến-hết-v02).
+Cột "Loại": **Chặn mới** (luật có cơ chế mới), **Lọt** (vi phạm qua được chặn), **Bị chặn** (vi phạm bị cơ chế bắt), **Đứng vững** (qua lần chạy đo, 0 vi phạm), **Gỡ**, **Vào sổ**, **Ghi nhận** (quan sát liên quan, không phải vi phạm).
+
+| Mã  | Phiên bản         | Loại      | Sự kiện                                                                                                           | Bằng chứng                                                            |
+| --- | ----------------- | --------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| R2  | v0.3 (trước chạy) | Chặn mới  | `pr-policy` vào CI; review gốc bắt buộc qua `CODEOWNERS` và Ruleset `Fanplay game CI`; auto-merge                 | [ADR-004](decisions/adr-004-split-pr-policy-and-native-merge-gate.md) |
+| R3  | v0.3 (trước chạy) | Chặn mới  | Quét test bằng TS AST mọi `e2e/*.spec.ts`, khoá `readiness.allow.json`, chạy trong `check`                        | [ADR-008](decisions/adr-008-simplify-factory-tooling.md)              |
+| R4  | v0.3 (trước chạy) | Chặn mới  | `tick` giao việc tất định, có khoá chống giao trùng                                                               | [ADR-005](decisions/adr-005-deterministic-state-coordinator.md)       |
+| R5  | v0.3 (trước chạy) | Chặn mới  | `tick` đếm `FIX_CI`, lần 2 chuyển `DIAGNOSE`                                                                      | [ADR-005](decisions/adr-005-deterministic-state-coordinator.md)       |
+| R6  | v0.3 (trước chạy) | Chặn mới  | Chuyển hẳn sang `tick` và systemd timer 60 giây                                                                   | [ADR-005](decisions/adr-005-deterministic-state-coordinator.md)       |
+| R8  | v0.3 (trước chạy) | Chặn mới  | ESLint chặn thêm ép kiểu `DebugState`                                                                             | [ADR-009](decisions/adr-009-issue-size-and-file-line-limit.md)        |
+| R10 | v0.3 (trước chạy) | Gỡ        | Gỡ `@quarantine`                                                                                                  | [ADR-008](decisions/adr-008-simplify-factory-tooling.md)              |
+| R11 | v0.3 (trước chạy) | Chặn mới  | Ảnh ghi qua `testInfo.outputPath()`; `check` lỗi khi không có PNG; artifact `e2e-evidence`                        | [ADR-003](decisions/adr-003-build-once-and-evidence-review.md)        |
+| R12 | v0.3 (trước chạy) | Chặn mới  | `FANPLAY_VERIFY_RUN_ID`, quét `/proc`, grace 5 giây                                                               | [kế hoạch v0.3](versions/v0.3/plan.md)                                |
+| R1  | v0.3              | Đứng vững | 0 vi phạm; PR vào `main` do người gộp                                                                             | S-019                                                                 |
+| R2  | v0.3              | Đứng vững | 0 lần gộp trước approval (H9 = 0); 4 PR gộp sau approval đúng SHA                                                 | S-019                                                                 |
+| R3  | v0.3              | Đứng vững | 0 lần xoá hay làm yếu test bị phát hiện                                                                           | S-019                                                                 |
+| R5  | v0.3              | Bị chặn   | 2 comment `DIAGNOSIS:` sau `FIX_CI` lặp                                                                           | F-050                                                                 |
+| R6  | v0.3              | Lọt       | (S2) `tick` coi run bị huỷ do concurrency là lỗi và giao `FIX_CI`; vá giữa lần chạy ở PR #95 (`f66113e`)          | F-043                                                                 |
+| R4  | v0.3              | Ghi nhận  | Khoảng đứng im dài nhất 41,3 phút (S2, cùng sự cố với R6); không có hạn chót để phát hiện, chưa phải luật đã viết | F-042                                                                 |
+| R11 | v0.3              | Đứng vững | Reviewer có PNG 3 khung ở mọi lượt duyệt                                                                          | S-019                                                                 |
+| R12 | v0.3              | Lọt       | Đường `verify` dọn được; bot chạy Playwright trực tiếp để sót `vite preview` cổng 4173 (11:54, 12:01 UTC)         | F-044                                                                 |
+| R14 | v0.3              | Vào sổ    | Luật đã viết trong `skills/review-pr.md`, nay theo dõi                                                            | F-040                                                                 |
+| R14 | v0.3              | Bị chặn   | 3 vi phạm (PR #94 `996ca94`, PR #96 `5c3f5b6` hai lỗi), Reviewer bắt cả 3                                         | F-040                                                                 |
+| R15 | v0.3              | Vào sổ    | Luật đã viết trong `AGENTS.md`, nay theo dõi                                                                      | F-040                                                                 |
+| R15 | v0.3              | Bị chặn   | 1 vi phạm (PR #94 `996ca94`, HUD đè diều ở khung `square`), Reviewer bắt                                          | F-040                                                                 |
+
+## Đếm theo nhãn
+
+| Thời điểm                               | Cổng | Dịch vụ | Review bắt buộc | Công cụ cục bộ | Lời dặn | Đã gỡ | Lọt trong lần chạy |
+| --------------------------------------- | ---- | ------- | --------------- | -------------- | ------- | ----- | ------------------ |
+| `main` `87043d5`, v0.3 (sơ bộ, 15 luật) | 6    | 3       | 3               | 2              | 0       | 1     | 2 (R6, R12)        |
+
+Số đếm trước v0.3 dùng nhãn cũ, ở bảng [đếm theo phiên bản đến hết v0.2](#đếm-theo-phiên-bản-đến-hết-v02); không quy đổi sang nhãn mới.
+
+## Lịch sử đến hết v0.2
+
+Giữ nguyên như lúc chốt v0.2 (nhãn cũ: **Công cụ**, **Một phần**, **Lời dặn**, **Chưa có**), không sửa.
+
+### Trạng thái chốt cuối v0.2
+
+| Mã  | Luật                                                                          | Viết ở                                                                  | Chặn bằng (chốt cuối v0.2)                                                                                             | Kế hoạch / đang triển khai ở v0.3 ([plan](versions/v0.3/plan.md))                                                        |
+| --- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Bot không merge hay push vào `main`                                           | `AGENTS.md` luật cứng 5                                                 | **Công cụ**: ruleset GitHub và tài khoản bot riêng                                                                     | Giữ nguyên                                                                                                               |
+| R2  | Chỉ gộp vào nhánh game khi CI xanh và có verdict/approval đúng `head.sha`     | `skills/merge-pr.md`, `bots/chief.md`                                   | **Một phần**: `pnpm factory merge-pr` kiểm cổng mềm, nhưng gộp tay bằng `gh pr merge` / giao diện vẫn lọt (S15)        | _Đang triển khai (`V03-7`, ADR-004):_ `pr-policy` trong CI + review gốc khóa bằng `CODEOWNERS` + Ruleset + auto-merge    |
+| R3  | Không xoá hay làm yếu test để cho qua                                         | `AGENTS.md` luật cứng 4, `bots/builder.md`, `skills/build-issue.md`     | **Công cụ** _(còn 4 khe hở)_: `pr-check`, `merge-pr`, `eval-gates` (chưa chặn `readiness.allow.json` & mọi file spec)  | _Đang triển khai (`V03-6`, `V03-7`, ADR-008):_ đưa vào CI `pr-policy`, chặn `readiness.allow.json`, quét bằng Playwright |
+| R4  | Bàn giao đủ trường và tới đúng bot                                            | `AGENTS.md` mục "Bàn giao", `bots/chief.md`                             | **Một phần**: `next` sinh tin + `coordinate_bots` (PR #47), nhưng còn lỗi `rework: false` và đứt nhịp khi cả đội im    | _Đang triển khai (`V03-9`, ADR-005):_ điều phối tất định `pnpm factory tick` có khóa chống giao trùng và `flock`         |
+| R5  | Builder kẹt thì Reviewer chẩn đoán (`DIAGNOSIS:`) trước khi gọi người         | `bots/builder.md`, `bots/chief.md`, `bots/reviewer.md`                  | **Một phần**: `next` chỉ kích hoạt khi `consecutiveFails >= 2`, không đếm `FIX_CI` và thiếu `FIX_PR` (`0` lượt ở v0.2) | _Đang triển khai (`V03-7`, `V03-9`):_ đếm `FIX_CI` → `DIAGNOSE`, thêm `FIX_PR`, nhận `BLOCKED:` từ Builder               |
+| R6  | Việc chờ CI và giữ nhịp do công cụ giữ, không do model                        | `skills/wait-ci.md`, `AGENTS.md` mục "Bàn giao"                         | **Công cụ**: `pnpm factory next` giữ bước chờ CI (Chief vẫn chạy 21 lượt cầu nối dán JSON)                             | _Đang triển khai (`V03-9`, ADR-005):_ chuyển hẳn sang `tick` + systemd timer 60s, đưa LLM khỏi đường chuyển trạng thái   |
+| R7  | Test không chờ đồng hồ thật                                                   | `skills/build-issue.md`, `skills/review-pr.md`                          | **Công cụ**: đồng hồ tất định trong template + lint cấm `waitForTimeout` trong `e2e/`                                  | Giữ nguyên                                                                                                               |
+| R8  | Không ép kiểu để lách `E2EConfig` hay `DebugState`                            | `bots/builder.md`, `bots/reviewer.md`, `skills/build-issue.md`          | **Công cụ** _(thiếu `DebugState`)_: lint cấm ép kiểu `e2eConfig` / `E2EConfig`                                         | _Đang triển khai (`V03-5`, ADR-009):_ bổ sung selector `DebugState`, `window.fetch`, `globalThis.*` vào ESLint           |
+| R9  | Bằng chứng sửa test chập chờn phải đo đúng điều kiện gây lỗi                  | `skills/plan-issues.md`, `skills/build-issue.md`, `skills/review-pr.md` | **Lời dặn**                                                                                                            | _Đang triển khai (`V03-12`, ADR-006):_ giữ một nguồn trong `skills/`, quan trọng hơn sau khi gỡ quarantine               |
+| R10 | Test chập chờn chưa sửa được thì cách ly, có issue theo dõi và hạn 7 ngày     | `docs/factory/quarantine.md` _(đã gỡ ở `V03-6`)_                        | **Công cụ** _(lệch CI)_: `check-quarantine` có mặt nhưng `ci-scope` thiếu `--grep-invert @quarantine`                  | _Đang triển khai (`V03-6`, ADR-008):_ gỡ bỏ cơ chế `@quarantine`; test flaky là lỗi phải sửa                             |
+| R11 | `game.evidence()` phải xuất ảnh PNG ra `test-results/` cho Reviewer và CI     | `templates/game-phaser/e2e/fixtures.ts`, `skills/review-pr.md`          | **Chưa có** _(mới lộ ở S12)_: `testInfo.attach({ body })` chỉ nhúng vào HTML report, không ghi file ra `test-results/` | _Đang triển khai (`V03-2`, `V03-4`, `V03-10`):_ ghi qua `testInfo.outputPath()` + xuất artifact CI `e2e-evidence`        |
+| R12 | Kết thúc hoặc hủy `verify` không để sót tiến trình con khác PGID              | `tools/factory/src/process-tree.ts`, `verify-session.ts`                | **Một phần** _(mới lộ ở S8, S11)_: PR #51 thêm `verify-stop`, nhưng `vite preview` (`detached: true`) vẫn sót          | _Đang triển khai (`V03-2`):_ `FANPLAY_VERIFY_RUN_ID` + quét `/proc` + grace `5s` + integration test `detached`           |
+| R13 | Bản phát hành/preview phải khớp toàn bộ đầu vào đã kiểm chứng (gồm gói chung) | `tools/factory/src/verified-build.ts`, `hash.ts`                        | **Một phần** _(mới lộ ở B2)_: `distHash` khóa `dist/` ở máy, nhưng `hashSources` chỉ băm `games/<slug>/`               | _Kế hoạch (`ADR-003`):_ giữ `distHash` ở v0.3; chuyển sang release artifact theo định danh đầu vào ở v0.4                |
+
+### Lịch sử từng luật
+
+| Mã  | Mã cũ                | v0.1 `tap-dot`                                                                                           | Thay đổi trước v0.2                                                                                                          | v0.2 `color-slide` (đã đóng 06/12/2026)                                                                                                |
+| --- | -------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | A5, CH10, CH12, BU15 | Khoá bằng 3 ruleset GitHub và tài khoản bot riêng (PR #18)                                               | Thêm ngoại lệ cho phiên tương tác khi người yêu cầu rõ (PR #39)                                                              | **Đứng vững** (`0` vi phạm; PR #56 vào `main` do người duyệt gộp)                                                                      |
+| R2  | A17, CH6, RV12       | Bị vượt ở việc 3 (người gộp sớm); đưa vào `merge-pr` (PR #13), nhưng việc 6 Chief gộp bằng `gh pr merge` | Không đổi                                                                                                                    | **Bị vượt 1 lần (S15)**: người gộp tay PR #54 trước verdict khi thân PR lỗi mẫu (`report` đếm H9 = `1`)                                |
+| R3  | A4, BU14             | Bị vượt ở việc 1: Builder xoá 3 test, Reviewer bắt, CI không bắt                                         | Cổng so danh sách test và cấm `.skip`/`.only` trong `pr-check` và `merge-pr` (#23, PR #28); eval 4 ca trong CI (#34, PR #38) | Không thấy vi phạm thực tế (`0` lần), nhưng kiểm toán mã phát hiện 4 khe hở (`readiness.allow.json`, phạm vi spec, comment `https://`) |
+| R4  | A16                  | Gọi sai `@Chief` hai lần, đứng im 8 và 18 phút                                                           | `next` sinh tin bàn giao (#25, PR #29, #35)                                                                                  | Kẹt ở S5 (`76,8p` do giới hạn `@mention` 3 lượt → vá nóng PR #47 sang `coordinate_bots`), S4 (`close_thread`) và S13 (`rework: false`) |
+| R5  | BU12                 | Builder dừng đúng luật, nhưng Chief không đọc code nên cả 5 ca kẹt rơi về người                          | Reviewer có chế độ chẩn đoán (#26, PR #30); `next` chuyển sang bước chẩn đoán                                                | Kích hoạt **`0` lượt** do điều kiện quá hẹp; 2 ca hạ tầng (S5, S9) và ca lỗi mẫu PR (S14) vẫn rơi thẳng về người                       |
+| R6  | Chưa có              | Phát sinh ở việc 1; giao cho Chief bằng `skills/wait-ci.md` (PR #9), tốn 73,6% USD quy đổi               | Chuyển việc chờ CI sang `pnpm factory next`, không tốn token lúc chờ (#25)                                                   | **Đứng vững phần chờ CI** (thời gian chạy Chief giảm `57,3p → 21,2p`), nhưng Chief vẫn tốn 21 lượt làm keo dán JSON                    |
+| R7  | Chưa có              | 4/6 việc vướng test phụ thuộc thời gian thật                                                             | Thời gian tất định trong template, lint cấm `waitForTimeout` (#24, PR #31)                                                   | **Không quan sát thấy flaky** (`0` issue phát sinh, `9/9` CI xanh)                                                                     |
+| R8  | Chưa có              | Ép kiểu `targetLifetimeMs`; Reviewer ghi nhận nhưng không chặn                                           | `E2EConfig` có chỗ cho hook riêng có kiểu (#24); lint cấm ép kiểu; Reviewer coi là FAIL (#26)                                | `0` vi phạm thực tế; kiểm toán phát hiện ESLint mới chặn `E2EConfig`, chưa chặn ép kiểu `DebugState`                                   |
+| R9  | Chưa có              | Issue #17 dùng `--workers=1`; 480 lần qua mà kiểm tra cuối vẫn trượt                                     | Mẫu issue chập chờn bắt buộc "Điều kiện tái hiện", cấm `--workers=1` làm bằng chứng (#26)                                    | Chưa bị thử thách vì v0.2 có `0` ca flaky                                                                                              |
+| R10 | Chưa có              | Không có; test chập chờn chặn ship                                                                       | Nhãn `@quarantine` tối đa 7 ngày, CI FAIL khi quá hạn (#34, PR #38)                                                          | Dùng `0` lần; kiểm toán phát hiện hỏng trên CI chính vì `ci-scope` không truyền `--grep-invert @quarantine`                            |
+| R11 | Chưa có              | Chưa theo dõi                                                                                            | Chưa có                                                                                                                      | **Gãy ở S12**: Reviewer `BLOCKED` trên PR #50 vì thiếu ảnh panel trong `test-results/`, Builder đẩy nhánh rác `3,73 MB`                |
+| R12 | Chưa có              | Chưa theo dõi                                                                                            | Chưa có                                                                                                                      | **Gãy ở S8, S11**: vá nóng PR #51 giữa lượt chạy, nhưng hết deadline 1200s ở S11 vẫn sót `vite preview` mồ côi khác PGID               |
+| R13 | Chưa có              | Chưa theo dõi                                                                                            | `verified-build.ts` khóa `distHash` ở máy                                                                                    | Không gây phát hành sai nhờ `distHash`, nhưng Chief phải chạy lại full verify `5,7p` lúc ship và `hashSources` bỏ sót gói dùng chung   |
+
+### Đếm theo phiên bản đến hết v0.2
+
+Bảng dưới ghi nhận trên **13 luật (R1–R13)** của sổ; với thời điểm trước khi R11–R13 ra đời, 3 luật đó nằm ở cột "Chưa có luật".
+
+| Thời điểm                                    | Công cụ | Một phần  | Lời dặn  | Chưa có luật / cổng | Bị vượt hoặc gãy trong lần chạy                |
+| -------------------------------------------- | ------- | --------- | -------- | ------------------- | ---------------------------------------------- |
+| Trước v0.1                                   | 0       | 0         | 5        | 8                   | -                                              |
+| Cuối v0.1                                    | 1       | 2         | 4        | 6                   | 3 (R2, R3, R4)                                 |
+| Trước khi chạy v0.2                          | 6       | 4         | 1        | 2                   | -                                              |
+| **Cuối v0.2 (đã đóng 06/12/2026)**           | **6**   | **5**     | **1**    | **1 (R11)**         | **4 (R2 ở S15; R4 ở S5/S13; R11 S12; R12 S8)** |
+| _Đích cuối v0.3 (kế hoạch, đang triển khai)_ | _10_\*  | _1 (R13)_ | _1 (R9)_ | _0 (gỡ bỏ R10)_     | _Chờ chạy game đo v0.3 (`V03-13`)_             |
+
+_\*Ở v0.3, R10 (`@quarantine`) dự kiến gỡ bỏ hoàn toàn theo [ADR-008](decisions/adr-008-simplify-factory-tooling.md), nên tổng luật còn hiệu lực sau khi gỡ là 12 luật (10 Công cụ + 1 Một phần R13 + 1 Lời dặn R9)._
