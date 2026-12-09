@@ -4,7 +4,7 @@ Game factory làm game YouTube Playables "may đo" cho creator, vận hành bở
 
 - **Sản phẩm:** đề xuất, mục tiêu, lộ trình ở [`docs/`](docs/README.md).
 - **Đội bot:** charter ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md), luật chung ở [`AGENTS.md`](AGENTS.md).
-- **Cài MausBot:** [`docs/factory/mausbot-setup.md`](docs/factory/mausbot-setup.md).
+- **Cài MausBot:** [`docs/factory/runbooks/mausbot-setup.md`](docs/factory/runbooks/mausbot-setup.md).
 
 ## Bắt đầu
 

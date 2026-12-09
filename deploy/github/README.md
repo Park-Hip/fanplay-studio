@@ -1,6 +1,6 @@
 # Cấu hình GitHub Ruleset `game/*` và kiểm chứng ADR-004
 
-Thư mục này lưu payload chuẩn cho Ruleset bảo vệ nhánh `game/*` theo [ADR-004](../../docs/engineering/adr/adr-004-split-pr-policy-and-native-merge-gate.md):
+Thư mục này lưu payload chuẩn cho Ruleset bảo vệ nhánh `game/*` theo [ADR-004](../../docs/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md):
 
 - `ruleset-game-policy-test.json`: ruleset thử nghiệm chỉ nhắm vào `refs/heads/game/_policy-test` để chạy đủ 6 kịch bản kiểm chứng trước khi bật cho toàn bộ `game/*`.
 - `ruleset-game.json`: ruleset chính thức cho `refs/heads/game/*` (cập nhật ruleset `Fanplay game CI`, `id: 28666028`):
