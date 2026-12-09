@@ -2,7 +2,7 @@
 
 > Bộ ADR của factory R&D: đội bot, công cụ, quy trình và các gói mà game của factory dùng.
 > Factory độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../product/).
-> Mọi ADR dưới đây được người vận hành chốt ngày 06/12/2026, sau [Phân tích v0.2](../versions/v0.2/analysis.md); bằng chứng chi tiết nằm ở phân tích đó.
+> ADR-001 đến ADR-009 được người vận hành chốt ngày 06/12/2026, sau [Phân tích v0.2](../versions/v0.2/analysis.md); bằng chứng chi tiết nằm ở phân tích đó.
 > Tổng quan repo hiện tại: [architecture.md](../../engineering/architecture.md).
 > ADR là bước "quyết" trong vòng học của factory ([bản đồ](../README.md)): ADR mới trích practice (`P-NNN`) và phát hiện (`F-NNN`) làm căn cứ.
 
@@ -29,6 +29,7 @@ Năm tầng là cách chia lúc chốt các ADR dưới đây, giữ để đọ
 | [ADR-007](adr-007-factory-kpis.md)                                         | Bộ KPI của factory R&D                                    | **Accepted** | KPI               | v0.3; sửa công cụ đo trong nhóm P0 |
 | [ADR-008](adr-008-simplify-factory-tooling.md)                             | Quét test bằng Playwright, gỡ quarantine, chốt Node 24    | **Accepted** | D4                | v0.3                               |
 | [ADR-009](adr-009-issue-size-and-file-line-limit.md)                       | Cỡ issue và giới hạn dòng mỗi file                        | **Accepted** | D7                | v0.3; thử mốc chơi được từ v0.4    |
+| [ADR-010](adr-010-base-sourced-policy-gate.md)                             | Cổng chính sách chạy từ code của nhánh đích               | **Proposed** | -                 | v0.4, sau khi áp ruleset           |
 
 `D6` (hạ tầng VPS) không có ADR vì VPS là cố định.
 Sửa lỗi `umask 077` trong `deploy/vps/setup.sh` nằm trong nhóm P0, còn tải trên VPS giảm nhờ [ADR-003](adr-003-build-once-and-evidence-review.md).

@@ -35,7 +35,7 @@ Practice là cầu nối giữa phát hiện và quyết định: phát hiện n
 | [P-014](p-014-deadlines-and-caps.md)                  | Hạn chót và trần cho mỗi trạng thái                            | Đánh giá   | orchestration                   |
 | [P-015](p-015-ci-failure-classification.md)           | Phân loại lỗi CI trước khi giao việc sửa                       | Đánh giá   | orchestration, verification     |
 | [P-016](p-016-no-write-credentials-in-agent-shell.md) | Shell của agent không giữ credential ghi                       | Đánh giá   | agent-runtime, gates-trust      |
-| [P-017](p-017-base-sourced-gates.md)                  | Cổng chạy từ code của nhánh đích, người là Code Owner mặc định | Đánh giá   | gates-trust                     |
+| [P-017](p-017-base-sourced-gates.md)                  | Cổng chạy từ code của nhánh đích, người là Code Owner mặc định | Thử        | gates-trust                     |
 | [P-018](p-018-cheaper-test-layers.md)                 | Đẩy kiểm tra xuống tầng rẻ hơn, output máy đọc được            | Đánh giá   | verification, game-runtime      |
 | [P-019](p-019-sim-view-split.md)                      | Tách mô phỏng khỏi phần vẽ trong game                          | Đánh giá   | game-runtime, verification      |
 | [P-020](p-020-judgement-as-evidence.md)               | Đánh giá cảm quan là bằng chứng, chấm theo rubric nhị phân     | Đánh giá   | review, verification            |
