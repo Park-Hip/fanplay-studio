@@ -22,7 +22,7 @@ Thiết kế mới ([ADR-010](../decisions/adr-010-base-sourced-policy-gate.md),
 Job checkout commit base, cài phụ thuộc từ lockfile của base, rồi tải đầu PR chỉ dưới dạng git object; `pr-policy` đọc đầu PR bằng `git show` và `git diff`, từ chối chạy khi working tree không phải commit base.
 Job `check` giữ một bản sao `pr-policy` làm phản hồi sớm.
 `CODEOWNERS` mặc định là người; bot chỉ sở hữu `games/**`.
-PR `sync/*` chỉ được mang nội dung giống `main` và không đụng `games/**`.
+PR `sync/*` chỉ được mang nội dung giống `main` và không đổi file của game đích.
 Thiết kế đã viết và có kiểm thử, nhưng chưa có hiệu lực ở máy chủ cho tới khi gộp, đồng bộ nhánh game và áp ruleset theo [`deploy/github/README.md`](../../../deploy/github/README.md).
 
 ## Practice
@@ -43,8 +43,8 @@ Số luật theo nhãn (Cổng, Review bắt buộc, Phản hồi sớm, Lời d
 
 - `check` chạy `pr-policy` từ code của PR (F-045): cho tới khi ruleset đòi `policy` (ADR-010), PR vẫn làm yếu được cổng.
 - `CODEOWNERS` chỉ phủ `games/**` và trỏ về tài khoản bot (F-046): bản mới (mặc định là người) chỉ có hiệu lực trên `game/<slug>` sau khi nhánh đó đồng bộ.
-- Ghi vào sổ khi bật: `tick`, `next` và `pr-check` đã coi check `policy` không xanh là chặn (xét mọi check của PR), và log lỗi lấy từ run mà link của check chỉ tới; còn thiếu là số lượt `FIX_CI` liên tiếp chưa đếm `policy` đỏ nên chưa tự chuyển `DIAGNOSE`.
-- PR `sync/*` nay chỉ qua khi do chủ repo mở, không đụng `games/**` và mọi file đổi giống `main`; chủ repo bypass được cho đồng bộ đặc biệt.
+- Ghi vào sổ khi bật: `tick`, `next` và `pr-check` đã coi check `policy` không xanh là chặn (xét mọi check của PR), và log lỗi lấy từ run mà link của check chỉ tới (chỉ khi run thuộc repo này và đúng head của PR); chuỗi `FIX_CI` liên tiếp tính cả `policy` đỏ nên lặp lại sẽ tới `DIAGNOSE` rồi tới người.
+- PR `sync/*` nay chỉ qua khi do chủ repo mở, không đổi file của game đích và mọi file đổi giống `main`; chủ repo bypass được cho đồng bộ đặc biệt.
 - Lockfile và file khóa của game do người duyệt: `tick` và `next` chuyển PR đã `APPROVED` mà đổi các file này sang `ESCALATE_HUMAN` (chờ Code Owner review của người bảo trì).
 - Bot giữ credential ghi (F-010).
 

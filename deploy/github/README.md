@@ -19,19 +19,21 @@ Nếu áp ruleset có `policy` trước khi nhánh game chứa workflow, mọi P
 Làm đúng thứ tự, mỗi bước chỉ sau khi bước trước xong:
 
 1. Người bảo trì gộp PR chứa `policy.yml`, `CODEOWNERS` mới và `pr-policy` mới vào `main` (PR vào `main` không kích hoạt `policy` vì workflow chỉ lọc `game/**`).
-2. Đồng bộ `main` vào từng nhánh game đang có (`game/tap-dot`, `game/color-slide`, `game/paper-kite`) bằng PR `sync/<slug>-main` -> `game/<slug>`, người bảo trì mở và gộp qua bypass `pull_request` như mọi lần đồng bộ.
-   `pr-policy` kiểm PR này: do chủ repo mở, không đụng `games/**`, và mọi file đổi phải giống hệt `main`.
+2. Đồng bộ `main` vào từng nhánh game còn dùng bằng PR `sync/<slug>-main` -> `game/<slug>`, người bảo trì mở và gộp qua bypass `pull_request` như mọi lần đồng bộ.
+   `pr-policy` kiểm PR này: do chủ repo mở, không đổi file nào của chính game đích (`games/<slug>/`), và mọi file đổi (kể cả của game khác mà `main` kéo theo) phải giống hệt `main`.
    Nếu `main` đi tiếp sau khi mở PR, merge lại `main` mới nhất rồi chạy lại.
+   Đối chiếu với trạng thái thật (mô phỏng merge `origin/main` vào từng nhánh game): `game/paper-kite` qua; `game/tap-dot` và `game/color-slide` đỏ vì `main` đã chuyển hai game đó sang cấu trúc `game-shell`, tức sync phải đổi file của chính game đích.
+   Hai nhánh đó đã ship và không có PR mở: bỏ qua đồng bộ; nếu mở lại một game cũ thì người bảo trì gộp PR đồng bộ bằng bypass, không dùng đường tự động.
    Mỗi nhánh game mới về sau phải tạo từ `main` đã có `policy.yml`.
 3. Chuẩn bị nhánh thử: làm bước 1 của mục 2 (đẩy `game/_policy-test` từ `main` và tạo ruleset thử `ruleset-game-policy-test.json`, đã đòi `policy`).
    Chỉ làm sau bước 2 vì nhánh thử phải chứa `policy.yml`.
 4. Kiểm trên `game/_policy-test`, chưa đụng ruleset `game/*`:
    - Mở một PR hợp lệ và xác nhận job `policy` xuất hiện, xanh, tên check đúng `policy` (`gh pr checks <pr> --repo Park-Hip/fanplay-studio`).
    - Mở PR tấn công từ `issue/<n>-tap-dot` sửa `tools/factory/src/pr-policy.ts` thành luôn qua và xóa bước `pr-policy` trong `ci.yml`: `check` có thể xanh nhưng `policy` phải đỏ với lỗi `outside its scope`, nên PR không gộp được.
-   - Mở PR `sync/*` có sửa `games/**` hoặc sửa một file khác `main`: `policy` phải đỏ.
+   - Mở PR `sync/*` có sửa file của game đích (`games/<slug>/`) hoặc sửa một file khác `main`: `policy` phải đỏ. Một PR `sync/*` chỉ là merge `main` (kể cả khi `main` đổi game khác) phải xanh.
 5. **Kích hoạt `policy` cho PR đang mở trước khi áp ruleset.**
    PR mở trước bước 2 không có workflow trên nhánh đích khi sự kiện `opened` xảy ra, nên không bao giờ có status `policy` và sẽ kẹt ở "Expected - Waiting for status" sau khi ruleset đòi nó.
-   Liệt kê rồi kích hoạt lại từng PR (lặp cho `game/tap-dot`, `game/color-slide`, `game/paper-kite`):
+   Liệt kê rồi kích hoạt lại từng PR (lặp cho mọi nhánh `game/*` còn PR mở):
 
    ```sh
    gh pr list --repo Park-Hip/fanplay-studio --base game/<slug> --state open --json number,headRefName,autoMergeRequest

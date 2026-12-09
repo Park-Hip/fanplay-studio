@@ -28,11 +28,11 @@ PR chỉ là dữ liệu: đọc qua git object, không checkout, cài hay chạ
 Workflow `policy.yml` (job `policy`, `pull_request_target`) chạy `pr-policy` từ commit base và tải đầu PR chỉ dưới dạng git object; `CODEOWNERS` mặc định là người; `ruleset-game.json` đòi thêm check `policy`.
 Có kiểm thử cho việc đọc đầu PR qua git mà không chạy mã PR, cho hình dạng workflow và cho quy tắc sở hữu.
 Chưa có hiệu lực: workflow phải nằm trong từng nhánh `game/<slug>` (đồng bộ từ `main`) trước khi ruleset đòi `policy`, thứ tự ở [`deploy/github/README.md`](../../../deploy/github/README.md).
-PR `sync/*` bị kiểm nội dung: chỉ nội dung giống `main`, không đụng `games/**`, do chủ repo mở.
+PR `sync/*` bị kiểm nội dung: chỉ nội dung giống `main`, không đổi file của game đích, do chủ repo mở.
 Bản sao `pr-policy` trong `check` vẫn chạy code của PR, chỉ còn là phản hồi sớm.
 
 ## Bước tiếp
 
 1. Người chốt ADR-010, gộp, đồng bộ nhánh game và thử đường tấn công trên `game/_policy-test`.
 2. Áp ruleset; lên `adopt` khi một lượt chạy game đo có R2, R3 đứng vững với cổng mới và ghi vào [sổ luật](../rule-ledger.md).
-3. Mở rộng cùng nguyên tắc cho `eval-gates`; cho `FIX_CI` đếm cả `policy` đỏ lặp lại để chuyển `DIAGNOSE`.
+3. Mở rộng cùng nguyên tắc cho `eval-gates`.
