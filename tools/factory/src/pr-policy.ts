@@ -5,6 +5,8 @@ import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
 import {
   assertBaseCheckout,
+  assertSyncOnlyFromMain,
+  DEFAULT_MAIN_REF,
   assertSafeGitRef,
   gitAt,
   listSpecPathsAtRev,
@@ -92,6 +94,11 @@ export interface PrPolicyOptions {
   baseRepo?: string | undefined;
   headRepo?: string | null | undefined;
   templateDir?: string | undefined;
+  /** Author and repository owner of the PR; sync PRs need both and they must match. */
+  authorLogin?: string | undefined;
+  ownerLogin?: string | undefined;
+  /** Ref holding the tip of `main` that sync PRs are compared with. */
+  mainRef?: string | undefined;
   client?: PrPolicyClient | undefined;
 }
 
@@ -110,8 +117,9 @@ export type PrPolicyResult =
     };
 
 interface EventPayload {
-  repository?: { full_name?: string };
+  repository?: { full_name?: string; owner?: { login?: string } };
   pull_request?: {
+    user?: { login?: string };
     body?: string | null;
     draft?: boolean;
     base?: { ref?: string; sha?: string; repo?: { full_name?: string } };
@@ -120,6 +128,7 @@ interface EventPayload {
 }
 
 interface ApiPull {
+  user?: { login?: string };
   body: string | null;
   draft: boolean;
   base: { ref: string; sha: string; repo: { full_name: string } };
@@ -269,6 +278,8 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   let draft = options.draft ?? false;
   let baseRepo = options.baseRepo;
   let headRepo = options.headRepo;
+  let authorLogin = options.authorLogin;
+  let ownerLogin = options.ownerLogin;
 
   if (options.prNumber !== undefined) {
     repo = repo ?? env.GITHUB_REPOSITORY ?? (await client.repoName());
@@ -278,6 +289,8 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     baseSha ??= pr.base.sha;
     headSha ??= pr.head.sha;
     body ??= pr.body ?? "";
+    authorLogin ??= pr.user?.login;
+    ownerLogin ??= repo.split("/")[0];
     draft = options.draft ?? pr.draft;
     baseRepo ??= pr.base.repo.full_name;
     headRepo =
@@ -289,6 +302,8 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
       const payload = JSON.parse(rawEvent) as EventPayload;
       const pr = payload.pull_request;
       repo = repo ?? payload.repository?.full_name ?? pr?.base?.repo?.full_name;
+      ownerLogin ??= payload.repository?.owner?.login;
+      authorLogin ??= pr?.user?.login;
       if (pr) {
         baseRef ??= pr.base?.ref;
         headRef ??= pr.head?.ref;
@@ -342,6 +357,13 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
     if (!body || body.trim() === "") {
       throw new UsageError("Sync PR body cannot be empty.");
     }
+    // Defense in depth: only the repository owner (the maintainer) opens sync PRs.
+    if (!authorLogin || authorLogin.toLowerCase() !== ownerLogin?.toLowerCase()) {
+      throw new UsageError(
+        `Sync PRs must be opened by the repository owner (author: ${authorLogin ?? "unknown"}, owner: ${ownerLogin ?? "unknown"}).`,
+      );
+    }
+    await assertSyncOnlyFromMain(cwd, baseSha, headSha, options.mainRef ?? DEFAULT_MAIN_REF);
     return { status: "passed", kind: "sync", baseRef, headRef, headSha };
   }
 

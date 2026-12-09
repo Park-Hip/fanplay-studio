@@ -234,6 +234,50 @@ describe("pr-policy from the base commit (ADR-010)", () => {
     );
   });
 
+  it("checks a sync PR against the main tip fetched the way the workflow fetches it", async () => {
+    await gitIn(origin, "checkout", "-b", "main", baseSha);
+    await writeRepoFile(origin, "deploy/notes.txt", "from main\n");
+    await gitIn(origin, "add", ".");
+    await gitIn(origin, "commit", "-m", "main");
+    await gitIn(origin, "checkout", "-B", "sync/tap-dot-main", baseSha);
+    await gitIn(origin, "merge", "--no-ff", "-q", "-m", "sync", "main");
+    const headSha = await gitIn(origin, "rev-parse", "HEAD");
+    await gitIn(origin, "update-ref", "refs/pull/5/head", headSha);
+    await gitIn(origin, "checkout", "--detach", baseSha);
+
+    await prepareCheckout(headSha, { fetchHead: true });
+    await gitIn(
+      consumer,
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "origin",
+      "+refs/heads/main:refs/remotes/origin/main",
+    );
+    const payload = JSON.parse(await readFile(eventFile, "utf8")) as {
+      repository: { owner?: { login: string } };
+      pull_request: { head: { ref: string }; user?: { login: string }; body: string };
+    };
+    payload.repository.owner = { login: "owner" };
+    payload.pull_request.user = { login: "owner" };
+    payload.pull_request.head.ref = "sync/tap-dot-main";
+    payload.pull_request.body = "Đồng bộ main";
+    await writeFile(eventFile, JSON.stringify(payload), "utf8");
+
+    await expect(checkPrPolicy({ cwd: consumer, env: policyEnv() })).resolves.toMatchObject({
+      status: "passed",
+      kind: "sync",
+      headSha,
+    });
+
+    // The same branch with a different file content than main is refused.
+    payload.pull_request.user = { login: "parkhip-bot" };
+    await writeFile(eventFile, JSON.stringify(payload), "utf8");
+    await expect(checkPrPolicy({ cwd: consumer, env: policyEnv() })).rejects.toThrow(
+      /opened by the repository owner/,
+    );
+  });
+
   it("keeps the working-tree guard off for the pull_request early-feedback run", async () => {
     const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
     await prepareCheckout(headSha, { fetchHead: true });

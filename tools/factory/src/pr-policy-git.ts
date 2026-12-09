@@ -15,8 +15,16 @@ export async function gitAt(cwd: string, args: readonly string[]): Promise<strin
   return stdout;
 }
 
-/** `git diff` flags that keep a diff to plain text: no external diff or textconv program runs. */
-export const PLAIN_DIFF_FLAGS = ["--no-ext-diff", "--no-textconv", "--no-renames"] as const;
+/**
+ * `git diff` flags that keep a diff to plain text: no external diff or textconv program runs, and
+ * a file with NUL bytes still shows its added lines instead of "Binary files differ".
+ */
+export const PLAIN_DIFF_FLAGS = [
+  "--no-ext-diff",
+  "--no-textconv",
+  "--text",
+  "--no-renames",
+] as const;
 
 export function assertSafeGitRef(label: string, ref: string): void {
   if (!ref || ref.startsWith("-") || /[\s\0]/.test(ref)) {
@@ -94,5 +102,56 @@ export async function listSpecPathsAtRev(
       .filter((p) => p.endsWith(".spec.ts") && p !== `games/${slug}/e2e/contract.spec.ts`);
   } catch {
     return [];
+  }
+}
+
+/** Where CI keeps the tip of `main` for sync PRs; `policy.yml` fetches it explicitly. */
+export const DEFAULT_MAIN_REF = "refs/remotes/origin/main";
+
+function splitNames(out: string): string[] {
+  return out.split("\0").filter((entry) => entry.length > 0);
+}
+
+/**
+ * A `sync/*` PR may only carry content from `main` (ADR-010). Every path it changes relative to
+ * the game branch must be identical at the head and at the tip of `main` (deleted in both counts
+ * as identical), and no `games/**` path may change: game code only moves through issue PRs, and
+ * main's copy of a game can be older than the game branch's.
+ */
+export async function assertSyncOnlyFromMain(
+  cwd: string,
+  baseSha: string,
+  headSha: string,
+  mainRef: string,
+): Promise<void> {
+  assertSafeGitRef("main", mainRef);
+  let mainTip: string;
+  try {
+    mainTip = (await gitAt(cwd, ["rev-parse", "--verify", `${mainRef}^{commit}`])).trim();
+  } catch {
+    throw new UsageError(
+      `Cannot read ${mainRef} to verify the sync PR. Fetch main first (git fetch origin +refs/heads/main:${mainRef}).`,
+    );
+  }
+  const compareBase = await resolveCompareBase(cwd, baseSha, headSha);
+  const changed = splitNames(
+    await gitAt(cwd, ["diff", ...PLAIN_DIFF_FLAGS, "--name-only", "-z", compareBase, headSha]),
+  );
+  const games = changed.filter((p) => p === "games" || p.startsWith("games/"));
+  if (games.length > 0) {
+    throw new UsageError(
+      `Sync PR must not change game files (${games.slice(0, 5).join(", ")}); game code only changes through issue PRs.`,
+    );
+  }
+  const differFromMain = new Set(
+    splitNames(
+      await gitAt(cwd, ["diff", ...PLAIN_DIFF_FLAGS, "--name-only", "-z", mainTip, headSha]),
+    ),
+  );
+  const foreign = changed.filter((p) => differFromMain.has(p));
+  if (foreign.length > 0) {
+    throw new UsageError(
+      `Sync PR carries content that is not on main (${foreign.slice(0, 5).join(", ")}). Merge the latest main into the sync branch and change nothing else.`,
+    );
   }
 }

@@ -51,9 +51,10 @@ jobs:
       # Base lockfile, no lifecycle scripts: `pr-policy` only needs the TypeScript parser.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # Git objects only: no checkout, no working tree change. The PR number is the only
-      # expression used; the token is scoped to this step.
-      - name: Fetch PR head as git objects
+      # Git objects only: no checkout, no working tree change. Also refreshes the tip of main,
+      # which sync PRs are compared with. The PR number is the only expression used; the token
+      # is scoped to this step.
+      - name: Fetch PR head and main as git objects
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -62,8 +63,10 @@ jobs:
           echo "::add-mask::$auth"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
             fetch --no-tags --no-recurse-submodules origin \
-            "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head"
+            "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" \
+            "+refs/heads/main:refs/remotes/origin/main"
 
       # Reads the PR from $GITHUB_EVENT_PATH and refuses to run unless the working tree is the base.
+      # A sync/* PR must carry only content that is identical on origin/main, and no game files.
       - name: Check game PR policy
         run: pnpm factory pr-policy

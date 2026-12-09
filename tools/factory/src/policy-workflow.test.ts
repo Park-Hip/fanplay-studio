@@ -95,10 +95,10 @@ describe("policy workflow (base-sourced gate, ADR-010)", () => {
     expect(commands[0]).toBe("pnpm install --frozen-lockfile --ignore-scripts");
     const fetchScript = (commands[1] ?? "").replaceAll(BACKSLASH_NEWLINE, "");
     expect(fetchScript).toContain(
-      'fetch --no-tags --no-recurse-submodules origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head"',
+      'fetch --no-tags --no-recurse-submodules origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head" "+refs/heads/main:refs/remotes/origin/main"',
     );
     // Only `fetch` may touch git; nothing may move the working tree off the base commit.
-    expect(fetchScript.replace(/refs\/(?:remotes\/)?pull\//g, "")).not.toMatch(
+    expect(fetchScript.replace(/refs\/(?:remotes\/)?(?:pull|origin)\//g, "")).not.toMatch(
       /\b(?:checkout|switch|merge|pull|reset|rebase|worktree|apply|cherry-pick)\b/,
     );
     expect(commands[2]).toBe("pnpm factory pr-policy");
