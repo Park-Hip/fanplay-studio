@@ -18,12 +18,14 @@ Một luật chỉ là luật cứng khi có cổng ở đây ([ADR-006](../deci
 `pr-policy` chạy trong CI, merge dùng cổng gốc của GitHub ([ADR-004](../decisions/adr-004-split-pr-policy-and-native-merge-gate.md)).
 Hai tầng: cổng trên server và phản hồi sớm ở máy; chi tiết từng luật ở [sổ luật](../rule-ledger.md).
 
-Thiết kế mới ([ADR-010](../decisions/adr-010-base-sourced-policy-gate.md), Proposed, trả lời [Q-004](../research/questions.md)): cổng chính sách là job `policy` chạy bằng `pull_request_target`.
-Job checkout commit base, cài phụ thuộc từ lockfile của base, rồi tải đầu PR chỉ dưới dạng git object; `pr-policy` đọc đầu PR bằng `git show` và `git diff`, từ chối chạy khi working tree không phải commit base.
+Thiết kế mới ([ADR-010](../decisions/adr-010-base-sourced-policy-gate.md), bản sửa 2026-12-09, trả lời [Q-004](../research/questions.md)): cổng chính sách là job `policy` chạy bằng `pull_request_target`, từ code của `main`.
+Job checkout đầu `main` (nơi GitHub lấy workflow), cài phụ thuộc từ lockfile của `main`, rồi tải base và head của PR chỉ dưới dạng git object; `pr-policy` đọc chúng bằng `git show` và `git diff`, từ chối chạy khi `HEAD` không phải đầu `origin/main` và đóng kín khi thiếu base, head hay `main`.
+Workflow cần Actions policy `27781` cho `pull_request_target` (chỉ `policy.yml`); thiếu thì `startup_failure`.
+Hợp đồng E2E của PR được so với `templates/game-shell` ở điểm tách của nhánh, nên nhánh chưa đồng bộ không bị từ chối oan.
 Job `check` giữ một bản sao `pr-policy` làm phản hồi sớm.
 `CODEOWNERS` mặc định là người; bot chỉ sở hữu `games/**`.
 PR `sync/*` chỉ được mang nội dung giống `main` và không đổi file của game đích.
-Thiết kế đã viết và có kiểm thử, nhưng chưa có hiệu lực ở máy chủ cho tới khi gộp, đồng bộ nhánh game và áp ruleset theo [`deploy/github/README.md`](../../../deploy/github/README.md).
+Thiết kế đã viết và có kiểm thử, nhưng chưa là required ở máy chủ cho tới khi làm đủ thứ tự (Actions policy, gộp vào `main`, kích hoạt lại PR đang mở, áp ruleset, đồng bộ nhánh game) theo [`deploy/github/README.md`](../../../deploy/github/README.md).
 
 ## Practice
 
@@ -31,7 +33,7 @@ Thiết kế đã viết và có kiểm thử, nhưng chưa có hiệu lực ở
 - [P-010](../practices/p-010-artifact-gated-stages.md) Chuyển giai đoạn khi artifact qua cổng, không theo lời agent (Đánh giá)
 - [P-012](../practices/p-012-red-green-acceptance.md) Test nghiệm thu phải đỏ trên base rồi xanh trên head (Đánh giá)
 - [P-016](../practices/p-016-no-write-credentials-in-agent-shell.md) Shell của agent không giữ credential ghi (Đánh giá)
-- [P-017](../practices/p-017-base-sourced-gates.md) Cổng chạy từ code của nhánh đích, người là Code Owner mặc định (Thử)
+- [P-017](../practices/p-017-base-sourced-gates.md) Cổng chạy từ code của `main`, người là Code Owner mặc định (Thử)
 - [P-021](../practices/p-021-harness-assumptions-with-exit.md) Ghi giả định của từng cổng kèm điều kiện gỡ (Đánh giá)
 - [P-023](../practices/p-023-llm-judge-as-gate.md) Giám khảo LLM làm cổng chặn merge (Tạm gác)
 
@@ -42,6 +44,7 @@ Số luật theo nhãn (Cổng, Review bắt buộc, Phản hồi sớm, Lời d
 ## Vấn đề đã biết
 
 - `check` chạy `pr-policy` từ code của PR (F-045): cho tới khi ruleset đòi `policy` (ADR-010), PR vẫn làm yếu được cổng.
+- Bản đầu của `policy` chạy `pr-policy` của nhánh game nên nhánh chưa đồng bộ qua rỗng (PR #102); đã sửa bằng cách chạy từ `main`.
 - `CODEOWNERS` chỉ phủ `games/**` và trỏ về tài khoản bot (F-046): bản mới (mặc định là người) chỉ có hiệu lực trên `game/<slug>` sau khi nhánh đó đồng bộ.
 - Ghi vào sổ khi bật: `tick`, `next` và `pr-check` đã coi check `policy` không xanh là chặn (xét mọi check của PR), và log lỗi lấy từ run mà link của check chỉ tới (chỉ khi run thuộc repo này và đúng head của PR); chuỗi `FIX_CI` liên tiếp tính cả `policy` đỏ nên lặp lại sẽ tới `DIAGNOSE` rồi tới người.
 - PR `sync/*` nay chỉ qua khi do chủ repo mở, không đổi file của game đích và mọi file đổi giống `main`; chủ repo bypass được cho đồng bộ đặc biệt.

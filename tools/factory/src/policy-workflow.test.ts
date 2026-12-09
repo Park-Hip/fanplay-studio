@@ -134,6 +134,27 @@ describe("policy workflow (main-sourced gate, ADR-010)", () => {
     expect(workflow).not.toMatch(/\bcache:/);
   });
 
+  it("ships an Actions policy that allows pull_request_target for policy.yml only", async () => {
+    const policy = JSON.parse(
+      await read("deploy/github/actions-policy-pull-request-target.json"),
+    ) as {
+      target: string;
+      enforcement: string;
+      conditions: { workflow_path: { include: string[]; exclude: string[] } };
+      rules: { type: string; parameters: { allowed_events: string[] } }[];
+    };
+    expect(policy.target).toBe("actions");
+    expect(policy.enforcement).toBe("active");
+    // `exclude` must be present (even empty) or the API answers 422.
+    expect(policy.conditions.workflow_path).toEqual({
+      include: [".github/workflows/policy.yml"],
+      exclude: [],
+    });
+    expect(policy.rules).toEqual([
+      { type: "restrict_action_events", parameters: { allowed_events: ["pull_request_target"] } },
+    ]);
+  });
+
   it("keeps the early-feedback pr-policy step in ci.yml check", async () => {
     const ci = await read(".github/workflows/ci.yml");
     expect(ci).toMatch(/run: pnpm factory pr-policy/);

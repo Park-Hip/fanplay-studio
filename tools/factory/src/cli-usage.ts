@@ -12,7 +12,7 @@ export const USAGE = `Fanplay game factory
   pnpm factory docs-check                     Check docs links, research IDs, practices and command names
   pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
                                               Resolve (or --run) E2E scope for a PR diff
-  pnpm factory pr-policy [--pr <n>]            Check game PR policy via git diff (CI: base-sourced policy job)
+  pnpm factory pr-policy [--pr <n>]            Check game PR policy via git diff (CI: main-sourced policy job)
   pnpm factory list                           Games, status and last verdict
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] [--output <file> | --stdout]
                                               Generate PR body into games/<slug>/.factory/pr-body.md by default

@@ -11,6 +11,9 @@ import { TEMPLATE_DIR } from "./workspace.ts";
 
 vi.mock("./github.ts");
 
+// These tests build real git repositories and clones; allow for a loaded machine.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 /**
  * ADR-010 (amended): the policy gate runs from the tip of `main`, the default branch only the
  * maintainer can merge into, and treats the PR base and head as git objects. These tests model

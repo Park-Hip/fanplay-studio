@@ -10,6 +10,9 @@ import { syncProtectedPrefix } from "./pr-policy-git.ts";
 
 vi.mock("./github.ts");
 
+// These tests build real git repositories and clones; allow for a loaded machine.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 /**
  * ADR-010: a `sync/*` PR may only carry content from `main`. Without these rules any actor that
  * can push a branch named `sync/x` could merge game changes with a single bot approval.

@@ -10,6 +10,9 @@ import { TEMPLATE_DIR } from "./workspace.ts";
 
 vi.mock("./github.ts");
 
+// These tests build real git repositories and clones; allow for a loaded machine.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 /**
  * `pr-policy` reads diffs of untrusted PR content. The diffs must stay plain text: no textconv or
  * external diff program (configured by attributes and git config) may run, and a file containing

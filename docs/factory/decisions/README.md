@@ -29,7 +29,7 @@ Năm tầng là cách chia lúc chốt các ADR dưới đây, giữ để đọ
 | [ADR-007](adr-007-factory-kpis.md)                                         | Bộ KPI của factory R&D                                    | **Accepted** | KPI               | v0.3; sửa công cụ đo trong nhóm P0 |
 | [ADR-008](adr-008-simplify-factory-tooling.md)                             | Quét test bằng Playwright, gỡ quarantine, chốt Node 24    | **Accepted** | D4                | v0.3                               |
 | [ADR-009](adr-009-issue-size-and-file-line-limit.md)                       | Cỡ issue và giới hạn dòng mỗi file                        | **Accepted** | D7                | v0.3; thử mốc chơi được từ v0.4    |
-| [ADR-010](adr-010-base-sourced-policy-gate.md)                             | Cổng chính sách chạy từ code của nhánh đích               | **Proposed** | -                 | v0.4, sau khi áp ruleset           |
+| [ADR-010](adr-010-base-sourced-policy-gate.md)                             | Cổng chính sách chạy từ code của nhánh đích               | **Accepted** | -                 | v0.4, sau khi áp ruleset           |
 
 `D6` (hạ tầng VPS) không có ADR vì VPS là cố định.
 Sửa lỗi `umask 077` trong `deploy/vps/setup.sh` nằm trong nhóm P0, còn tải trên VPS giảm nhờ [ADR-003](adr-003-build-once-and-evidence-review.md).
