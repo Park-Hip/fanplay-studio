@@ -15,6 +15,7 @@ import {
   OLD_SHA,
   REPO,
   reviewItem,
+  RUN_URL,
   setupGithubMock,
 } from "./next-fixtures.ts";
 import { acquireTickLock, BOT_SHELL_ENV_VARS } from "./tick-lock.ts";
@@ -394,6 +395,71 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(mausbot.turnsStarted[2]?.mentions).toEqual([mausbot.bots.builder]);
   });
 
+  it("ADR-010: sends the failed log of a red policy check to the Builder, not the green ci.yml run's", async () => {
+    const policyRunUrl = `https://github.com/${REPO}/actions/runs/90`;
+    setupGithubMock({
+      reviews: [],
+      checks: () => [
+        { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+        { name: "policy", state: "FAILURE", bucket: "fail", link: `${policyRunUrl}/job/5` },
+      ],
+      failedLog:
+        "policy	Check game PR policy	2026-12-09T08:00:00.0000000Z Error: Game PR changes a file outside its scope: tools/x.ts",
+    });
+    const res = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(res.status).toBe("dispatched");
+    expect(res.action).toBe("FIX_CI");
+    expect(res.targetBot).toBe("Builder");
+    expect(mausbot.turnsStarted[0]?.text).toContain("outside its scope: tools/x.ts");
+    expect(gh).toHaveBeenCalledWith("run", "view", "90", "--repo", REPO, "--log-failed");
+    expect(gh).not.toHaveBeenCalledWith("run", "view", "71", "--repo", REPO, "--log-failed");
+  });
+
+  it("ADR-010: a second red policy check on a new head routes to the Reviewer for DIAGNOSE", async () => {
+    const policyFail = { conclusion: "failure", completedAt: "2026-12-09T08:05:00Z" };
+    const green = (sha: string, order: number) => ({
+      ...ciRun("completed", "success", sha, order),
+      updated_at: `2026-12-09T08:0${order}:00Z`,
+    });
+    setupGithubMock({
+      reviews: [],
+      runs: () => [green(HEAD_SHA, 2)],
+      branchRuns: [green(OLD_SHA, 1), green(HEAD_SHA, 2)],
+      policyChecks: { [OLD_SHA]: policyFail, [HEAD_SHA]: policyFail },
+      checks: () => [
+        { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+        {
+          name: "policy",
+          state: "FAILURE",
+          bucket: "fail",
+          link: `https://github.com/${REPO}/actions/runs/90/job/5`,
+        },
+      ],
+    });
+    const res = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(res.status).toBe("dispatched");
+    expect(res.action).toBe("DIAGNOSE");
+    expect(res.targetBot).toBe("Reviewer");
+  });
+
+  it("ADR-010: an approved PR that touches the lockfile goes to a human, not into an auto-merge wait", async () => {
+    setupGithubMock({
+      prAutoMerge: true,
+      extraFiles: ["pnpm-lock.yaml"],
+      reviews: [reviewItem("APPROVED", HEAD_SHA, 1)],
+    });
+    const res = await runTick("tap-dot", {
+      stateDir,
+      env: baseEnv(),
+      now: () => Date.parse(reviewItem("APPROVED", HEAD_SHA, 1).submitted_at ?? "") + 1_000,
+    });
+    expect(res.status).toBe("dispatched");
+    expect(res.action).toBe("ESCALATE_HUMAN");
+    expect(res.targetBot).toBe("Chief");
+    expect(mausbot.turnsStarted[0]?.text).toContain("Code Owner review của người bảo trì");
+    expect(mausbot.turnsStarted[0]?.text).toContain("pnpm-lock.yaml");
+  });
+
   it("auto-closes merged PR's open issue before computing SHIP_GAME, then transitions to noop_done once ship PR exists", async () => {
     setupGithubMock({
       openPrNumbers: [],
@@ -550,5 +616,42 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(allRes.activeSlugs).toEqual(["tap-dot"]);
     expect(allRes.results).toHaveLength(1);
     expect(allRes.results[0]?.status).toBe("dispatched");
+  });
+
+  it("ignores concurrency-cancelled duplicate CI runs when a newer run is pending or green", async () => {
+    const cancelledUrl = `https://github.com/${REPO}/actions/runs/71`;
+    const activeUrl = `https://github.com/${REPO}/actions/runs/72`;
+    let secondStatus: "in_progress" | "completed" = "in_progress";
+    let secondConclusion: string | null = null;
+
+    setupGithubMock({
+      reviews: [],
+      runs: () => [
+        { ...ciRun("completed", "cancelled", HEAD_SHA, 1), html_url: cancelledUrl },
+        { ...ciRun(secondStatus, secondConclusion, HEAD_SHA, 2), html_url: activeUrl },
+      ],
+      checks: () => [
+        {
+          name: "check",
+          state: "SUCCESS",
+          bucket: "pass",
+          link: `${activeUrl}/job/99`,
+        },
+      ],
+    });
+
+    // While the superseding run (#72) is still running, tick must stay pending and NOT dispatch FIX_CI.
+    const whileRunning = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(whileRunning.status).toBe("noop_ci_pending");
+    expect(mausbot.turnsStarted).toHaveLength(0);
+
+    // Once the superseding run (#72) succeeds (even if GitHub returns cancelled #71 first), tick dispatches REVIEW_PR.
+    secondStatus = "completed";
+    secondConclusion = "success";
+    const afterSuccess = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(afterSuccess.status).toBe("dispatched");
+    expect(afterSuccess.action).toBe("REVIEW_PR");
+    expect(afterSuccess.targetBot).toBe("Reviewer");
+    expect(afterSuccess.dedupKey).toBe(`REVIEW_PR:11:${HEAD_SHA}:run-72`);
   });
 });

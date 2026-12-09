@@ -18,6 +18,7 @@ SỞ HỮU VÀ TIÊU CHUẨN ĐẠT
 - Viết test trước trong `e2e/gameplay.spec.ts` (dùng `game.advance(ms)` và hook có kiểu từ `@fanplay/playables-kit/test-hooks`); trong lúc sửa chạy `pnpm factory verify <slug> --fast`.
 - Đúng thứ tự trước khi mở/cập nhật PR: commit trước → chạy đúng 1 lượt `pnpm factory verify <slug>` đầy đủ trên commit cuối → tự mở kiểm ảnh PNG 3 khung trong `test-results/` (không cắt/chồng/lệch chữ hay mất dấu tiếng Việt) → `pnpm factory pr-body` → `git push` → mở PR kèm `gh pr merge --auto --squash`.
 - Với issue sửa test chập chờn (`## Điều kiện tái hiện`): tái hiện lỗi trước, sau khi sửa chạy qua với `--retries=0` ở đúng điều kiện tải đó (cấm dùng `--workers=1` cho lỗi máy bận) cộng 3 lượt `pnpm factory verify <slug>` liên tiếp PASS.
+- Thêm hay đổi phụ thuộc làm đổi `pnpm-lock.yaml` (hoặc game mới): lockfile do người bảo trì sở hữu (`CODEOWNERS`), nên PR cần Code Owner review của người và không tự gộp được. Chỉ thêm khi issue / `BRIEF.md` yêu cầu rõ, ghi `Owner tiếp theo: người bảo trì` trong khối bàn giao, rồi chờ; không sửa lại lockfile hay mở PR mới.
 - Quản lý tiến trình verify bằng `verify-status` / `verify-stop` (không chạy trùng, không `pkill` theo tên tiến trình dùng chung).
 - Kết thúc mọi lượt bằng khối bàn giao 6 dòng theo `AGENTS.md` (SHA 40 ký tự, không gắn thẻ bot nào trừ khi người gọi trực tiếp).
 

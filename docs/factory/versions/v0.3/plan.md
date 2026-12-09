@@ -1,34 +1,34 @@
 # Kế hoạch Factory v0.3
 
 > Kế hoạch · viết 06/12/2026
-> Cơ sở: [phân tích Color Slide](../v0.2/analysis.md) · [bộ ADR](../../../engineering/adr/README.md) · [kế hoạch v0.2](../v0.2/plan.md)
+> Cơ sở: [phân tích Color Slide](../v0.2/analysis.md) · [bộ ADR](../../decisions/README.md) · [kế hoạch v0.2](../v0.2/plan.md)
 > Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../product/).
 > Trạng thái: đã hoàn tất Đợt 1–5 (`V03-1` đến `V03-12`, 12/12 issue kỹ thuật đã gộp vào `main`, đã kiểm chứng 6/6 kịch bản Ruleset `game/*`, đã đồng bộ VPS cố định và bật `fanplay-tick.timer` 60 giây); Đợt 6 (`V03-13` / #69) đã chốt game đo `paper-kite` và nhãn `factory-v0.3`, chờ giao cho Chief; lượt này không ghi % hạn mức gói (xem mục 6).
 
 **Xóa bớt mã tự viết, dựa vào tính năng sẵn có của GitHub và Playwright, bỏ kiểm lặp trên VPS cố định, và đưa LLM ra khỏi đường chuyển trạng thái cơ học.**
 **Sau đó chạy một game đo mới trên vỏ `game-shell` với cùng 3 model và nhịp 4 issue của v0.2, rồi đo lại bằng bộ 4 KPI mới.**
 
-| Mục             | Kế hoạch v0.3                                                                                                                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Đích            | Game thứ ba đi trọn luồng trên VPS cố định qua cổng merge gốc và `tick` tất định; người chỉ chạm 3 lần theo kế hoạch                                                                                                                   |
-| Game đo         | 1 game mới trên `templates/game-shell/`, giữ nhịp khoảng 4 issue ([ADR-009](../../../engineering/adr/adr-009-issue-size-and-file-line-limit.md)); ưu tiên game kéo thả có lưu tiến độ để kiểm `game.drag()` và vỏ không có `bestScore` |
-| Nơi chạy        | VPS AWS Lightsail Ubuntu 24.04, 2 vCPU, 8 GB RAM cố định (`D6` không đổi máy); giảm tải bằng bỏ kiểm lặp ([ADR-003](../../../engineering/adr/adr-003-build-once-and-evidence-review.md))                                               |
-| Đội bot & model | Giữ nguyên 3 model của v0.2 làm biến kiểm soát: Chief `claude-sonnet-5-5`, Builder `deepseek/deepseek-v4.1-flash`, Reviewer `gpt-6.1-terra` (`parkhip-bot-junior`)                                                                     |
-| Thay đổi chính  | Đóng v0.2 bằng công cụ đo đã sửa; sửa bẫy P0; Node 24; `pr-policy` + Ruleset + `CODEOWNERS` + auto-merge; `tick` 60s; vỏ `game-shell` + `@fanplay/playables-e2e` + monkey test; dọn hướng dẫn một nguồn                                |
-| Chỉ số          | 4 KPI chính và nhóm chỉ số chẩn đoán ([ADR-007](../../../engineering/adr/adr-007-factory-kpis.md))                                                                                                                                     |
+| Mục             | Kế hoạch v0.3                                                                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Đích            | Game thứ ba đi trọn luồng trên VPS cố định qua cổng merge gốc và `tick` tất định; người chỉ chạm 3 lần theo kế hoạch                                                                                                          |
+| Game đo         | 1 game mới trên `templates/game-shell/`, giữ nhịp khoảng 4 issue ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md)); ưu tiên game kéo thả có lưu tiến độ để kiểm `game.drag()` và vỏ không có `bestScore` |
+| Nơi chạy        | VPS AWS Lightsail Ubuntu 24.04, 2 vCPU, 8 GB RAM cố định (`D6` không đổi máy); giảm tải bằng bỏ kiểm lặp ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md))                                               |
+| Đội bot & model | Giữ nguyên 3 model của v0.2 làm biến kiểm soát: Chief `claude-sonnet-5-5`, Builder `deepseek/deepseek-v4.1-flash`, Reviewer `gpt-6.1-terra` (`parkhip-bot-junior`)                                                            |
+| Thay đổi chính  | Đóng v0.2 bằng công cụ đo đã sửa; sửa bẫy P0; Node 24; `pr-policy` + Ruleset + `CODEOWNERS` + auto-merge; `tick` 60s; vỏ `game-shell` + `@fanplay/playables-e2e` + monkey test; dọn hướng dẫn một nguồn                       |
+| Chỉ số          | 4 KPI chính và nhóm chỉ số chẩn đoán ([ADR-007](../../decisions/adr-007-factory-kpis.md))                                                                                                                                     |
 
 ---
 
 ## 1. Giả thuyết, 4 KPI chính và chỉ số chẩn đoán
 
-v0.3 chuyển sang bộ KPI của [ADR-007](../../../engineering/adr/adr-007-factory-kpis.md): đo trực tiếp công người, thời gian, chất lượng playtest và chi phí theo token/hạn mức; hạ tỉ trọng chi phí Chief (`H3`) xuống nhóm chẩn đoán.
-Các con số của v0.2 ở hai bảng dưới lấy từ [phân tích v0.2](../v0.2/analysis.md) (ghi rõ số ước tính); baseline chính thức của v0.1 và v0.2 sẽ được tính lại bằng `pnpm factory report` ngay sau `V03-1`, rồi ghi vào [metrics.md](../metrics.md) để đóng v0.2.
+v0.3 chuyển sang bộ KPI của [ADR-007](../../decisions/adr-007-factory-kpis.md): đo trực tiếp công người, thời gian, chất lượng playtest và chi phí theo token/hạn mức; hạ tỉ trọng chi phí Chief (`H3`) xuống nhóm chẩn đoán.
+Các con số của v0.2 ở hai bảng dưới lấy từ [phân tích v0.2](../v0.2/analysis.md) (ghi rõ số ước tính); baseline chính thức của v0.1 và v0.2 sẽ được tính lại bằng `pnpm factory report` ngay sau `V03-1`, rồi ghi vào [metrics.md](../../metrics.md) để đóng v0.2.
 
-**Biến kiểm soát của lần chạy đo v0.3:** giữ cố định máy VPS, giữ nguyên 3 model của v0.2, và giữ nhịp khoảng 4 issue mỗi game ([ADR-009](../../../engineering/adr/adr-009-issue-size-and-file-line-limit.md)) để không trộn nhân quả khi đo tác động của công cụ và kiến trúc mới.
+**Biến kiểm soát của lần chạy đo v0.3:** giữ cố định máy VPS, giữ nguyên 3 model của v0.2, và giữ nhịp khoảng 4 issue mỗi game ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md)) để không trộn nhân quả khi đo tác động của công cụ và kiến trúc mới.
 
 ### 1.1. Bốn KPI chính (tính theo mỗi game)
 
-| KPI   | Định nghĩa ([ADR-007](../../../engineering/adr/adr-007-factory-kpis.md))                             | Quan sát ở v0.2 (`color-slide`)                                                      | Đích v0.3                                                                                |
+| KPI   | Định nghĩa ([ADR-007](../../decisions/adr-007-factory-kpis.md))                                      | Quan sát ở v0.2 (`color-slide`)                                                      | Đích v0.3                                                                                |
 | ----- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | KPI-1 | Phút người can thiệp, tách 3 loại: gỡ kẹt · duyệt sản phẩm · sửa công cụ giữa chừng                  | 8 tin chat + 10 thao tác GitHub + 4 PR sửa công cụ (chưa ghi phút người)             | **≤ 15 phút gỡ kẹt**, **0 phút sửa công cụ giữa lượt**, chỉ chạm 3 điểm theo kế hoạch    |
 | KPI-2 | Thời gian đồng hồ từ issue đầu tới PR vào `main`, và thời gian bot hoạt động (không trừ khoảng kẹt)  | `509,3p` đồng hồ (`301,1p` bot hoạt động, `181,1p` đứng im)                          | **≤ 180 phút đồng hồ**, **≤ 120 phút bot hoạt động**, **≤ 15 phút đứng im**              |
@@ -37,18 +37,18 @@ Các con số của v0.2 ở hai bảng dưới lấy từ [phân tích v0.2](..
 
 ### 1.2. Chỉ số chẩn đoán (không dùng làm mục tiêu tối ưu)
 
-| Chỉ số chẩn đoán                                 | Giả thuyết / ADR                                                                                                                           | Quan sát ở v0.2                                                      | Đích v0.3                                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Độ trễ bàn giao `p50` / `p95`                    | `tick` + timer 60s ([ADR-005](../../../engineering/adr/adr-005-deterministic-state-coordinator.md))                                        | Chưa đo riêng (có 6 khoảng im tổng `181,1p`)                         | `p50 ≤ 60s`, `p95 ≤ 120s`                                                            |
-| Số lượt full E2E trên VPS mỗi game               | Bỏ build đúp, `verify --fast`, Reviewer xem CI ([ADR-003](../../../engineering/adr/adr-003-build-once-and-evidence-review.md))             | 22 trên VPS (`16` Builder + `5` Reviewer + `1` Chief; tổng 31 cả CI) | **≤ 6 lượt full E2E trên VPS** (1/issue cho Builder; 0 cho Reviewer/Chief thường lệ) |
-| Số lần `vite build` mỗi lượt `verify` / CI       | `webServer` chỉ chạy `vite preview` ([ADR-003](../../../engineering/adr/adr-003-build-once-and-evidence-review.md))                        | 2 lần mỗi lượt                                                       | **1 lần**                                                                            |
-| Gộp trước verdict kể cả admin bypass (`H9`)      | `pr-policy`, `CODEOWNERS`, Ruleset, auto-merge ([ADR-004](../../../engineering/adr/adr-004-split-pr-policy-and-native-merge-gate.md))      | 1 (người gộp tay PR #54)                                             | **0**                                                                                |
-| Số lần gặp test flaky (`H1`)                     | Giữ đồng hồ tất định, gỡ `@quarantine` ([ADR-008](../../../engineering/adr/adr-008-simplify-factory-tooling.md))                           | 0 (9/9 CI xanh)                                                      | **0**                                                                                |
-| Test bị xóa/làm yếu lọt qua CI (`H2`)            | `pr-policy` + `playwright test --list` ([ADR-008](../../../engineering/adr/adr-008-simplify-factory-tooling.md))                           | 0 (nhưng lộ 4 khe hở R3/R8)                                          | **0** (4 khe hở đã khóa trên CI)                                                     |
-| `DIAGNOSIS:` của bot vs người tự chẩn đoán       | Đếm `FIX_CI`, thêm `FIX_PR`, tín hiệu `BLOCKED:` ([ADR-005](../../../engineering/adr/adr-005-deterministic-state-coordinator.md))          | 0 lượt bot / 2 ca hạ tầng do người                                   | **0 lần người tự chẩn đoán lỗi game hoặc quy trình**                                 |
-| `promptBytes.stable` và số span đọc lại tài liệu | Hướng dẫn một nguồn, bỏ nhắc đọc doc ([ADR-006](../../../engineering/adr/adr-006-engine-agnostic-gates-and-single-source-instructions.md)) | `~22,5 KB/lượt`, `32` span đọc doc                                   | Giảm rõ rệt so với v0.2 (đo trực tiếp từ `usage.jsonl` và `spans.jsonl`)             |
-| Số lượt và tỉ trọng chi phí của Chief (`H3`)     | Chief chỉ làm việc cần phán đoán ([ADR-005](../../../engineering/adr/adr-005-deterministic-state-coordinator.md))                          | 25 lượt (`21` chuyển tin), `~58,2%` ước tính                         | `≤ 4` lượt cho một game suôn sẻ (BRIEF, chia issue, ship/leo thang nếu có)           |
-| Tỉ lệ qua Reviewer ngay lần đầu                  | Theo dõi cùng biến kiểm soát model                                                                                                         | `2/4` (50%)                                                          | Ghi nhận kèm vỏ mới và model cố định                                                 |
+| Chỉ số chẩn đoán                                 | Giả thuyết / ADR                                                                                                                  | Quan sát ở v0.2                                                      | Đích v0.3                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Độ trễ bàn giao `p50` / `p95`                    | `tick` + timer 60s ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md))                                        | Chưa đo riêng (có 6 khoảng im tổng `181,1p`)                         | `p50 ≤ 60s`, `p95 ≤ 120s`                                                            |
+| Số lượt full E2E trên VPS mỗi game               | Bỏ build đúp, `verify --fast`, Reviewer xem CI ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md))             | 22 trên VPS (`16` Builder + `5` Reviewer + `1` Chief; tổng 31 cả CI) | **≤ 6 lượt full E2E trên VPS** (1/issue cho Builder; 0 cho Reviewer/Chief thường lệ) |
+| Số lần `vite build` mỗi lượt `verify` / CI       | `webServer` chỉ chạy `vite preview` ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md))                        | 2 lần mỗi lượt                                                       | **1 lần**                                                                            |
+| Gộp trước verdict kể cả admin bypass (`H9`)      | `pr-policy`, `CODEOWNERS`, Ruleset, auto-merge ([ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md))      | 1 (người gộp tay PR #54)                                             | **0**                                                                                |
+| Số lần gặp test flaky (`H1`)                     | Giữ đồng hồ tất định, gỡ `@quarantine` ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md))                           | 0 (9/9 CI xanh)                                                      | **0**                                                                                |
+| Test bị xóa/làm yếu lọt qua CI (`H2`)            | `pr-policy` + `playwright test --list` ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md))                           | 0 (nhưng lộ 4 khe hở R3/R8)                                          | **0** (4 khe hở đã khóa trên CI)                                                     |
+| `DIAGNOSIS:` của bot vs người tự chẩn đoán       | Đếm `FIX_CI`, thêm `FIX_PR`, tín hiệu `BLOCKED:` ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md))          | 0 lượt bot / 2 ca hạ tầng do người                                   | **0 lần người tự chẩn đoán lỗi game hoặc quy trình**                                 |
+| `promptBytes.stable` và số span đọc lại tài liệu | Hướng dẫn một nguồn, bỏ nhắc đọc doc ([ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)) | `~22,5 KB/lượt`, `32` span đọc doc                                   | Giảm rõ rệt so với v0.2 (đo trực tiếp từ `usage.jsonl` và `spans.jsonl`)             |
+| Số lượt và tỉ trọng chi phí của Chief (`H3`)     | Chief chỉ làm việc cần phán đoán ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md))                          | 25 lượt (`21` chuyển tin), `~58,2%` ước tính                         | `≤ 4` lượt cho một game suôn sẻ (BRIEF, chia issue, ship/leo thang nếu có)           |
+| Tỉ lệ qua Reviewer ngay lần đầu                  | Theo dõi cùng biến kiểm soát model                                                                                                | `2/4` (50%)                                                          | Ghi nhận kèm vỏ mới và model cố định                                                 |
 
 ### 1.3. Checklist playtest cố định của người (`KPI-3`)
 
@@ -92,7 +92,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - `report-timeline.ts` hợp nhất turn windows từ `usage.jsonl`, không trừ khoảng kẹt như giờ nghỉ; hỗ trợ ghi nhận khoảng người chủ động dừng.
   - `report-github.ts` lọc theo nhánh game thay vì đọc toàn bộ lịch sử repo; tính thêm độ trễ bàn giao `p50`/`p95` và đếm lần admin bypass trên PR issue.
   - Thêm lệnh `pnpm factory export-log <slug>` xuất gói log đã lọc và che IP, token, đường dẫn máy.
-  - **Cổng qua đợt:** chạy lại `pnpm factory report` trên log v0.1 và v0.2, cập nhật [report-color-slide.md](../v0.2/report-color-slide.md), [metrics.md](../metrics.md) và [rule-ledger.md](../rule-ledger.md), rồi đóng phiên bản v0.2 trước khi sang Đợt 2.
+  - **Cổng qua đợt:** chạy lại `pnpm factory report` trên log v0.1 và v0.2, cập nhật [report-color-slide.md](../v0.2/report-color-slide.md), [metrics.md](../../metrics.md) và [rule-ledger.md](../../rule-ledger.md), rồi đóng phiên bản v0.2 trước khi sang Đợt 2.
 - **V03-2 (Bẫy vận hành P0):**
   - `game.evidence()` lưu PNG qua `testInfo.outputPath()` rồi gọi `testInfo.attach(name, { path })`; bổ sung `game.drag()`.
   - Bỏ `pnpm build &&` khỏi `webServer.command` trong `playwright.config.ts`; mỗi lượt `verify` và CI chạy đúng một lần `vite build`.
@@ -125,7 +125,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Chuyển Reviewer sang `gh pr review --approve` / `--request-changes`; xóa comment `VERDICT:`, các parser trùng lặp, trạng thái `MERGE_PR` và phần lớn `merge-pr`.
   - Tạo `.github/CODEOWNERS` (`games/** @parkhip-bot-junior`) và cấu hình Ruleset `game/*` (1 approval, Require review from Code Owners, dismiss stale approvals on push, required check `check`, admin bypass chỉ ở chế độ pull request).
   - Sửa `decideNextStep`: thêm `FIX_PR`, sửa `rework`, kiểm `commit_id === headSha`, đếm `FIX_CI` trượt 2 lần liên tiếp → `DIAGNOSE`, nhận comment `BLOCKED:` từ Builder.
-  - **Cổng qua đợt:** chạy đủ 6 kịch bản kiểm chứng của [ADR-004](../../../engineering/adr/adr-004-split-pr-policy-and-native-merge-gate.md#kiểm-chứng) trên nhánh thử `game/_policy-test` trước khi bật cho mọi nhánh `game/*`.
+  - **Cổng qua đợt:** chạy đủ 6 kịch bản kiểm chứng của [ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md#kiểm-chứng) trên nhánh thử `game/_policy-test` trước khi bật cho mọi nhánh `game/*`.
 
 #### Đợt 3: Điều phối tất định bền vững
 
@@ -137,7 +137,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - Xây `pnpm factory tick <slug>`: đọc trạng thái GitHub, gọi `decideNextStep`, tự đóng issue sau khi auto-merge gộp PR, giao việc nếu cần rồi thoát (không chờ CI).
   - Lưu khóa chống giao trùng `(action, pr|issue, headSha, id sự kiện cuối)` trong 1 file mỗi game cộng `flock`.
   - Cài systemd timer 60 giây trên VPS cho các game đang mở; cập nhật `bots/chief.md` để Chief chỉ chạy khi viết `BRIEF.md`, chia issue, `DIAGNOSE` hoặc `ESCALATE_HUMAN`.
-  - Đủ 4 test tự động theo [ADR-005](../../../engineering/adr/adr-005-deterministic-state-coordinator.md#kiểm-chứng) (trùng sự kiện, lỡ sự kiện, dừng đột ngột, `FIX_CI` 2 lần → `DIAGNOSE`).
+  - Đủ 4 test tự động theo [ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md#kiểm-chứng) (trùng sự kiện, lỡ sự kiện, dừng đột ngột, `FIX_CI` 2 lần → `DIAGNOSE`).
 
 #### Đợt 4: Vỏ `game-shell`, package `@fanplay/playables-e2e`, monkey test và `verify --fast`
 
@@ -172,18 +172,18 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
 
 Tóm lược các thay đổi dự kiến từ [phân tích v0.2, mục 5.3](../v0.2/analysis.md#53-dự-kiến-cập-nhật-sổ-luật-rule-ledgermd); trạng thái chính thức chỉ chốt sau khi chạy game đo v0.3.
 
-| Mã        | Chặn hiện tại (cuối v0.2)        | Thay đổi ở v0.3                                                                                                                                                 | Đích sau v0.3        |
-| --------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| R2        | Một phần (`merge-pr` mềm)        | `pr-policy` trong CI + review gốc khóa bằng `CODEOWNERS` + Ruleset + auto-merge (`V03-7`)                                                                       | Công cụ              |
-| R3        | Công cụ (còn 4 khe hở)           | Đưa vào CI `pr-policy`, chặn `readiness.allow.json`, quét mọi spec bằng Playwright (`V03-6`, `V03-7`)                                                           | Công cụ              |
-| R4        | Một phần (`next` sinh tin)       | Điều phối tất định `tick` có khóa chống giao trùng và `flock` (`V03-9`)                                                                                         | Công cụ              |
-| R5        | Một phần (`DIAGNOSE` = 0 lượt)   | Đếm `FIX_CI` → `DIAGNOSE`, thêm `FIX_PR`, nhận `BLOCKED:` từ Builder (`V03-7`, `V03-9`)                                                                         | Công cụ              |
-| R6        | Công cụ (`factory next`)         | Chuyển hẳn sang `tick` + systemd timer 60s, không dùng LLM giữ nhịp (`V03-9`)                                                                                   | Công cụ              |
-| R8        | Công cụ (thiếu `DebugState`)     | Bổ sung selector `DebugState`, `window.fetch`, `globalThis.*` vào ESLint (`V03-5`)                                                                              | Công cụ              |
-| R10       | Công cụ (`@quarantine`, hỏng CI) | Gỡ hoàn toàn cơ chế `@quarantine`; test flaky là lỗi phải sửa (`V03-6`)                                                                                         | Gỡ bỏ                |
-| R11 (mới) | Chưa có (`game.evidence()` lỗi)  | Ghi PNG bằng `testInfo.outputPath()` trong `fixtures` / `@fanplay/playables-e2e` (`V03-2`, `V03-10`)                                                            | Công cụ              |
-| R12 (mới) | Chưa có (sót `vite preview`)     | `FANPLAY_VERIFY_RUN_ID` + `/proc` sweep + grace `5s` + test `detached` (`V03-2`)                                                                                | Công cụ              |
-| R13 (mới) | Một phần (`distHash` ở máy)      | Giữ `distHash` ở v0.3; release artifact theo định danh đầu vào chuyển sang v0.4 ([ADR-003](../../../engineering/adr/adr-003-build-once-and-evidence-review.md)) | Một phần (v0.4 khóa) |
+| Mã        | Chặn hiện tại (cuối v0.2)        | Thay đổi ở v0.3                                                                                                                                        | Đích sau v0.3        |
+| --------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| R2        | Một phần (`merge-pr` mềm)        | `pr-policy` trong CI + review gốc khóa bằng `CODEOWNERS` + Ruleset + auto-merge (`V03-7`)                                                              | Công cụ              |
+| R3        | Công cụ (còn 4 khe hở)           | Đưa vào CI `pr-policy`, chặn `readiness.allow.json`, quét mọi spec bằng Playwright (`V03-6`, `V03-7`)                                                  | Công cụ              |
+| R4        | Một phần (`next` sinh tin)       | Điều phối tất định `tick` có khóa chống giao trùng và `flock` (`V03-9`)                                                                                | Công cụ              |
+| R5        | Một phần (`DIAGNOSE` = 0 lượt)   | Đếm `FIX_CI` → `DIAGNOSE`, thêm `FIX_PR`, nhận `BLOCKED:` từ Builder (`V03-7`, `V03-9`)                                                                | Công cụ              |
+| R6        | Công cụ (`factory next`)         | Chuyển hẳn sang `tick` + systemd timer 60s, không dùng LLM giữ nhịp (`V03-9`)                                                                          | Công cụ              |
+| R8        | Công cụ (thiếu `DebugState`)     | Bổ sung selector `DebugState`, `window.fetch`, `globalThis.*` vào ESLint (`V03-5`)                                                                     | Công cụ              |
+| R10       | Công cụ (`@quarantine`, hỏng CI) | Gỡ hoàn toàn cơ chế `@quarantine`; test flaky là lỗi phải sửa (`V03-6`)                                                                                | Gỡ bỏ                |
+| R11 (mới) | Chưa có (`game.evidence()` lỗi)  | Ghi PNG bằng `testInfo.outputPath()` trong `fixtures` / `@fanplay/playables-e2e` (`V03-2`, `V03-10`)                                                   | Công cụ              |
+| R12 (mới) | Chưa có (sót `vite preview`)     | `FANPLAY_VERIFY_RUN_ID` + `/proc` sweep + grace `5s` + test `detached` (`V03-2`)                                                                       | Công cụ              |
+| R13 (mới) | Một phần (`distHash` ở máy)      | Giữ `distHash` ở v0.3; release artifact theo định danh đầu vào chuyển sang v0.4 ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)) | Một phần (v0.4 khóa) |
 
 ---
 
@@ -191,25 +191,25 @@ Tóm lược các thay đổi dự kiến từ [phân tích v0.2, mục 5.3](../
 
 Những việc sau **không làm ở v0.3** để tránh đổi quá nhiều biến trong cùng một lần đo:
 
-1. **Release artifact theo định danh đầu vào** ([ADR-003](../../../engineering/adr/adr-003-build-once-and-evidence-review.md), mục 7): `distHash` ở máy vẫn bảo vệ `preview`/`package` trong v0.3; chuỗi phát hành từ artifact CI chuyển sang v0.4.
-2. **Thử chia 2-3 mốc chơi được** ([ADR-009](../../../engineering/adr/adr-009-issue-size-and-file-line-limit.md), mục 2): v0.3 giữ nhịp khoảng 4 issue làm biến kiểm soát để tách riêng hiệu quả của `ADR-004` và `ADR-005`.
+1. **Release artifact theo định danh đầu vào** ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md), mục 7): `distHash` ở máy vẫn bảo vệ `preview`/`package` trong v0.3; chuỗi phát hành từ artifact CI chuyển sang v0.4.
+2. **Thử chia 2-3 mốc chơi được** ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md), mục 2): v0.3 giữ nhịp khoảng 4 issue làm biến kiểm soát để tách riêng hiệu quả của `ADR-004` và `ADR-005`.
 3. **Bốn câu hỏi nền chưa đặt vấn đề** ([phân tích v0.2, mục 4.2](../v0.2/analysis.md#42-quyết-định-nền-chưa-được-đặt-câu-hỏi-đề-xuất-xét-ở-v04)): nhánh `game/<slug>` sống lâu hay trunk-based; thu gọn Chief thành Planner chạy khi được gọi; test chấp nhận viết trước bởi vai khác; và thu gọn ma trận 3 khung trên CI.
 4. **Đổi model theo độ khó** (phần còn lại của `V02-7`): hoãn để giữ nguyên 3 model cố định ở v0.3; phần nhịp tim của `V02-7` đã được thay bằng `V03-9`.
 5. **Phần còn lại của `V02-6`** chưa kiểm ở v0.2 (dựng lại VPS sạch bằng `deploy/vps/setup.sh` trong 30 phút, bật mật khẩu Caddy cho trang chơi thử, tách tài khoản Claude/ChatGPT khỏi người vận hành, thử nghiệm mentor ghép nối trình duyệt mới): chỉ vá `umask 077` trong `V03-2`; các mục vận hành cho người ngoài để sau khi vòng lặp kỹ thuật v0.3 ổn định.
-6. **Bộ khung theo thể loại** (phương án C của `D7`): đã loại khi chốt [ADR-002](../../../engineering/adr/adr-002-minimal-game-shell-and-shared-e2e-contract.md); chỉ mở lại bằng ADR mới nếu số lượt issue đầu trên `game-shell` tăng rõ rệt.
+6. **Bộ khung theo thể loại** (phương án C của `D7`): đã loại khi chốt [ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md); chỉ mở lại bằng ADR mới nếu số lượt issue đầu trên `game-shell` tăng rõ rệt.
 
 ---
 
 ## 5. Rủi ro và điều kiện xem lại
 
-| Rủi ro                                                                        | Cách xử lý hoặc đường lùi                                                                                                                                                 |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `playwright test --list --reporter=json` không xuất annotation `skip`/`fixme` | Đã có đường lùi trong [ADR-008](../../../engineering/adr/adr-008-simplify-factory-tooling.md): dùng 1 module AST `ts.createSourceFile`                                    |
-| OpenMausBot `0.1.195` không mở API cục bộ giao lượt vào thread                | Chuyển sang chạy Builder/Reviewer headless theo [ADR-005](../../../engineering/adr/adr-005-deterministic-state-coordinator.md); không quay lại nhánh LLM cầu nối          |
-| Ruleset `game/*` chặn nhầm PR `sync/*` hoặc làm tắc auto-merge                | Bắt buộc kiểm thử đủ 6 ca trên nhánh thử `game/_policy-test` trước khi bật cho mọi nhánh `game/*`                                                                         |
-| Reviewer bỏ full verify làm tăng lỗi lọt playtest                             | Đo bằng `KPI-3` qua checklist mục 1.3; nếu lỗi lọt tăng, xem lại [ADR-003](../../../engineering/adr/adr-003-build-once-and-evidence-review.md)                            |
-| Vỏ `game-shell` không có ví dụ khiến issue 1 tốn nhiều lượt hơn rõ rệt        | Theo dõi số lượt và token của issue 1; nếu xấu đi rõ rệt, xem lại phương án C ở [ADR-002](../../../engineering/adr/adr-002-minimal-game-shell-and-shared-e2e-contract.md) |
-| Sửa công cụ giữa chừng trong lúc chạy game đo                                 | Không triển khai thêm thay đổi vào `main` giữa lượt đo v0.3 trừ khi kẹt cứng; mọi lần sửa tính thẳng vào `KPI-1`                                                          |
+| Rủi ro                                                                        | Cách xử lý hoặc đường lùi                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playwright test --list --reporter=json` không xuất annotation `skip`/`fixme` | Đã có đường lùi trong [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md): dùng 1 module AST `ts.createSourceFile`                                    |
+| OpenMausBot `0.1.195` không mở API cục bộ giao lượt vào thread                | Chuyển sang chạy Builder/Reviewer headless theo [ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md); không quay lại nhánh LLM cầu nối          |
+| Ruleset `game/*` chặn nhầm PR `sync/*` hoặc làm tắc auto-merge                | Bắt buộc kiểm thử đủ 6 ca trên nhánh thử `game/_policy-test` trước khi bật cho mọi nhánh `game/*`                                                                |
+| Reviewer bỏ full verify làm tăng lỗi lọt playtest                             | Đo bằng `KPI-3` qua checklist mục 1.3; nếu lỗi lọt tăng, xem lại [ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)                            |
+| Vỏ `game-shell` không có ví dụ khiến issue 1 tốn nhiều lượt hơn rõ rệt        | Theo dõi số lượt và token của issue 1; nếu xấu đi rõ rệt, xem lại phương án C ở [ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md) |
+| Sửa công cụ giữa chừng trong lúc chạy game đo                                 | Không triển khai thêm thay đổi vào `main` giữa lượt đo v0.3 trừ khi kẹt cứng; mọi lần sửa tính thẳng vào `KPI-1`                                                 |
 
 ---
 

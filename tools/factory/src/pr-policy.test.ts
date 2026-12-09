@@ -290,7 +290,7 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
     const baseSha = await initGameRepo();
     expect(await checkPrPolicy({ cwd: workDir, eventName: "push" })).toEqual({
       status: "skipped",
-      reason: 'event "push" is not pull_request',
+      reason: 'event "push" is not pull_request or pull_request_target',
     });
     expect(
       await checkPrPolicy({
@@ -364,13 +364,18 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
     });
     expect(policyTestRes.status).toBe("passed");
 
+    // Sync content rules (changes must equal main, no game files) are in pr-policy-sync.test.ts.
+    await gitIn(workDir, "branch", "main", baseSha);
     const syncRes = await checkPrPolicy({
       cwd: workDir,
       baseRef: "game/tap-dot",
       headRef: "sync/tap-dot-main",
       baseSha,
-      headSha,
+      headSha: baseSha,
       repo,
+      authorLogin: "owner",
+      ownerLogin: "owner",
+      mainRef: "main",
       body: "Đồng bộ nhánh main vào nhánh game.",
     });
     expect(syncRes).toEqual({
@@ -378,7 +383,7 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
       kind: "sync",
       baseRef: "game/tap-dot",
       headRef: "sync/tap-dot-main",
-      headSha,
+      headSha: baseSha,
     });
   });
 

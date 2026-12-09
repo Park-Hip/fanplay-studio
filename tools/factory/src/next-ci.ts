@@ -2,11 +2,16 @@ import {
   checkGameFiles,
   checkGameIssue,
   checkGameTests,
+  headCiRunsEndpoint,
   loadGamePr,
+  selectLatestCiRun,
   type GamePr,
   type PullRequest,
+  type PullRequestFile,
+  type WorkflowRun,
 } from "./game-pr.ts";
-import { api, gh } from "./github.ts";
+import { api, apiPages, gh } from "./github.ts";
+import { maintainerOwnedPaths } from "./maintainer-owned.ts";
 import {
   cleanFailureLog,
   type CiOutcome,
@@ -16,15 +21,7 @@ import {
 } from "./next-state.ts";
 import { UsageError } from "./workspace.ts";
 
-export interface WorkflowRun {
-  id?: number;
-  status?: string;
-  conclusion: string | null;
-  head_sha: string;
-  head_branch: string;
-  updated_at?: string;
-  html_url: string;
-}
+export type { WorkflowRun } from "./game-pr.ts";
 
 export interface PrCheck {
   name: string;
@@ -59,7 +56,7 @@ export async function fetchBranchCiRuns(repo: string, headRef: string): Promise<
     const { workflow_runs } = await api<{ workflow_runs: WorkflowRun[] }>(
       `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&branch=${branch}&per_page=20`,
     );
-    return workflow_runs
+    const records = workflow_runs
       .filter(
         (r) => r.head_branch === headRef && (r.status === undefined || r.status === "completed"),
       )
@@ -70,6 +67,7 @@ export async function fetchBranchCiRuns(repo: string, headRef: string): Promise<
         updatedAt: r.updated_at,
         url: r.html_url,
       }));
+    return await foldPolicyFailures(repo, records);
   } catch {
     return [];
   }
@@ -109,6 +107,87 @@ export async function validateOpenPr(
       },
     };
   }
+}
+
+/** Files of the PR that only the maintainer can approve (lockfile, locked game files). */
+export async function fetchMaintainerOwnedPaths(repo: string, prNumber: number): Promise<string[]> {
+  const files = await apiPages<PullRequestFile>(`repos/${repo}/pulls/${prNumber}/files`);
+  return maintainerOwnedPaths(
+    files.flatMap(({ filename, previous_filename }) =>
+      previous_filename ? [filename, previous_filename] : [filename],
+    ),
+  );
+}
+
+/**
+ * The workflow run behind a failed PR check. Checks from other workflows (the base-sourced
+ * `policy` job, ADR-010) belong to their own run, not to the green ci.yml run, so the log must
+ * come from the run the check's link names. Only a link into this repository's Actions runs
+ * counts, and that run must belong to the PR head; anything else (an external status, another
+ * repository, a run of another commit) yields a run without an id, so the failure points at the
+ * link instead of showing an unrelated log.
+ */
+export async function runForFailedCheck(
+  repo: string,
+  ciRun: WorkflowRun,
+  check: PrCheck,
+  headSha: string,
+): Promise<WorkflowRun> {
+  const prefix = `https://github.com/${repo}/actions/runs/`;
+  const inRepo = check.link.toLowerCase().startsWith(prefix.toLowerCase());
+  const idText = inRepo ? check.link.slice(prefix.length).split("/")[0] : undefined;
+  const id = idText !== undefined && /^[0-9]+$/.test(idText) ? Number(idText) : undefined;
+  if (id !== undefined && id === ciRun.id) return ciRun;
+  const base = {
+    conclusion: ciRun.conclusion,
+    head_sha: ciRun.head_sha,
+    head_branch: ciRun.head_branch,
+  };
+  const linkOnly: WorkflowRun = { ...base, html_url: check.link || ciRun.html_url };
+  if (id === undefined) return linkOnly;
+  try {
+    const run = await api<{ head_sha?: string }>(`repos/${repo}/actions/runs/${id}`);
+    if (run.head_sha?.toLowerCase() !== headSha.toLowerCase()) return linkOnly;
+  } catch {
+    return linkOnly;
+  }
+  return { ...base, id, html_url: `${check.link.slice(0, prefix.length)}${id}` };
+}
+
+/**
+ * Folds the base-sourced `policy` check (ADR-010) into the CI history. `policy` runs outside
+ * ci.yml, so a commit whose ci.yml run is green but whose `policy` check failed would otherwise
+ * never count as a failure and repeated policy failures would never reach DIAGNOSE.
+ */
+async function foldPolicyFailures(repo: string, records: CiRunRecord[]): Promise<CiRunRecord[]> {
+  const shas = [
+    ...new Set(records.filter((r) => r.conclusion === "success").map((r) => r.headSha)),
+  ];
+  const failedAt = new Map<string, string | undefined>();
+  await Promise.all(
+    shas.map(async (sha) => {
+      try {
+        const { check_runs } = await api<{
+          check_runs: { conclusion: string | null; completed_at?: string | null }[];
+        }>(`repos/${repo}/commits/${sha}/check-runs?check_name=policy&filter=latest`);
+        const latest = check_runs[0];
+        if (latest?.conclusion === "failure" || latest?.conclusion === "timed_out") {
+          failedAt.set(sha, latest.completed_at ?? undefined);
+        }
+      } catch {
+        // No policy information for this commit: keep the ci.yml result.
+      }
+    }),
+  );
+  return records.map((r) => {
+    if (r.conclusion !== "success" || !failedAt.has(r.headSha)) return r;
+    const completed = failedAt.get(r.headSha);
+    const later =
+      completed !== undefined && (r.updatedAt === undefined || completed > r.updatedAt)
+        ? completed
+        : r.updatedAt;
+    return { ...r, conclusion: "failure", updatedAt: later };
+  });
 }
 
 export async function fetchCiFailure(
@@ -173,18 +252,14 @@ export async function pollCi(
 
   for (;;) {
     const sha = game.pr.head.sha;
-    const branch = encodeURIComponent(game.pr.head.ref);
-    const {
-      workflow_runs: [run],
-    } = await api<{ workflow_runs: WorkflowRun[] }>(
-      `repos/${game.repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${sha}&branch=${branch}&per_page=1`,
+    const { workflow_runs } = await api<{ workflow_runs: WorkflowRun[] }>(
+      headCiRunsEndpoint(game.repo, sha, game.pr.head.ref),
     );
+    const run = selectLatestCiRun(workflow_runs, sha, game.pr.head.ref);
     const completed =
       run !== undefined &&
       (run.status === undefined || run.status === "completed") &&
-      run.conclusion !== null &&
-      run.head_sha === sha &&
-      run.head_branch === game.pr.head.ref;
+      run.conclusion !== null;
 
     if (completed && run.conclusion !== "success") {
       const headState = await refreshHead();
@@ -210,7 +285,11 @@ export async function pollCi(
         const headState = await refreshHead();
         if (typeof headState === "object") return { ok: false, invalid: headState };
         if (headState === "changed") continue;
-        const failure = await fetchCiFailure(game.repo, run, failedCheck.name);
+        const failure = await fetchCiFailure(
+          game.repo,
+          await runForFailedCheck(game.repo, run, failedCheck, sha),
+          failedCheck.name,
+        );
         return {
           ok: true,
           game,

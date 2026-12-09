@@ -21,22 +21,23 @@ vX.Y/
 └─ analysis.md          Phân tích sự cố, điểm chưa tốt, điểm nghẽn; quyết định cho bản sau
 ```
 
-Hai file dùng chung cho mọi phiên bản: [`metrics.md`](metrics.md) (định nghĩa và số của từng chỉ số) và [`rule-ledger.md`](rule-ledger.md) (luật nào đã có công cụ chặn).
+File dùng chung cho mọi phiên bản nằm ở gốc [`docs/factory/`](../README.md): [`metrics.md`](../metrics.md) (định nghĩa và số của từng chỉ số), [`rule-ledger.md`](../rule-ledger.md) (luật nào chặn bằng gì), [radar practice](../practices/README.md) và [độ trưởng thành thành phần](../components/README.md).
+Phiên bản là bước "đo" trong vòng học của factory: kế hoạch đặt giả thuyết cho practice, phân tích ghi kết quả.
 Bài kể chuyện cho người ngoài đọc (như [case study Tap Dot](v0.1/case-study-tap-dot.md)) là tuỳ chọn.
 
 Không có thư mục mẫu riêng: [v0.1](v0.1/) là mẫu, phiên bản mới chép cấu trúc của file cùng tên rồi điền.
 
 ## Các bước
 
-| Bước             | Khi nào                                | Ghi vào                                                  | Ai làm                                                      |
-| ---------------- | -------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
-| 1. Kế hoạch      | Trước khi sửa factory                  | `plan.md`                                                | Người, hoặc bot khi được giao                               |
-| 2. Chốt cấu hình | Ngay trước khi giao game dùng để đo    | Mục "Cấu hình lần chạy" trong `plan.md`                  | Người                                                       |
-| 3. Ghi sự cố     | Trong lúc chạy, ngay khi xảy ra        | `logs/incidents.md`, một dòng mỗi sự cố                  | Người vận hành                                              |
-| 4. Lưu log       | Khi PR đưa game vào `main` đã được gộp | `logs/chat.md`, `logs/usage.jsonl`, `logs/spans.jsonl`   | Script xuất, không sửa tay                                  |
-| 5. Báo cáo       | Sau khi lưu log                        | `report-<slug>.md`                                       | `pnpm factory report <slug> --mausbot-log logs/usage.jsonl` |
-| 6. Phân tích     | Sau khi có báo cáo                     | `analysis.md`; cập nhật `metrics.md` và `rule-ledger.md` | Người, hoặc bot khi được giao                               |
-| 7. Kế hoạch sau  | Sau phân tích                          | `vX.Y+1/plan.md`, mỗi quyết định thành issue             | Người                                                       |
+| Bước             | Khi nào                                | Ghi vào                                                                                                   | Ai làm                                                      |
+| ---------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 1. Kế hoạch      | Trước khi sửa factory                  | `plan.md`, mỗi practice đang thử có một giả thuyết H                                                      | Người, hoặc bot khi được giao                               |
+| 2. Chốt cấu hình | Ngay trước khi giao game dùng để đo    | Mục "Cấu hình lần chạy" trong `plan.md`                                                                   | Người                                                       |
+| 3. Ghi sự cố     | Trong lúc chạy, ngay khi xảy ra        | `logs/incidents.md`, một dòng mỗi sự cố                                                                   | Người vận hành                                              |
+| 4. Lưu log       | Khi PR đưa game vào `main` đã được gộp | `logs/chat.md`, `logs/usage.jsonl`, `logs/spans.jsonl`                                                    | Script xuất, không sửa tay                                  |
+| 5. Báo cáo       | Sau khi lưu log                        | `report-<slug>.md`                                                                                        | `pnpm factory report <slug> --mausbot-log logs/usage.jsonl` |
+| 6. Phân tích     | Sau khi có báo cáo                     | `analysis.md`; cập nhật `metrics.md`, `rule-ledger.md`, trạng thái practice và độ trưởng thành thành phần | Người, hoặc bot khi được giao                               |
+| 7. Kế hoạch sau  | Sau phân tích                          | `vX.Y+1/plan.md`, mỗi quyết định thành issue                                                              | Người                                                       |
 
 ## Luật của vòng lặp
 

@@ -1,19 +1,19 @@
 # Fanplay Studio: hướng dẫn cho agent
 
 Repo này là "game factory": đội bot (OpenMausBot, Node 24) làm game YouTube Playables, con người duyệt và phát hành.
-Nguồn một nơi ([ADR-006](docs/engineering/adr/adr-006-engine-agnostic-gates-and-single-source-instructions.md)): luật chung ở đây, vai trò ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md); nơi khác chỉ trỏ link.
+Nguồn một nơi ([ADR-006](docs/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)): luật chung ở đây, vai trò ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md); nơi khác chỉ trỏ link.
 
 ## Bản đồ repo
 
-| Đường dẫn                   | Là gì                                                                         | Ai được sửa                   |
-| --------------------------- | ----------------------------------------------------------------------------- | ----------------------------- |
-| `games/<slug>/`             | Một game tự chứa hoàn toàn                                                    | Builder được giao game đó     |
-| `templates/game-shell/`     | Vỏ tối giản không gameplay mẫu, kèm wrapper mỏng gọi `@fanplay/playables-e2e` | Chỉ khi task nói rõ           |
-| `packages/playables-kit/`   | Lớp bọc Playables SDK (vòng đời, lưu, âm thanh, ngôn ngữ) và `test-hooks`     | Chỉ khi task nói rõ           |
-| `packages/playables-e2e/`   | Fake SDK, Playwright fixtures, cấu hình, contract E2E và monkey test có seed  | Chỉ khi task nói rõ           |
-| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                          | Chỉ khi task nói rõ           |
-| `tools/factory/`            | CLI `pnpm factory` (chạy thẳng bằng Node 24, không dùng `tsx`)                | Chỉ khi task nói rõ           |
-| `bots/`, `skills/`, `docs/` | Charter bot, quy trình lặp lại, ADR và tài liệu sản phẩm / phiên bản          | Người, hoặc bot khi được giao |
+| Đường dẫn                   | Là gì                                                                                            | Ai được sửa                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------- |
+| `games/<slug>/`             | Một game tự chứa hoàn toàn                                                                       | Builder được giao game đó     |
+| `templates/game-shell/`     | Vỏ tối giản không gameplay mẫu, kèm wrapper mỏng gọi `@fanplay/playables-e2e`                    | Chỉ khi task nói rõ           |
+| `packages/playables-kit/`   | Lớp bọc Playables SDK (vòng đời, lưu, âm thanh, ngôn ngữ) và `test-hooks`                        | Chỉ khi task nói rõ           |
+| `packages/playables-e2e/`   | Fake SDK, Playwright fixtures, cấu hình, contract E2E và monkey test có seed                     | Chỉ khi task nói rõ           |
+| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                                             | Chỉ khi task nói rõ           |
+| `tools/factory/`            | CLI `pnpm factory` (chạy thẳng bằng Node 24, không dùng `tsx`)                                   | Chỉ khi task nói rõ           |
+| `bots/`, `skills/`, `docs/` | Charter bot, quy trình lặp lại; kho tri thức factory ở [`docs/factory/`](docs/factory/README.md) | Người, hoặc bot khi được giao |
 
 Tên thư mục / file dùng tiếng Anh `kebab-case` (`analysis.md`); nội dung viết tiếng Việt.
 
@@ -27,7 +27,7 @@ pnpm factory new <slug> --title "<Tên game>"                       # tạo game
 pnpm factory verify <slug|template> [--fast] [--spec <f>] [--timeout <s>] # --fast: 1 khung lúc sửa; mặc định: full 3 khung + monkey
 pnpm factory verify-status <slug|template> [--json]                # tiến độ và đường dẫn log verify
 pnpm factory verify-stop <slug|template>                           # hủy verify và chờ dọn cây tiến trình
-pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (chạy trong CI check)
+pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code nhánh đích)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--replaced-test "<cũ>=><mới>"] [--output <f> | --stdout]
 pnpm factory pr-check <pr> [--allow-merged]                        # kiểm PR + CI cho Reviewer
 pnpm factory tick <slug|--all> [--thread <id>] [--dry-run] [--json]# đối soát GitHub và giao việc (timer 60s)
@@ -37,6 +37,7 @@ pnpm factory package <slug>                                        # đóng ZIP 
 pnpm factory report <slug> [--mausbot-log <p>] [--pause "<s..e>"] [--json]
 pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <d>] [--out-dir <d>]
 pnpm factory list                                                  # danh sách game và kết quả verify gần nhất
+pnpm factory docs-check                                            # kiểm link, mã nghiên cứu, practice và tên lệnh trong tài liệu
 pnpm check                                                         # toàn bộ kiểm tra giống CI
 ```
 
@@ -44,21 +45,21 @@ Trong `games/<slug>/`: `pnpm dev` để chơi thử, `pnpm test:e2e` để chạ
 
 ## Hai tầng kiểm tra và Luật cứng
 
-Theo [ADR-006](docs/engineering/adr/adr-006-engine-agnostic-gates-and-single-source-instructions.md):
+Theo [ADR-006](docs/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md):
 
-- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
+- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code nhánh đích, PR chỉ là dữ liệu; [ADR-010](docs/factory/decisions/adr-010-base-sourced-policy-gate.md), chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
 - **Phản hồi sớm (máy cục bộ):** `eslint`, `tsc`, `verify [--fast]`, `pr-policy`, `pr-check` giúp sửa sớm trước khi push nhưng không phải cổng; không dùng `.claude/settings.json` hay hook riêng của engine.
 
 ### Luật cứng
 
 1. **Không có bằng chứng đúng SHA thì chưa xong.** Bàn giao gắn SHA 40 ký tự; commit mới xóa hiệu lực bằng chứng và review cũ; thiếu bằng chứng là `BLOCKED`.
-   - _Cổng:_ Ruleset `Fanplay game CI` & `Fanplay main pull requests` bắt buộc `check` xanh trên head SHA (`strict_required_status_checks_policy`, `dismiss_stale_reviews_on_push`); `Fanplay game CI` đòi thêm 1 `APPROVED` từ Code Owner ([`.github/CODEOWNERS`](.github/CODEOWNERS) → `@parkhip-bot-junior`). Job `check` chạy `pr-policy` kiểm `Commit: <sha>` khớp `head.sha` (`pr-policy.test.ts`) và bắt buộc xuất PNG vào artifact `e2e-evidence`. _Phản hồi sớm:_ `verify` (khóa `distHash`; `pr-body` chặn `--fast`), `pr-check`.
-2. **Phạm vi tự chứa theo nhánh `issue/<n>-<slug>`.** PR tính năng vào `game/<slug>` đi từ `issue/<n>-<slug>` cùng repo, chỉ sửa `games/<slug>/` (và `pnpm-lock.yaml`), không import chéo game khác hay gói công cụ.
-   - _Cổng:_ job `check` → `pr-policy` (`validateIssuePrFilePaths`, kiểm nhánh `issue/<n>-<slug>` / `sync/*`, chặn draft/fork; `pr-policy.test.ts`) + `pnpm lint` (`no-restricted-imports` trong [`eslint.config.js`](eslint.config.js); `eslint-rules.test.ts`); Ruleset `Fanplay game CI` chặn push thẳng, `deletion`, `non_fast_forward`. _Phản hồi sớm:_ `lint`, `pr-policy`, `verify`.
+   - _Cổng:_ Ruleset `Fanplay game CI` & `Fanplay main pull requests` bắt buộc `check` xanh trên head SHA (`strict_required_status_checks_policy`, `dismiss_stale_reviews_on_push`); `Fanplay game CI` đòi thêm 1 `APPROVED` từ Code Owner ([`.github/CODEOWNERS`](.github/CODEOWNERS): người sở hữu mặc định, `@parkhip-bot-junior` chỉ sở hữu `games/**`). Job `policy` (chỉ là cổng sau khi ruleset đòi `policy`; trước đó chạy bản sao trong `check`) chạy `pr-policy` kiểm `Commit: <sha>` khớp `head.sha` (`pr-policy.test.ts`); job `check` bắt buộc xuất PNG vào artifact `e2e-evidence`. _Phản hồi sớm:_ `verify` (khóa `distHash`; `pr-body` chặn `--fast`), `pr-check`.
+2. **Phạm vi tự chứa theo nhánh `issue/<n>-<slug>`.** PR tính năng vào `game/<slug>` đi từ `issue/<n>-<slug>` cùng repo, chỉ sửa `games/<slug>/` (và `pnpm-lock.yaml`, file do người bảo trì duyệt theo `CODEOWNERS`), không import chéo game khác hay gói công cụ.
+   - _Cổng:_ job `policy` (chỉ là cổng sau khi ruleset đòi `policy`; trước đó chạy bản sao trong `check`) → `pr-policy` (`validateIssuePrFilePaths`, kiểm nhánh `issue/<n>-<slug>` / `sync/*` (PR `sync/*` do chủ repo mở, chỉ mang nội dung giống `main` và không đổi file của game đích), chặn draft/fork; `pr-policy.test.ts`) + `pnpm lint` (`no-restricted-imports` trong [`eslint.config.js`](eslint.config.js); `eslint-rules.test.ts`); Ruleset `Fanplay game CI` chặn push thẳng, `deletion`, `non_fast_forward`. _Phản hồi sớm:_ `lint`, `pr-policy`, `verify`.
 3. **Không sửa wrapper contract trong game.** `e2e/contract.spec.ts` và `playwright.config.ts` trong `games/<slug>/` phải khớp từng dòng với `templates/game-shell/`; muốn đổi contract/fixtures/hooks thì mở task riêng ở `@fanplay/playables-e2e`, `@fanplay/playables-kit/test-hooks` hoặc `templates/game-shell/`.
-   - _Cổng:_ job `check` → `pr-policy` (`CONTRACT_WRAPPERS`, `verifyContractWrappersAtRev`; `pr-policy.test.ts`) + `ci-scope --run` chạy contract & monkey test. _Phản hồi sớm:_ bước `contract` của `verify` (`verify.test.ts`).
+   - _Cổng:_ job `policy` (chỉ là cổng sau khi ruleset đòi `policy`; trước đó chạy bản sao trong `check`) → `pr-policy` (`CONTRACT_WRAPPERS`, `verifyContractWrappersAtRev`; `pr-policy.test.ts`) + `ci-scope --run` chạy contract & monkey test. _Phản hồi sớm:_ bước `contract` của `verify` (`verify.test.ts`).
 4. **Không làm yếu kiểm tra để cho qua.** Không xoá test thiếu `--replaced-test` 1-1, không thêm `.skip`/`.fixme`/`.only`, không `waitForTimeout` trong `e2e/`, không ép kiểu lách `E2EConfig`/`DebugState`, không `eslint-disable`, không sửa `readiness.allow.json` hay nới giới hạn (đã gỡ bỏ `@quarantine`; nếu luật sai, báo người).
-   - _Cổng:_ job `check` → `pr-policy` (khóa `readiness.allow.json`, quét TS AST mọi `e2e/*.spec.ts` và diff; `test-gate.test.ts`, `gate-eval.test.ts`), `pnpm lint --max-warnings 0` ([`eslint.config.js`](eslint.config.js); `eslint-rules.test.ts`), `pnpm typecheck` (`erasableSyntaxOnly`) và `pnpm readiness` (`check.test.ts`, `allow.test.ts`). _Phản hồi sớm:_ `lint`, `typecheck`, `readiness`, `verify [--fast]`.
+   - _Cổng:_ job `policy` (chỉ là cổng sau khi ruleset đòi `policy`; trước đó chạy bản sao trong `check`) → `pr-policy` (khóa `readiness.allow.json`, quét TS AST mọi `e2e/*.spec.ts` và diff; `test-gate.test.ts`, `gate-eval.test.ts`), `pnpm lint --max-warnings 0` ([`eslint.config.js`](eslint.config.js); `eslint-rules.test.ts`), `pnpm typecheck` (`erasableSyntaxOnly`) và `pnpm readiness` (`check.test.ts`, `allow.test.ts`). _Phản hồi sớm:_ `lint`, `typecheck`, `readiness`, `verify [--fast]`.
 5. **Không làm việc không đảo ngược được.** Không merge/push `main`, không xóa nhánh bảo vệ, không nộp Developer Portal, không gửi creator, không xoá dữ liệu.
    - _Cổng:_ Ruleset `Fanplay main pull requests` + `Fanplay main maintainer merge` chặn `deletion`, `non_fast_forward` và mọi `update` trên `main` trừ người bảo trì qua PR có `check` xanh; `Fanplay game CI` chỉ cho người bảo trì bypass qua PR (`sync/*`); repo không gắn credential Portal.
    - _Ngoại lệ:_ (a) Builder bật `gh pr merge --auto --squash` vào `game/<slug>` và Reviewer gửi `gh pr review` ([`skills/review-pr.md`](skills/review-pr.md)) để GitHub tự gộp rồi `tick` đóng issue; (b) trong phiên tương tác trực tiếp tại máy người vận hành (ngoài MausBot), agent được chạy `gh pr merge` vào `main` (không `--admin`) khi người yêu cầu rõ trong lượt đó và CI đã xanh.

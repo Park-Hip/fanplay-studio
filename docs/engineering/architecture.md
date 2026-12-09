@@ -1,6 +1,7 @@
 # Kiến trúc kỹ thuật
 
-> Các quyết định kiến trúc của factory R&D (nền tảng từ `v0.1` và các thay đổi đã chốt cho `v0.3`) nằm tại [docs/engineering/adr/](adr/README.md).
+> Các quyết định kiến trúc của factory R&D (nền tảng từ `v0.1` và các thay đổi đã chốt cho `v0.3`) nằm tại [docs/factory/decisions/](../factory/decisions/README.md).
+> Factory được chia thành 11 [thành phần](../factory/components/README.md) (điều phối, môi trường agent, kiểm chứng, cổng...); bản đồ kho tri thức ở [docs/factory/](../factory/README.md).
 
 ## Kiến trúc hệ thống theo đề xuất
 
@@ -17,7 +18,7 @@
 
 ## Những gì repo đã có
 
-Giai đoạn này, phần "điều phối agent" là đội bot chạy trên OpenMausBot cùng dịch vụ tất định `pnpm factory tick` (xem [bộ ADR](adr/README.md), [kế hoạch v0.3](../factory/versions/v0.3/plan.md) và [đội bot](../../bots/README.md)).
+Giai đoạn này, phần "điều phối agent" là đội bot chạy trên OpenMausBot cùng dịch vụ tất định `pnpm factory tick` (xem [bộ ADR](../factory/decisions/README.md), [kế hoạch v0.3](../factory/versions/v0.3/plan.md) và [đội bot](../../bots/README.md)).
 Repo là "nhà máy": mọi thứ bot cần để làm ra một game đạt chuẩn, và mọi kiểm tra để biết game đã đạt chưa.
 Factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [`docs/product/`](../product/).
 

@@ -49,6 +49,12 @@
 
    Chỉ khi đổi tên / thay thế 1-1 một test đã có trên `game/<slug>` theo yêu cầu rõ của issue mới truyền thêm `--replaced-test "<tên cũ>=><tên mới>"` vào `pnpm factory pr-body` (không dùng `mktemp`).
 
+   **PR đổi `pnpm-lock.yaml` (thêm hay đổi phụ thuộc, hoặc game mới) cần người bảo trì duyệt:**
+   - `pnpm-lock.yaml` do người bảo trì sở hữu trong [`.github/CODEOWNERS`](../.github/CODEOWNERS), nên auto-merge không gộp được dù CI xanh và Reviewer đã `APPROVED`.
+   - Chỉ thêm phụ thuộc khi issue hoặc `BRIEF.md` yêu cầu rõ; nếu không, giữ nguyên lockfile.
+   - Khi có đổi lockfile, ghi vào khối bàn giao `Owner tiếp theo: người bảo trì` và `Bước tiếp: chờ Code Owner review của người bảo trì cho pnpm-lock.yaml`.
+   - Sau khi Reviewer `APPROVED`, `tick` chuyển PR này cho người (`ESCALATE_HUMAN` qua `@Chief`); Builder không sửa lại lockfile, không mở PR mới và không gọi bot khác.
+
 5. Kết thúc lượt ngay bằng khối bàn giao 6 dòng trong [`AGENTS.md`](../AGENTS.md) (`git rev-parse HEAD` 40 ký tự, `CI: đang chạy`, không gắn thẻ bot nào trừ khi người gọi trực tiếp).
 
 ## Xử lý `FIX_PR`, `FIX_CI`, `FIX_REVIEW` và khi bị kẹt
