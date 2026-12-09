@@ -1,7 +1,10 @@
+import { headCiRunsEndpoint, selectLatestCiRun } from "./game-pr.ts";
 import { api, apiPages, gh, repoName } from "./github.ts";
 import {
   fetchBranchCiRuns,
   fetchCiFailure,
+  fetchMaintainerOwnedPaths,
+  runForFailedCheck,
   validateOpenPr,
   type PrCheck,
   type WorkflowRun,
@@ -151,18 +154,14 @@ async function inspectHeadCiOnce(params: {
   { kind: "pending"; reason: string } | { kind: "completed"; ci: CiOutcome; runId: number | null }
 > {
   const { repo, prNumber, headSha, headRef } = params;
-  const branch = encodeURIComponent(headRef);
-  const {
-    workflow_runs: [run],
-  } = await api<{ workflow_runs: WorkflowRun[] }>(
-    `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${headSha}&branch=${branch}&per_page=1`,
+  const { workflow_runs } = await api<{ workflow_runs: WorkflowRun[] }>(
+    headCiRunsEndpoint(repo, headSha, headRef),
   );
+  const run = selectLatestCiRun(workflow_runs, headSha, headRef);
   const completed =
     run !== undefined &&
     (run.status === undefined || run.status === "completed") &&
-    run.conclusion !== null &&
-    run.head_sha === headSha &&
-    run.head_branch === headRef;
+    run.conclusion !== null;
 
   if (!completed) {
     return {
@@ -193,7 +192,11 @@ async function inspectHeadCiOnce(params: {
   const checks = JSON.parse(checksOut) as PrCheck[];
   const failedCheck = checks.find((c) => c.bucket === "fail" || c.bucket === "cancel");
   if (failedCheck) {
-    const failure = await fetchCiFailure(repo, run, failedCheck.name);
+    const failure = await fetchCiFailure(
+      repo,
+      await runForFailedCheck(repo, run, failedCheck, headSha),
+      failedCheck.name,
+    );
     return {
       kind: "completed",
       ci: {
@@ -466,8 +469,12 @@ export async function inspectTickGithub(
         ciSnap.ci.status === "green" &&
         latestReview?.kind === "APPROVED" &&
         latestReview.commitId === game.pr.head.sha.toLowerCase();
+      // Lockfile and locked game files need the maintainer's review, so auto-merge cannot land.
+      const maintainerPaths = approvedOnHead
+        ? await fetchMaintainerOwnedPaths(repo, game.number)
+        : [];
 
-      if (approvedOnHead && Boolean(game.pr.auto_merge)) {
+      if (approvedOnHead && maintainerPaths.length === 0 && Boolean(game.pr.auto_merge)) {
         const latestPr = await api<PullDetail>(`repos/${repo}/pulls/${game.number}`);
         if (latestPr.merged) {
           await closeIssueIfOpen(game.issue);
@@ -502,6 +509,7 @@ export async function inspectTickGithub(
           issueUrl: `https://github.com/${repo}/issues/${game.issue}`,
           authorLogin: game.pr.user.login,
           autoMergeEnabled: Boolean(game.pr.auto_merge),
+          maintainerOwnedPaths: maintainerPaths,
           ci: ciSnap.ci,
           ciRuns,
           reviews,

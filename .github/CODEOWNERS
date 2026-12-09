@@ -1,1 +1,14 @@
+# The last matching pattern wins, so the human default comes first and the bot comes last.
+# Nothing outside games/<slug>/ may be owned by a bot account (ADR-010); codeowners.test.ts enforces it.
+
+# Default: the maintainer owns every path, including .github/, tools/, packages/, templates/,
+# deploy/, bots/, skills/, docs/, AGENTS.md and pnpm-lock.yaml.
+* @Park-Hip
+
+# Game code: the Reviewer bot is the Code Owner for game PRs.
 games/** @parkhip-bot-junior
+
+# Files inside a game that pr-policy locks stay with the maintainer (AGENTS.md rules 3 and 4).
+/games/*/e2e/contract.spec.ts @Park-Hip
+/games/*/playwright.config.ts @Park-Hip
+/games/*/readiness.allow.json @Park-Hip

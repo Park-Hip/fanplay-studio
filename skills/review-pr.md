@@ -8,7 +8,7 @@
 
 ## Chế độ 1: Chấm PR (`REVIEW_PR`)
 
-CI là nguồn chân lý cho build, `pr-policy`, readiness và E2E 3 khung + monkey test ([ADR-003](../docs/engineering/adr/adr-003-build-once-and-evidence-review.md), [ADR-004](../docs/engineering/adr/adr-004-split-pr-policy-and-native-merge-gate.md)); Reviewer **không** chạy lại full `pnpm factory verify` cục bộ khi chấm PR thường lệ.
+CI là nguồn chân lý cho build, `pr-policy`, readiness và E2E 3 khung + monkey test ([ADR-003](../docs/factory/decisions/adr-003-build-once-and-evidence-review.md), [ADR-004](../docs/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md)); Reviewer **không** chạy lại full `pnpm factory verify` cục bộ khi chấm PR thường lệ.
 
 1. Kiểm cổng PR, đối chiếu `headSha` bằng đúng `<sha>` 40 ký tự và lấy `<run_id>` của lượt CI `check` xanh:
 
@@ -33,6 +33,7 @@ CI là nguồn chân lý cho build, `pr-policy`, readiness và E2E 3 khung + mon
    - Luật chơi, điều khiển, thắng/thua và tiến độ khớp `BRIEF.md` và tiêu chí của issue.
    - Không lách kiểu `E2EConfig` hoặc `DebugState` (ép kiểu hoặc đọc vòng qua kiểu không kiểm tra), không làm yếu assertion; nếu PR khai báo `Test thay thế: <cũ> -> <mới>`, kiểm test mới thực sự xác minh hành vi tương ứng.
    - Mọi chuỗi hiển thị mới có đủ bản `en` và `vi`; nếu đổi cấu trúc `SaveData` đã có thì phải tăng `SAVE_VERSION` và viết `migrate`.
+   - Nếu PR đổi `pnpm-lock.yaml`: chỉ chấp nhận phụ thuộc mà issue hoặc `BRIEF.md` yêu cầu. Lockfile do người bảo trì sở hữu trong `CODEOWNERS`, nên sau `--approve` của bạn PR vẫn chờ Code Owner review của người; ghi `Owner tiếp theo: người bảo trì` trong khối bàn giao.
    - Phù hợp 13+, không IP bên thứ ba, asset khớp giấy phép trong `BRIEF.md`, không nút thoát / lời nhắc chia sẻ / link ngoài / mã QR.
    - Với issue sửa test chập chờn (`## Điều kiện tái hiện`), kiểm bằng chứng chạy đúng điều kiện tải/song song với `--retries=0` (nếu dùng `--workers=1` cho lỗi máy bận → `--request-changes`).
 

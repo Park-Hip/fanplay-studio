@@ -1,5 +1,5 @@
 import { api, apiPages, gh, repoName } from "./github.ts";
-import { fetchBranchCiRuns, pollCi, validateOpenPr } from "./next-ci.ts";
+import { fetchBranchCiRuns, fetchMaintainerOwnedPaths, pollCi, validateOpenPr } from "./next-ci.ts";
 import { buildDispatch, formatNextOutput, type Dispatch } from "./next-dispatch.ts";
 import { formatHandoff } from "./next-format.ts";
 import {
@@ -259,8 +259,12 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
           ci.status === "green" &&
           latestReview?.kind === "APPROVED" &&
           latestReview.commitId === game.pr.head.sha.toLowerCase();
+        // Lockfile and locked game files need the maintainer's review, so auto-merge cannot land.
+        const maintainerPaths = approvedOnHead
+          ? await fetchMaintainerOwnedPaths(repo, game.number)
+          : [];
 
-        if (approvedOnHead && game.pr.auto_merge) {
+        if (approvedOnHead && maintainerPaths.length === 0 && game.pr.auto_merge) {
           const merged = await waitAutoMergeIfApproved({
             repo,
             prNumber: game.number,
@@ -293,6 +297,7 @@ export async function runNext(slug: string, options: NextOptions = {}): Promise<
             issueUrl: `https://github.com/${repo}/issues/${game.issue}`,
             authorLogin: game.pr.user.login,
             autoMergeEnabled: Boolean(game.pr.auto_merge),
+            maintainerOwnedPaths: maintainerPaths,
             ci,
             ciRuns,
             reviews,
