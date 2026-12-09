@@ -14,7 +14,7 @@ updated: 2026-12-09
 Trạng thái: **Thử**.
 Thành phần: [gates-trust](../components/gates-trust.md).
 Bằng chứng: F-045, F-046, F-013.
-Quyết định: [ADR-010](../decisions/adr-010-base-sourced-policy-gate.md) (Accepted; nguồn code là `main` theo bản sửa 2026-12-09).
+Quyết định: [ADR-010](../decisions/adr-010-base-sourced-policy-gate.md) (Proposed; người bảo trì đã chọn nguồn code là `main` ngày 09/12/2026, xem bản sửa).
 
 ## Cách làm
 
