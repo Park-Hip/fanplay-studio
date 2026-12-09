@@ -7,11 +7,9 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkPrPolicy, CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { TEMPLATE_DIR } from "./workspace.ts";
+import { RM_TEMP } from "./test-fixtures.ts";
 
 vi.mock("./github.ts");
-
-// These tests build real git repositories and clones; allow for a loaded machine.
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 /**
  * `pr-policy` reads diffs of untrusted PR content. The diffs must stay plain text: no textconv or
@@ -83,7 +81,7 @@ describe("pr-policy keeps PR diffs plain text", () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, RM_TEMP);
   });
 
   async function headWith(rel: string, text: string): Promise<string> {
