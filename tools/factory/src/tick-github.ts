@@ -194,7 +194,7 @@ async function inspectHeadCiOnce(params: {
   if (failedCheck) {
     const failure = await fetchCiFailure(
       repo,
-      runForFailedCheck(run, failedCheck),
+      await runForFailedCheck(repo, run, failedCheck, headSha),
       failedCheck.name,
     );
     return {

@@ -415,6 +415,33 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(gh).not.toHaveBeenCalledWith("run", "view", "71", "--repo", REPO, "--log-failed");
   });
 
+  it("ADR-010: a second red policy check on a new head routes to the Reviewer for DIAGNOSE", async () => {
+    const policyFail = { conclusion: "failure", completedAt: "2026-12-09T08:05:00Z" };
+    const green = (sha: string, order: number) => ({
+      ...ciRun("completed", "success", sha, order),
+      updated_at: `2026-12-09T08:0${order}:00Z`,
+    });
+    setupGithubMock({
+      reviews: [],
+      runs: () => [green(HEAD_SHA, 2)],
+      branchRuns: [green(OLD_SHA, 1), green(HEAD_SHA, 2)],
+      policyChecks: { [OLD_SHA]: policyFail, [HEAD_SHA]: policyFail },
+      checks: () => [
+        { name: "check", state: "SUCCESS", bucket: "pass", link: `${RUN_URL}/job/1` },
+        {
+          name: "policy",
+          state: "FAILURE",
+          bucket: "fail",
+          link: `https://github.com/${REPO}/actions/runs/90/job/5`,
+        },
+      ],
+    });
+    const res = await runTick("tap-dot", { stateDir, env: baseEnv() });
+    expect(res.status).toBe("dispatched");
+    expect(res.action).toBe("DIAGNOSE");
+    expect(res.targetBot).toBe("Reviewer");
+  });
+
   it("ADR-010: an approved PR that touches the lockfile goes to a human, not into an auto-merge wait", async () => {
     setupGithubMock({
       prAutoMerge: true,

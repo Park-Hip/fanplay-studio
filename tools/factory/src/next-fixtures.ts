@@ -128,6 +128,10 @@ export interface MockGithubConfig {
   filename?: string;
   /** Extra changed files beside the spec, e.g. `pnpm-lock.yaml` (counted in `changed_files`). */
   extraFiles?: readonly string[];
+  /** `head_sha` of workflow runs fetched by id (a failed check's own run); defaults to the PR head. */
+  otherRunHeadSha?: string;
+  /** Completed `policy` check-runs per commit SHA, newest conclusion first (ADR-010). */
+  policyChecks?: Record<string, { conclusion: string; completedAt?: string }>;
   baseSpec?: string;
   headSpec?: string;
   patch?: string;
@@ -204,6 +208,18 @@ export function setupGithubMock(cfg: MockGithubConfig = {}): void {
       }
       const runs = cfg.runs ? cfg.runs() : [ciRun("completed", "success", sha, 1, headRef)];
       return Promise.resolve({ workflow_runs: runs });
+    }
+    if (/\/actions\/runs\/\d+$/.test(endpoint)) {
+      return Promise.resolve({ head_sha: cfg.otherRunHeadSha ?? getHeadSha() });
+    }
+    const policyMatch = /\/commits\/([0-9a-f]+)\/check-runs\?check_name=policy/.exec(endpoint);
+    if (policyMatch?.[1] !== undefined) {
+      const found = cfg.policyChecks?.[policyMatch[1]];
+      return Promise.resolve({
+        check_runs: found
+          ? [{ conclusion: found.conclusion, completed_at: found.completedAt ?? null }]
+          : [],
+      });
     }
     if (/\/actions\/runs\/\d+\/jobs$/.test(endpoint)) {
       return Promise.resolve({
