@@ -54,3 +54,4 @@ Phân tích phiên bản <── Lần chạy đo <── Giả thuyết H trong
 - Mã `S`, `Q`, `F`, `P` cấp tăng dần, không dùng lại; định nghĩa ở đâu xem [research/README.md](research/README.md#quy-ước-mã).
 - Repo công khai: không đường dẫn máy, IP, email, token hay tên người vận hành.
 - `pnpm factory docs-check` (chạy trong `pnpm test`) kiểm liên kết, mã, metadata practice và tên lệnh; tài liệu hỏng thì CI đỏ.
+x
