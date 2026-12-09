@@ -47,3 +47,5 @@ Mỗi dòng phải thành một test trong `e2e/gameplay.spec.ts` hoặc một m
 
 - Combo, chấm phạt hay chấm thưởng, nhiều chấm cùng lúc.
 - Nhiều màn chơi, bảng xếp hạng riêng, quảng cáo.
+
+<!-- rollout test ADR-010: PR kiem thu, khong gop -->
