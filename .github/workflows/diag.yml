@@ -1,0 +1,12 @@
+name: Diag
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+    branches: ["diag/**"]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello
