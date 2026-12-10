@@ -27,7 +27,7 @@ pnpm factory new <slug> --title "<Tên game>"                       # tạo game
 pnpm factory verify <slug|template> [--fast] [--spec <f>] [--timeout <s>] # --fast: 1 khung lúc sửa; mặc định: full 3 khung + monkey
 pnpm factory verify-status <slug|template> [--json]                # tiến độ và đường dẫn log verify
 pnpm factory verify-stop <slug|template>                           # hủy verify và chờ dọn cây tiến trình
-pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code nhánh đích)
+pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code của main)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--replaced-test "<cũ>=><mới>"] [--output <f> | --stdout]
 pnpm factory pr-check <pr> [--allow-merged]                        # kiểm PR + CI cho Reviewer
 pnpm factory tick <slug|--all> [--thread <id>] [--dry-run] [--json]# đối soát GitHub và giao việc (timer 60s)
@@ -47,7 +47,7 @@ Trong `games/<slug>/`: `pnpm dev` để chơi thử, `pnpm test:e2e` để chạ
 
 Theo [ADR-006](docs/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md):
 
-- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code nhánh đích, PR chỉ là dữ liệu; [ADR-010](docs/factory/decisions/adr-010-base-sourced-policy-gate.md), chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
+- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code của `main`, PR chỉ là dữ liệu; [ADR-010](docs/factory/decisions/adr-010-base-sourced-policy-gate.md), chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
 - **Phản hồi sớm (máy cục bộ):** `eslint`, `tsc`, `verify [--fast]`, `pr-policy`, `pr-check` giúp sửa sớm trước khi push nhưng không phải cổng; không dùng `.claude/settings.json` hay hook riêng của engine.
 
 ### Luật cứng

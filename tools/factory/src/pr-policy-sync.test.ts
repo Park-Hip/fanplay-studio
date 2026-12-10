@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./github.ts";
 import { checkPrPolicy } from "./pr-policy.ts";
 import { syncProtectedPrefix } from "./pr-policy-git.ts";
+import { RM_TEMP } from "./test-fixtures.ts";
 
 vi.mock("./github.ts");
 
@@ -80,7 +81,7 @@ describe("pr-policy sync PRs carry only content from main (ADR-010)", () => {
   });
 
   afterEach(async () => {
-    await rm(work, { recursive: true, force: true });
+    await rm(work, RM_TEMP);
   });
 
   /** The maintainer's usual sync: merge main into a branch cut from the game tip, then `edit`. */

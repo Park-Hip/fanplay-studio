@@ -4,6 +4,12 @@ import { CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { hashDirectory, hashSources } from "./hash.ts";
 import { reportPath, type VerifyReport } from "./verify.ts";
 
+/**
+ * Options for removing temp directories in tests. Git, antivirus and indexers can hold handles
+ * for a moment on Windows, which makes a plain `rm` throw EBUSY or EPERM; retry instead.
+ */
+export const RM_TEMP = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
+
 /** Writes `files` (relative path → content) under `root`. */
 export async function put(root: string, files: Record<string, string>): Promise<void> {
   for (const [file, content] of Object.entries(files)) {

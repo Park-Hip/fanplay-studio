@@ -33,23 +33,36 @@ export function assertSafeGitRef(label: string, ref: string): void {
 }
 
 /**
- * Under `pull_request_target` the workflow must check out the base commit. If the working tree
- * is anything else (typically the PR head), the gate would run PR code and grade itself.
+ * The remote-tracking ref holding the tip of the default branch (`main`) that the policy workflow
+ * checked out. Only the maintainer can merge into it, so code read from it is trusted (ADR-010).
  */
-export async function assertBaseCheckout(
-  cwd: string,
-  baseSha: string,
-  headSha: string,
-): Promise<void> {
-  const tip = (await gitAt(cwd, ["rev-parse", "HEAD"])).trim();
-  if (tip === headSha) {
+export function trustedRefFor(defaultBranch = "main"): string {
+  if (!/^[A-Za-z0-9._/-]+$/.test(defaultBranch) || defaultBranch.startsWith("-")) {
+    throw new UsageError(`Invalid default branch name "${defaultBranch}".`);
+  }
+  return `refs/remotes/origin/${defaultBranch}`;
+}
+
+/**
+ * Under `pull_request_target` the policy must run from the tip of the default branch, the same
+ * commit the workflow checked out and recorded as `trustedRef`. If the working tree is anything
+ * else (a PR head, a game branch, a moved ref) the gate would run code that nobody trusted, so it
+ * refuses. A PR head or base is only ever read as git objects.
+ */
+export async function assertTrustedCheckout(cwd: string, trustedRef: string): Promise<void> {
+  assertSafeGitRef("trusted", trustedRef);
+  let tip: string;
+  try {
+    tip = (await gitAt(cwd, ["rev-parse", "--verify", `${trustedRef}^{commit}`])).trim();
+  } catch {
     throw new UsageError(
-      `Policy is running from the PR head ${headSha}. Check out the base commit ${baseSha} instead and fetch the head as git objects only (ADR-010).`,
+      `Cannot read ${trustedRef}. The policy workflow must check out the default branch with full history (ADR-010).`,
     );
   }
-  if (tip !== baseSha) {
+  const head = (await gitAt(cwd, ["rev-parse", "HEAD"])).trim();
+  if (head !== tip) {
     throw new UsageError(
-      `Policy must run from the PR base commit ${baseSha}, but the working tree is at ${tip} (ADR-010).`,
+      `Policy must run from the tip of ${trustedRef} (${tip}), but the working tree is at ${head} (ADR-010).`,
     );
   }
 }
@@ -60,6 +73,7 @@ export async function resolveCompareBase(
   headSha: string,
 ): Promise<string> {
   try {
+    await gitAt(cwd, ["cat-file", "-e", `${baseSha}^{commit}`]);
     await gitAt(cwd, ["cat-file", "-e", `${headSha}^{commit}`]);
     const mb = (await gitAt(cwd, ["merge-base", baseSha, headSha])).trim();
     return mb || baseSha;
@@ -104,9 +118,6 @@ export async function listSpecPathsAtRev(
     return [];
   }
 }
-
-/** Where CI keeps the tip of `main` for sync PRs; `policy.yml` fetches it explicitly. */
-export const DEFAULT_MAIN_REF = "refs/remotes/origin/main";
 
 function splitNames(out: string): string[] {
   return out.split("\0").filter((entry) => entry.length > 0);

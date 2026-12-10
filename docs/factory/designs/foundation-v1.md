@@ -31,7 +31,7 @@ Thứ tự đặt theo rủi ro: tin cậy trước, chất lượng oracle sau,
 
 ## Giai đoạn 1: tin cậy nằm ngoài tầm agent
 
-- Code kiểm chính sách chạy từ nhánh đích đã được người duyệt, không từ PR đang bị chấm.
+- Code kiểm chính sách chạy từ nhánh mặc định `main` do người duyệt, không từ PR đang bị chấm.
 - `CODEOWNERS` mặc định là người cho mọi đường dẫn; tài khoản Reviewer chỉ sở hữu `games/**`.
 - Bot không giữ token ghi trong shell; thao tác ghi đi qua dịch vụ tất định với danh sách cho phép.
 
