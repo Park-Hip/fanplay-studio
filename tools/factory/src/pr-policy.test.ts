@@ -11,6 +11,7 @@ import { checkPrPolicy, CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import type { VerifyReport } from "./verify.ts";
 import { TEMPLATE_DIR } from "./workspace.ts";
+import { RM_TEMP } from "./test-fixtures.ts";
 
 vi.mock("./github.ts");
 vi.mock("./verified-build.ts");
@@ -205,7 +206,7 @@ describe("pr-body (default .factory/pr-body.md, --stdout, Refs/Closes)", () => {
         replacedTests: [{ from: "shows the menu with the best score", to: "shows the menu" }],
       });
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dir, RM_TEMP);
     }
   });
 
@@ -244,7 +245,7 @@ describe("pr-body (default .factory/pr-body.md, --stdout, Refs/Closes)", () => {
       await writePrBody("tap-dot", 5, "Kiểm tra menu.", targetFile);
       expect((await readFile(targetFile, "utf8")).trim()).toBe(validBody);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dir, RM_TEMP);
     }
   });
 });
@@ -257,7 +258,7 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
   });
 
   afterEach(async () => {
-    await rm(workDir, { recursive: true, force: true });
+    await rm(workDir, RM_TEMP);
   });
 
   async function initGameRepo() {

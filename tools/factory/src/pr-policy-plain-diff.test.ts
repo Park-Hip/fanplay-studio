@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkPrPolicy, CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { TEMPLATE_DIR } from "./workspace.ts";
+import { RM_TEMP } from "./test-fixtures.ts";
 
 vi.mock("./github.ts");
 
@@ -80,7 +81,7 @@ describe("pr-policy keeps PR diffs plain text", () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, RM_TEMP);
   });
 
   async function headWith(rel: string, text: string): Promise<string> {

@@ -120,7 +120,7 @@ export async function fetchMaintainerOwnedPaths(repo: string, prNumber: number):
 }
 
 /**
- * The workflow run behind a failed PR check. Checks from other workflows (the base-sourced
+ * The workflow run behind a failed PR check. Checks from other workflows (the main-sourced
  * `policy` job, ADR-010) belong to their own run, not to the green ci.yml run, so the log must
  * come from the run the check's link names. Only a link into this repository's Actions runs
  * counts, and that run must belong to the PR head; anything else (an external status, another
@@ -155,7 +155,7 @@ export async function runForFailedCheck(
 }
 
 /**
- * Folds the base-sourced `policy` check (ADR-010) into the CI history. `policy` runs outside
+ * Folds the main-sourced `policy` check (ADR-010) into the CI history. `policy` runs outside
  * ci.yml, so a commit whose ci.yml run is green but whose `policy` check failed would otherwise
  * never count as a failure and repeated policy failures would never reach DIAGNOSE.
  */

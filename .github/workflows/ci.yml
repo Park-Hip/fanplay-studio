@@ -43,7 +43,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       # Early feedback only: this copy runs the PR's own code, so a PR could weaken it. The required
-      # gate is the base-sourced `policy` job in policy.yml (ADR-010); keep both so honest failures
+      # gate is the main-sourced `policy` job in policy.yml (ADR-010); keep both so honest failures
       # still show up here, where `tick` and the Builder already look.
       - name: Check game PR policy (early feedback)
         if: ${{ github.event_name == 'pull_request' }}

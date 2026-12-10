@@ -6,3 +6,6 @@ test-results
 packages/playables-kit/types/ytgame.d.ts
 factory/versions/*/logs/chat.md
 factory/research/*/raw/
+factory/versions/v0.3/logs/*.json
+factory/versions/v0.3/logs/*.jsonl
+factory/versions/v0.3/report-paper-kite.md
