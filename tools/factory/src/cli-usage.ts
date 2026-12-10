@@ -9,7 +9,7 @@ export const USAGE = `Fanplay game factory
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory eval-gates                     Run the anti-cheating gate regression eval suite
-  pnpm factory docs-check                     Check docs links, research IDs, practices and command names
+  pnpm factory docs-check                     Check docs links and command names
   pnpm factory ci-scope [--event <name>] [--base <ref>] [--head <ref>] [--run]
                                               Resolve (or --run) E2E scope for a PR diff
   pnpm factory pr-policy [--pr <n>]            Check game PR policy via git diff (CI: base-sourced policy job)
