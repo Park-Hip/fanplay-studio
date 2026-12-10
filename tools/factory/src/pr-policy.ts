@@ -4,9 +4,8 @@ import path from "node:path";
 import { api, apiPages, gh, repoName } from "./github.ts";
 import { parsePrBody } from "./pr-body.ts";
 import {
-  assertBaseCheckout,
   assertSyncOnlyFromMain,
-  DEFAULT_MAIN_REF,
+  assertTrustedCheckout,
   assertSafeGitRef,
   gitAt,
   listSpecPathsAtRev,
@@ -14,6 +13,7 @@ import {
   readGitFileOrNull,
   resolveCompareBase,
   syncProtectedPrefix,
+  trustedRefFor,
 } from "./pr-policy-git.ts";
 import {
   checkDiffAdditions,
@@ -98,7 +98,10 @@ export interface PrPolicyOptions {
   /** Author and repository owner of the PR; sync PRs need both and they must match. */
   authorLogin?: string | undefined;
   ownerLogin?: string | undefined;
-  /** Ref holding the tip of `main` that sync PRs are compared with. */
+  /**
+   * Ref holding the tip of the default branch: the commit `pull_request_target` runs from and
+   * the tip that sync PRs are compared with. Defaults to `origin/<default branch of the payload>`.
+   */
   mainRef?: string | undefined;
   client?: PrPolicyClient | undefined;
 }
@@ -118,7 +121,7 @@ export type PrPolicyResult =
     };
 
 interface EventPayload {
-  repository?: { full_name?: string; owner?: { login?: string } };
+  repository?: { full_name?: string; default_branch?: string; owner?: { login?: string } };
   pull_request?: {
     user?: { login?: string };
     body?: string | null;
@@ -162,18 +165,48 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
   }
 }
 
+/**
+ * The head's contract wrappers must match `templates/game-shell` as the game branch had it where
+ * the PR branched off (the merge base), not as `main` has it now.
+ *
+ * The gate runs from `main` (ADR-010), whose template and wrapper list can be newer than a game
+ * branch that has not synced yet. Comparing with `main` would reject every PR on such a branch,
+ * while the path lock already forbids the PR from touching the wrappers. So the wrappers checked
+ * are those the merge-base template has (limited to `CONTRACT_WRAPPERS`); a wrapper that `main`
+ * added later is not demanded of the old branch. A merge base without any such template falls
+ * back to `main`'s wrapper list and template, which fails closed.
+ */
 async function verifyContractWrappersAtRev(
   cwd: string,
   slug: string,
-  rev: string,
-  templateDir: string,
+  headRev: string,
+  baseRev: string,
+  fallbackTemplateDir: string,
 ): Promise<void> {
-  for (const wrapper of CONTRACT_WRAPPERS) {
+  const baseTemplates = await Promise.all(
+    CONTRACT_WRAPPERS.map(
+      async (wrapper) =>
+        [
+          wrapper,
+          await readGitFileOrNull(cwd, baseRev, `templates/game-shell/${wrapper}`),
+        ] as const,
+    ),
+  );
+  const fromBase = baseTemplates.flatMap(([wrapper, text]) =>
+    text === null ? [] : [{ wrapper, expected: text }],
+  );
+  const expectedWrappers =
+    fromBase.length > 0
+      ? fromBase
+      : await Promise.all(
+          CONTRACT_WRAPPERS.map(async (wrapper) => ({
+            wrapper,
+            expected: await readFile(path.join(fallbackTemplateDir, wrapper), "utf8"),
+          })),
+        );
+  for (const { wrapper, expected } of expectedWrappers) {
     const repoPath = `games/${slug}/${wrapper}`;
-    const [actual, expected] = await Promise.all([
-      readGitFileOrNull(cwd, rev, repoPath),
-      readFile(path.join(templateDir, wrapper), "utf8"),
-    ]);
+    const actual = await readGitFileOrNull(cwd, headRev, repoPath);
     if (actual === null) {
       throw new UsageError(`Missing contract wrapper ${repoPath} at PR head (AGENTS.md rule 3).`);
     }
@@ -204,7 +237,7 @@ async function inspectIssuePrGit(
   ]);
   const changedPaths = nameOut.split("\0").filter((entry) => entry.length > 0);
   validateIssuePrFilePaths(slug, changedPaths);
-  await verifyContractWrappersAtRev(cwd, slug, headSha, templateDir);
+  await verifyContractWrappersAtRev(cwd, slug, headSha, compareBase, templateDir);
 
   const prefix = `games/${slug}/`;
   const diffFiles: DiffFile[] = await Promise.all(
@@ -281,6 +314,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   let headRepo = options.headRepo;
   let authorLogin = options.authorLogin;
   let ownerLogin = options.ownerLogin;
+  let defaultBranch: string | undefined;
 
   if (options.prNumber !== undefined) {
     repo = repo ?? env.GITHUB_REPOSITORY ?? (await client.repoName());
@@ -304,6 +338,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
       const pr = payload.pull_request;
       repo = repo ?? payload.repository?.full_name ?? pr?.base?.repo?.full_name;
       ownerLogin ??= payload.repository?.owner?.login;
+      defaultBranch = payload.repository?.default_branch;
       authorLogin ??= pr?.user?.login;
       if (pr) {
         baseRef ??= pr.base?.ref;
@@ -347,8 +382,9 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
   }
   assertSafeGitRef("base", baseSha);
   assertSafeGitRef("head", headSha);
+  const trustedRef = options.mainRef ?? trustedRefFor(defaultBranch);
   if (eventName?.trim() === "pull_request_target") {
-    await assertBaseCheckout(cwd, baseSha, headSha);
+    await assertTrustedCheckout(cwd, trustedRef);
   }
 
   if (headRef.startsWith("sync/")) {
@@ -364,13 +400,7 @@ export async function checkPrPolicy(options: PrPolicyOptions = {}): Promise<PrPo
         `Sync PRs must be opened by the repository owner (author: ${authorLogin ?? "unknown"}, owner: ${ownerLogin ?? "unknown"}).`,
       );
     }
-    await assertSyncOnlyFromMain(
-      cwd,
-      baseSha,
-      headSha,
-      options.mainRef ?? DEFAULT_MAIN_REF,
-      syncProtectedPrefix(baseRef),
-    );
+    await assertSyncOnlyFromMain(cwd, baseSha, headSha, trustedRef, syncProtectedPrefix(baseRef));
     return { status: "passed", kind: "sync", baseRef, headRef, headSha };
   }
 
