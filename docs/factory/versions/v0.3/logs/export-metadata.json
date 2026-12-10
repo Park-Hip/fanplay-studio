@@ -1,0 +1,27 @@
+{
+  "capturedAt": "2026-12-09T01:20:01.288891+00:00",
+  "threadId": "1e994310-506a-42ce-a76d-98dd81b98f0e",
+  "factoryCommit": "87043d510f3fc8ac7c0ab921c83ca2118c40ba96",
+  "firstMessageAt": "2026-12-08T06:51:26.005000+00:00",
+  "lastMessageAt": "2026-12-08T13:54:15.519000+00:00",
+  "sourceCounts": {
+    "bot/activity": 680,
+    "bot/digest": 24,
+    "bot/text": 331,
+    "user/text": 24
+  },
+  "failedActivities": 15,
+  "export": {
+    "slug": "paper-kite",
+    "threadId": "1e994310-506a-42ce-a76d-98dd81b98f0e",
+    "usageTurns": 25,
+    "spanRecords": 1244,
+    "chatEntries": 1035,
+    "redactions": 1342
+  },
+  "sha256": {
+    "chat.md": "66170b88a3a40232a6dbf2a7aaf473191cc9b682534229def058beca5d7b25e4",
+    "spans.jsonl": "f85e9e1100ad1dcfa94ab80ce0c66d3b83d421d62cecb2c720dded5f5aae132a",
+    "usage.jsonl": "2cc5c65613bf5738ca2075851dd4498e43c0bfa2282bc89be8cc883e4e5547af"
+  }
+}
