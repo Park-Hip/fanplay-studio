@@ -1,12 +1,12 @@
 # Study: kiểm toán độ tin cậy agent sau v0.3
 
 - **Ngày:** 2026-12-09.
-- **Câu hỏi:** Q-001, Q-002, Q-004, Q-005 trong [questions.md](../../questions.md); câu hỏi gốc là "vì sao CI xanh mà Reviewer vẫn bắt được lỗi, và cổng hiện tại tin được tới đâu".
+- **Câu hỏi:** Q-001, Q-002, Q-004, Q-005 trong questions.md; câu hỏi gốc là "vì sao CI xanh mà Reviewer vẫn bắt được lỗi, và cổng hiện tại tin được tới đâu".
 - **Phạm vi:** lần chạy v0.3 (`paper-kite`, issue #89-#92, PR #93-#96) và mã trên `main` tại `87043d5`.
 - **Cách làm:** đọc log MausBot, báo cáo `pnpm factory report`, review và comment trên GitHub, và mã của `tools/factory/`, `.github/`, nhánh `game/paper-kite` (`9862d26`); chỉ đọc, không sửa.
 - **Kết quả:** [findings.md](findings.md) (F-040 đến F-051), mọi phát hiện cấp A.
 
-Dữ liệu thô của lần chạy (log, báo cáo) sẽ vào `docs/factory/versions/v0.3/` khi phân tích v0.3 được viết; đến lúc đó, các con số ở đây là sơ bộ.
+Dữ liệu thô của lần chạy (log, báo cáo) sẽ vào `factory/versions/v0.3/` khi phân tích v0.3 được viết; đến lúc đó, các con số ở đây là sơ bộ.
 
 ## Kết luận ngắn
 

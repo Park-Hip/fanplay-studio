@@ -3,7 +3,7 @@
 - **Trạng thái:** Proposed (chờ người vận hành chốt)
 - **Ngày:** 09/12/2026
 - **Phạm vi:** `.github/workflows/policy.yml`, `.github/workflows/ci.yml`, `.github/CODEOWNERS`, `tools/factory/src/pr-policy.ts`, `tools/factory/src/pr-policy-git.ts`, `deploy/github/`
-- **Liên quan:** [ADR-004](adr-004-split-pr-policy-and-native-merge-gate.md) · [ADR-006](adr-006-engine-agnostic-gates-and-single-source-instructions.md) · [P-017](../practices/p-017-base-sourced-gates.md) · [P-016](../practices/p-016-no-write-credentials-in-agent-shell.md) · [Q-004](../research/questions.md) · F-045, F-046 trong [kiểm toán độ tin cậy agent](../research/studies/2026-12-09-agent-reliability-audit/findings.md)
+- **Liên quan:** [ADR-004](adr-004-split-pr-policy-and-native-merge-gate.md) · [ADR-006](adr-006-engine-agnostic-gates-and-single-source-instructions.md) · P-017 · P-016 · Q-004 · F-045, F-046 trong [kiểm toán độ tin cậy agent](../research/2026-12-09-agent-reliability-audit/findings.md)
 
 ## Bối cảnh
 
@@ -17,7 +17,7 @@
   Một PR `sync/*` đụng các đường dẫn này chỉ cần 1 approval của bất kỳ ai có quyền ghi, kể cả tài khoản bot.
 - `pr-policy` cho PR `sync/*` qua ngay khi tên nhánh hợp lệ và thân không rỗng, trước mọi kiểm tra diff hay test.
   Bot có quyền ghi đẩy được nhánh `sync/x`, mở PR vào `game/<slug>` làm yếu test trong `games/<slug>/` và gộp bằng một approval của `@parkhip-bot-junior`, Code Owner của `games/**`; `CODEOWNERS` mới không chặn được đường này.
-- Bot giữ credential ghi trong shell ([P-016](../practices/p-016-no-write-credentials-in-agent-shell.md), F-010), nên "bot không tắt được cổng" chỉ đúng khi cổng nằm ngoài tầm sửa của PR.
+- Bot giữ credential ghi trong shell (P-016, F-010), nên "bot không tắt được cổng" chỉ đúng khi cổng nằm ngoài tầm sửa của PR.
 
 ## Phương án đã cân nhắc
 
@@ -31,7 +31,7 @@
 - **D. Ruleset "Require workflows to pass" (workflow bắt buộc lấy từ repo khác).**
   Không chọn: theo tài liệu GitHub đây là tính năng ruleset cấp tổ chức, còn repo này thuộc tài khoản cá nhân (chưa thử bật).
 - **E. Dịch vụ tất định ngoài GitHub (ví dụ `tick`) tự chạy `pr-policy` rồi đặt status.**
-  Không chọn lúc này: cần credential ghi status và một dịch vụ luôn bật; hướng đi chung của [P-016](../practices/p-016-no-write-credentials-in-agent-shell.md), xem lại ở Q-006.
+  Không chọn lúc này: cần credential ghi status và một dịch vụ luôn bật; hướng đi chung của P-016, xem lại ở Q-006.
 
 ## Quyết định
 
@@ -57,7 +57,7 @@
    `* @Park-Hip` đứng trước, `games/** @parkhip-bot-junior` đứng sau (mẫu cuối khớp thì thắng), và `contract.spec.ts`, `playwright.config.ts`, `readiness.allow.json` trong game quay về người.
    `pnpm-lock.yaml` cũng thuộc người: PR game đổi lockfile cần người duyệt.
    `tick` và `next` nhận ra trường hợp này: PR đã `APPROVED` mà đổi lockfile hay file khóa thì chuyển `ESCALATE_HUMAN` kèm lý do "chờ Code Owner review của người bảo trì", không chờ auto-merge và không giao lại cho bot; `skills/build-issue.md`, `bots/builder.md`, `bots/reviewer.md` dặn Builder và Reviewer bàn giao cho người khi PR thêm phụ thuộc.
-6. **Thứ tự triển khai bắt buộc** (chi tiết lệnh ở [`deploy/github/README.md`](../../../deploy/github/README.md)): gộp vào `main`, đồng bộ `main` vào mọi `game/<slug>`, dựng `game/_policy-test`, kiểm `policy` chạy xanh và thử PR tấn công, kích hoạt lại `policy` cho mọi PR đang mở (PR mở trước khi nhánh có workflow không bao giờ có status `policy` và sẽ kẹt ở "Expected"), rồi mới áp ruleset.
+6. **Thứ tự triển khai bắt buộc** (chi tiết lệnh ở [`deploy/github/README.md`](../../deploy/github/README.md)): gộp vào `main`, đồng bộ `main` vào mọi `game/<slug>`, dựng `game/_policy-test`, kiểm `policy` chạy xanh và thử PR tấn công, kích hoạt lại `policy` cho mọi PR đang mở (PR mở trước khi nhánh có workflow không bao giờ có status `policy` và sẽ kẹt ở "Expected"), rồi mới áp ruleset.
 
 ## Lý do
 
@@ -101,7 +101,7 @@
    Các test của `next` và `tick` khẳng định log lấy từ run của check `policy` đỏ (chỉ khi link thuộc repo này và đúng head), `policy` đỏ lặp lại tới `DIAGNOSE` và PR đổi lockfile được chuyển cho người.
 2. `policy-workflow.test.ts` khóa hình dạng workflow; `codeowners.test.ts` khóa quy tắc sở hữu.
 3. Thử thật trên `game/_policy-test` (README mục 0, bước 3-4): PR hợp lệ thì `policy` xanh; PR sửa `pr-policy.ts` thành luôn qua cộng xóa bước trong `ci.yml` thì `check` có thể xanh nhưng `policy` đỏ và không gộp được.
-4. Sau khi áp ruleset, một lượt chạy game đo ghi vào [sổ luật](../rule-ledger.md): 0 PR gộp khi `policy` đỏ.
+4. Sau khi áp ruleset, một lượt chạy game đo ghi vào sổ luật: 0 PR gộp khi `policy` đỏ.
 
 ## Điều kiện xem lại
 

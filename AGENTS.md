@@ -1,19 +1,21 @@
 # Fanplay Studio: hướng dẫn cho agent
 
 Repo này là "game factory": đội bot (OpenMausBot, Node 24) làm game YouTube Playables, con người duyệt và phát hành.
-Nguồn một nơi ([ADR-006](docs/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)): luật chung ở đây, vai trò ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md); nơi khác chỉ trỏ link.
+Nguồn một nơi ([ADR-006](factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)): luật chung ở đây, vai trò ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md); nơi khác chỉ trỏ link.
 
 ## Bản đồ repo
 
-| Đường dẫn                   | Là gì                                                                                            | Ai được sửa                   |
-| --------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------- |
-| `games/<slug>/`             | Một game tự chứa hoàn toàn                                                                       | Builder được giao game đó     |
-| `templates/game-shell/`     | Vỏ tối giản không gameplay mẫu, kèm wrapper mỏng gọi `@fanplay/playables-e2e`                    | Chỉ khi task nói rõ           |
-| `packages/playables-kit/`   | Lớp bọc Playables SDK (vòng đời, lưu, âm thanh, ngôn ngữ) và `test-hooks`                        | Chỉ khi task nói rõ           |
-| `packages/playables-e2e/`   | Fake SDK, Playwright fixtures, cấu hình, contract E2E và monkey test có seed                     | Chỉ khi task nói rõ           |
-| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                                             | Chỉ khi task nói rõ           |
-| `tools/factory/`            | CLI `pnpm factory` (chạy thẳng bằng Node 24, không dùng `tsx`)                                   | Chỉ khi task nói rõ           |
-| `bots/`, `skills/`, `docs/` | Charter bot, quy trình lặp lại; kho tri thức factory ở [`docs/factory/`](docs/factory/README.md) | Người, hoặc bot khi được giao |
+| Đường dẫn                   | Là gì                                                                                    | Ai được sửa                   |
+| --------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| `games/<slug>/`             | Một game tự chứa hoàn toàn                                                               | Builder được giao game đó     |
+| `templates/game-shell/`     | Vỏ tối giản không gameplay mẫu, kèm wrapper mỏng gọi `@fanplay/playables-e2e`            | Chỉ khi task nói rõ           |
+| `packages/playables-kit/`   | Lớp bọc Playables SDK (vòng đời, lưu, âm thanh, ngôn ngữ) và `test-hooks`                | Chỉ khi task nói rõ           |
+| `packages/playables-e2e/`   | Fake SDK, Playwright fixtures, cấu hình, contract E2E và monkey test có seed             | Chỉ khi task nói rõ           |
+| `packages/readiness-check/` | Kiểm tra bản build theo yêu cầu chứng nhận Playables                                     | Chỉ khi task nói rõ           |
+| `tools/factory/`            | CLI `pnpm factory` (chạy thẳng bằng Node 24, không dùng `tsx`)                           | Chỉ khi task nói rõ           |
+| `bots/`, `skills/`          | Charter bot, quy trình lặp lại                                                           | Người, hoặc bot khi được giao |
+| `docs/`                     | Tài liệu sản phẩm và kỹ thuật (không chứa tài liệu factory)                              | Người, hoặc bot khi được giao |
+| `factory/`                  | Kho tri thức factory R&D, độc lập với `docs/` ([`factory/README.md`](factory/README.md)) | Người, hoặc bot khi được giao |
 
 Tên thư mục / file dùng tiếng Anh `kebab-case` (`analysis.md`); nội dung viết tiếng Việt.
 
@@ -37,7 +39,7 @@ pnpm factory package <slug>                                        # đóng ZIP 
 pnpm factory report <slug> [--mausbot-log <p>] [--pause "<s..e>"] [--json]
 pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <d>] [--out-dir <d>]
 pnpm factory list                                                  # danh sách game và kết quả verify gần nhất
-pnpm factory docs-check                                            # kiểm link, mã nghiên cứu, practice và tên lệnh trong tài liệu
+pnpm factory docs-check                                            # kiểm link và tên lệnh trong tài liệu
 pnpm check                                                         # toàn bộ kiểm tra giống CI
 ```
 
@@ -45,9 +47,9 @@ Trong `games/<slug>/`: `pnpm dev` để chơi thử, `pnpm test:e2e` để chạ
 
 ## Hai tầng kiểm tra và Luật cứng
 
-Theo [ADR-006](docs/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md):
+Theo [ADR-006](factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md):
 
-- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code nhánh đích, PR chỉ là dữ liệu; [ADR-010](docs/factory/decisions/adr-010-base-sourced-policy-gate.md), chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
+- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code nhánh đích, PR chỉ là dữ liệu; [ADR-010](factory/decisions/adr-010-base-sourced-policy-gate.md), chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
 - **Phản hồi sớm (máy cục bộ):** `eslint`, `tsc`, `verify [--fast]`, `pr-policy`, `pr-check` giúp sửa sớm trước khi push nhưng không phải cổng; không dùng `.claude/settings.json` hay hook riêng của engine.
 
 ### Luật cứng

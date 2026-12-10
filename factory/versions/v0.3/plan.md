@@ -2,7 +2,7 @@
 
 > Kế hoạch · viết 06/12/2026
 > Cơ sở: [phân tích Color Slide](../v0.2/analysis.md) · [bộ ADR](../../decisions/README.md) · [kế hoạch v0.2](../v0.2/plan.md)
-> Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../product/).
+> Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../docs/product/).
 > Trạng thái: đã hoàn tất Đợt 1–5 (`V03-1` đến `V03-12`, 12/12 issue kỹ thuật đã gộp vào `main`, đã kiểm chứng 6/6 kịch bản Ruleset `game/*`, đã đồng bộ VPS cố định và bật `fanplay-tick.timer` 60 giây); Đợt 6 (`V03-13` / #69) đã chốt game đo `paper-kite` và nhãn `factory-v0.3`, chờ giao cho Chief; lượt này không ghi % hạn mức gói (xem mục 6).
 
 **Xóa bớt mã tự viết, dựa vào tính năng sẵn có của GitHub và Playwright, bỏ kiểm lặp trên VPS cố định, và đưa LLM ra khỏi đường chuyển trạng thái cơ học.**
@@ -22,7 +22,7 @@
 ## 1. Giả thuyết, 4 KPI chính và chỉ số chẩn đoán
 
 v0.3 chuyển sang bộ KPI của [ADR-007](../../decisions/adr-007-factory-kpis.md): đo trực tiếp công người, thời gian, chất lượng playtest và chi phí theo token/hạn mức; hạ tỉ trọng chi phí Chief (`H3`) xuống nhóm chẩn đoán.
-Các con số của v0.2 ở hai bảng dưới lấy từ [phân tích v0.2](../v0.2/analysis.md) (ghi rõ số ước tính); baseline chính thức của v0.1 và v0.2 sẽ được tính lại bằng `pnpm factory report` ngay sau `V03-1`, rồi ghi vào [metrics.md](../../metrics.md) để đóng v0.2.
+Các con số của v0.2 ở hai bảng dưới lấy từ [phân tích v0.2](../v0.2/analysis.md) (ghi rõ số ước tính); baseline chính thức của v0.1 và v0.2 sẽ được tính lại bằng `pnpm factory report` ngay sau `V03-1`, rồi ghi vào metrics.md để đóng v0.2.
 
 **Biến kiểm soát của lần chạy đo v0.3:** giữ cố định máy VPS, giữ nguyên 3 model của v0.2, và giữ nhịp khoảng 4 issue mỗi game ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md)) để không trộn nhân quả khi đo tác động của công cụ và kiến trúc mới.
 
@@ -92,7 +92,7 @@ Nhãn trên GitHub: `factory:v0.3` cho cả phiên bản; `priority:p0`, `priori
   - `report-timeline.ts` hợp nhất turn windows từ `usage.jsonl`, không trừ khoảng kẹt như giờ nghỉ; hỗ trợ ghi nhận khoảng người chủ động dừng.
   - `report-github.ts` lọc theo nhánh game thay vì đọc toàn bộ lịch sử repo; tính thêm độ trễ bàn giao `p50`/`p95` và đếm lần admin bypass trên PR issue.
   - Thêm lệnh `pnpm factory export-log <slug>` xuất gói log đã lọc và che IP, token, đường dẫn máy.
-  - **Cổng qua đợt:** chạy lại `pnpm factory report` trên log v0.1 và v0.2, cập nhật [report-color-slide.md](../v0.2/report-color-slide.md), [metrics.md](../../metrics.md) và [rule-ledger.md](../../rule-ledger.md), rồi đóng phiên bản v0.2 trước khi sang Đợt 2.
+  - **Cổng qua đợt:** chạy lại `pnpm factory report` trên log v0.1 và v0.2, cập nhật [report-color-slide.md](../v0.2/report-color-slide.md), metrics.md và rule-ledger.md, rồi đóng phiên bản v0.2 trước khi sang Đợt 2.
 - **V03-2 (Bẫy vận hành P0):**
   - `game.evidence()` lưu PNG qua `testInfo.outputPath()` rồi gọi `testInfo.attach(name, { path })`; bổ sung `game.drag()`.
   - Bỏ `pnpm build &&` khỏi `webServer.command` trong `playwright.config.ts`; mỗi lượt `verify` và CI chạy đúng một lần `vite build`.

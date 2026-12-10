@@ -1,20 +1,20 @@
 # Quyết định kiến trúc (ADR)
 
 > Bộ ADR của factory R&D: đội bot, công cụ, quy trình và các gói mà game của factory dùng.
-> Factory độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../product/).
+> Factory độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../docs/product/).
 > ADR-001 đến ADR-009 được người vận hành chốt ngày 06/12/2026, sau [Phân tích v0.2](../versions/v0.2/analysis.md); bằng chứng chi tiết nằm ở phân tích đó.
-> Tổng quan repo hiện tại: [architecture.md](../../engineering/architecture.md).
-> ADR là bước "quyết" trong vòng học của factory ([bản đồ](../README.md)): ADR mới trích practice (`P-NNN`) và phát hiện (`F-NNN`) làm căn cứ.
+> Tổng quan repo hiện tại: [architecture.md](../../docs/engineering/architecture.md).
+> ADR là bước "quyết" trong vòng học của factory ([bản đồ](../README.md)): các ADR cũ trích mã practice (`P-NNN`), phát hiện (`F-NNN`) và câu hỏi (`Q-NNN`) của lớp tri thức đã gỡ ngày 2026-12-10.
 
 ## 1. Năm tầng của factory
 
-Năm tầng là cách chia lúc chốt các ADR dưới đây, giữ để đọc ADR; từ 2026-12-09 factory được chia theo 11 [thành phần](../components/README.md).
+Năm tầng là cách chia lúc chốt các ADR dưới đây, giữ để đọc ADR.
 
 1. **Runtime và monorepo:** `packages/playables-kit`, `packages/readiness-check`, `eslint.config.js`, `games/<slug>/` ([ADR-001](adr-001-monorepo-phaser-playables-kit.md), [ADR-009](adr-009-issue-size-and-file-line-limit.md)).
 2. **Vỏ game và contract kiểm thử:** `templates/`, `@fanplay/playables-e2e` ([ADR-002](adr-002-minimal-game-shell-and-shared-e2e-contract.md)).
 3. **Build, kiểm chứng và phát hành:** `verify`, CI, `preview`, `package` ([ADR-003](adr-003-build-once-and-evidence-review.md)).
 4. **Cổng PR và công cụ:** `pr-policy`, Ruleset, `CODEOWNERS`, `tools/factory/` ([ADR-004](adr-004-split-pr-policy-and-native-merge-gate.md), [ADR-008](adr-008-simplify-factory-tooling.md)).
-5. **Điều phối, hướng dẫn và đo lường:** `tick`, `bots/`, `skills/`, `metrics.md` ([ADR-005](adr-005-deterministic-state-coordinator.md), [ADR-006](adr-006-engine-agnostic-gates-and-single-source-instructions.md), [ADR-007](adr-007-factory-kpis.md)).
+5. **Điều phối, hướng dẫn và đo lường:** `tick`, `bots/`, `skills/`, `pnpm factory report` ([ADR-005](adr-005-deterministic-state-coordinator.md), [ADR-006](adr-006-engine-agnostic-gates-and-single-source-instructions.md), [ADR-007](adr-007-factory-kpis.md)).
 
 ## 2. Danh mục ADR
 

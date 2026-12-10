@@ -96,4 +96,4 @@ Cấp bằng chứng: A.
 Qua v0.1 và v0.2, mọi luật chỉ có lời dặn hoặc cổng mềm ngoài CI đều bị vượt ít nhất một lần (ví dụ gộp tay PR #54 trước verdict ở v0.2).
 Nguồn: S-021.
 Cấp bằng chứng: A.
-Ý nghĩa: practice chỉ được coi là áp dụng khi phần luật của nó có cổng; xem [sổ luật](../../../rule-ledger.md).
+Ý nghĩa: practice chỉ được coi là áp dụng khi phần luật của nó có cổng; xem sổ luật.

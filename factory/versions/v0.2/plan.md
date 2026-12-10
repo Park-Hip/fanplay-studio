@@ -14,12 +14,12 @@
 | Nơi chạy    | VPS Ubuntu 24.04, 4 vCPU, 8 GB                                            | VPS 2 vCPU; CPU steal tới 73,8%, `verify` chậm 4-5 lần                         |
 | Đội bot     | Chief, Builder, Reviewer; Reviewer thêm vai chẩn đoán                     | Như kế hoạch; Reviewer dùng tài khoản GitHub riêng `parkhip-bot-junior`        |
 | Công cụ mới | Cổng chống xoá test, `factory next`, `factory report`, thời gian tất định | Vào `main` 04/12 trước khi chạy; thêm 4 PR sửa công cụ trong lúc chạy (mục 4)  |
-| Chỉ số      | 9 chỉ số, đo như Tap Dot ([định nghĩa](../../metrics.md))                 | Một phần đo được từ GitHub; phần còn lại chờ log chat và chi phí               |
+| Chỉ số      | 9 chỉ số, đo như Tap Dot (định nghĩa)                                     | Một phần đo được từ GitHub; phần còn lại chờ log chat và chi phí               |
 
 ## 1. Giả thuyết và chỉ số
 
 Giả thuyết rút từ bảng tóm tắt của [phân tích Tap Dot](../v0.1/analysis.md); không thêm giả thuyết mới sau khi đã thấy kết quả.
-Cột "Sơ bộ" lấy từ [báo cáo GitHub](report-color-slide.md) và [sự cố](logs/incidents.md); số chính thức ghi vào [bảng chỉ số](../../metrics.md) khi phân tích xong.
+Cột "Sơ bộ" lấy từ [báo cáo GitHub](report-color-slide.md) và [sự cố](logs/incidents.md); số chính thức ghi vào bảng chỉ số khi phân tích xong.
 Mã S1-S13 trong file này là sự cố của Color Slide, không phải của Tap Dot.
 
 | #   | Thay đổi                                                     | Issue       | Chỉ số                                  | v0.1             | Đích         | Sơ bộ 06/12                                                      |

@@ -42,7 +42,7 @@ Mọi con số ngưỡng trong phần "Áp dụng" là đề xuất ban đầu, 
 
 Áp dụng:
 
-- Giám khảo dùng họ model khác Builder; repo đã gợi ý Reviewer dùng engine khác Builder [ĐKC, `docs/factory/runbooks/mausbot-setup.md`].
+- Giám khảo dùng họ model khác Builder; repo đã gợi ý Reviewer dùng engine khác Builder [ĐKC, `factory/runbooks/mausbot-setup.md`].
 - Chấm theo từng tiêu chí nghiệm thu trong `BRIEF.md`, khớp cách góp ý theo từng yêu cầu của A2Z GameSpec-Bench (đã biết) [CKC].
 - Lập tập hiệu chuẩn khoảng 30 cặp ảnh chụp và video game đã có người Việt chấm; chỉ tin giám khảo khi đồng thuận từ 85% trở lên [CKC].
 - Người chấm lại ngẫu nhiên 1 trên 5 verdict của giám khảo để theo dõi độ lệch [CKC].

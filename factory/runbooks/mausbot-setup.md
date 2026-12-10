@@ -1,7 +1,7 @@
 # Dựng đội bot trên MausBot
 
 Hướng dẫn này dùng cho cả máy cá nhân (chạy thử) và VPS.
-Cài đặt máy chủ và systemd timer trên VPS xem [`deploy/vps/README.md`](../../../deploy/vps/README.md); kiến trúc v0.3 xem [`docs/factory/decisions/README.md`](../decisions/README.md) và [`docs/factory/versions/v0.3/plan.md`](../versions/v0.3/plan.md).
+Cài đặt máy chủ và systemd timer trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); kiến trúc v0.3 xem [`factory/decisions/README.md`](../decisions/README.md) và [`factory/versions/v0.3/plan.md`](../versions/v0.3/plan.md).
 
 MausBot (`openmausbot 0.1.195`) là ứng dụng chat mã nguồn mở (Apache 2.0) chạy trên các CLI agent cài sẵn (Claude Code, Codex, Command Code).
 Tài liệu chính thức: <https://docs.openmausbot.com/docs>.
@@ -12,7 +12,7 @@ Tài liệu chính thức: <https://docs.openmausbot.com/docs>.
 - Đã đăng nhập các agent CLI: `claude`, `codex login` và `cmd login` (bật thêm `cmd config set --scope user image-vision enabled`).
 - Tách hai tài khoản GitHub quyền Write (không Admin):
   - `parkhip-bot`: dùng cho Chief và Builder.
-  - `parkhip-bot-junior`: dùng riêng cho Reviewer (Code Owner của `games/**` trong [`.github/CODEOWNERS`](../../../.github/CODEOWNERS)).
+  - `parkhip-bot-junior`: dùng riêng cho Reviewer (Code Owner của `games/**` trong [`.github/CODEOWNERS`](../../.github/CODEOWNERS)).
 
 ## 2. Tạo ba worktree
 
@@ -52,7 +52,7 @@ Có thể dùng `openmausbot team apply` để nạp thẳng charter từ đĩa 
 | Builder  | Command Code (`commandCodeAgent`) | `deepseek/deepseek-v4.1-flash` | Khối `Instructions` trong `bots/builder.md`  | `<cha của repo>/fanplay-worktrees/builder` |
 | Reviewer | Codex (`codex`)                   | `gpt-6.1-terra`                | Khối `Instructions` trong `bots/reviewer.md` | `<cha của repo>/fanplay-worktrees/review`  |
 
-Thiết lập bắt buộc cho cả 3 bot trên VPS Ubuntu 24.04 (chi tiết lệnh ở [`deploy/vps/README.md`](../../../deploy/vps/README.md) mục 5):
+Thiết lập bắt buộc cho cả 3 bot trên VPS Ubuntu 24.04 (chi tiết lệnh ở [`deploy/vps/README.md`](../../deploy/vps/README.md) mục 5):
 
 - `computer: off`, `approval: full`.
 - Ghim rõ model Builder: `openmausbot set-model Builder --model commandCode/deepseek/deepseek-v4.1-flash`.
@@ -61,8 +61,8 @@ Thiết lập bắt buộc cho cả 3 bot trên VPS Ubuntu 24.04 (chi tiết l�
 ## 4. Group `"Factory"` và điều phối `pnpm factory tick`
 
 1. Tạo group tên `Factory` gồm Chief, Builder, Reviewer; đặt Chief làm Chief of Staff.
-2. Dán khối luật chung trong [`bots/README.md`](../../../bots/README.md) (mục `Nhóm chat "Factory"`) vào instructions của group.
-3. Ở v0.3, các bước giữa Builder và Reviewer không đi qua `coordinate_bots` của Chief nữa mà do dịch vụ `pnpm factory tick` (systemd timer 60 giây, xem [`skills/wait-ci.md`](../../../skills/wait-ci.md) và [`deploy/vps/README.md`](../../../deploy/vps/README.md) mục 6) gửi trực tiếp qua HTTP API loopback `http://127.0.0.1:8799`.
+2. Dán khối luật chung trong [`bots/README.md`](../../bots/README.md) (mục `Nhóm chat "Factory"`) vào instructions của group.
+3. Ở v0.3, các bước giữa Builder và Reviewer không đi qua `coordinate_bots` của Chief nữa mà do dịch vụ `pnpm factory tick` (systemd timer 60 giây, xem [`skills/wait-ci.md`](../../skills/wait-ci.md) và [`deploy/vps/README.md`](../../deploy/vps/README.md) mục 6) gửi trực tiếp qua HTTP API loopback `http://127.0.0.1:8799`.
 4. Mỗi luồng (thread) của một game trong group `Factory` bắt buộc đặt tiêu đề mở đầu bằng `[<slug>] <Tên game>` để `tick` tự gắn kết đúng `threadId`.
 
 ## 5. Biến môi trường và GitHub Ruleset
@@ -79,7 +79,7 @@ Thiết lập bắt buộc cho cả 3 bot trên VPS Ubuntu 24.04 (chi tiết l�
 | `FACTORY_PREVIEW_DIR`      | _(tùy chọn)_            | Thư mục trang chơi thử tĩnh cho `pnpm factory preview`                            |
 | `FACTORY_PREVIEW_URL`      | _(tùy chọn)_            | URL gốc của trang chơi thử                                                        |
 
-Cấu hình `allow_auto_merge` và GitHub Ruleset `Fanplay game CI` trên `game/*` xem [`deploy/github/README.md`](../../../deploy/github/README.md).
+Cấu hình `allow_auto_merge` và GitHub Ruleset `Fanplay game CI` trên `game/*` xem [`deploy/github/README.md`](../../deploy/github/README.md).
 
 ## 6. Giao game đầu tiên và đồng bộ khi sửa luật
 

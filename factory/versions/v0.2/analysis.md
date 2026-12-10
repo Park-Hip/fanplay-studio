@@ -2,7 +2,7 @@
 
 > Phân tích · v0.2 · viết 06/12/2026 từ [logs](logs/README.md), mã nguồn repo, GitHub Rulesets và đối chiếu nguồn ngoài qua TinyFish (đã cập nhật sau vòng phản biện kỹ thuật).
 > Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong `docs/product/`; phân tích này chỉ đánh giá factory theo câu hỏi nghiên cứu của chính nó, không theo tiêu chí của cổng nào.
-> Trạng thái: **đã chốt quyết định ngày 06/12/2026** (mục 3 và [bộ ADR](../../decisions/README.md)); để đóng v0.2 còn sửa công cụ đo (nhóm P0), sinh lại [báo cáo](report-color-slide.md), rồi cập nhật [metrics.md](../../metrics.md), [rule-ledger.md](../../rule-ledger.md) và lập `v0.3/plan.md`.
+> Trạng thái: **đã chốt quyết định ngày 06/12/2026** (mục 3 và [bộ ADR](../../decisions/README.md)); để đóng v0.2 còn sửa công cụ đo (nhóm P0), sinh lại [báo cáo](report-color-slide.md), rồi cập nhật metrics.md, rule-ledger.md và lập `v0.3/plan.md`.
 > Chốt 06/12/2026: người vận hành chọn phương án **C** cho `D1`-`D5`, `D7` và [phản biện chung ở mục 4](#4-phản-biện-chung-06122026), trừ `D6` (VPS là cố định) và ý thử bộ khung theo thể loại ở `D7-C`; các câu hỏi ở mục 4.2 để ngỏ cho v0.4.
 
 **Lần chạy `color-slide` không quan sát thấy lỗi flaky (0 issue phát sinh, 9/9 CI xanh)** và hoàn thành trọn vòng vào `main` với chi phí **ước tính `~$4.06`** theo giả định quy đổi giá `luna` cho Builder _(chưa có `costUsd` xác nhận từ engine Builder; thấp hơn mức `$8.45` ở v0.1)_.
@@ -21,7 +21,7 @@
 
 ### Đối chiếu 9 mục tiêu v0.2 (H1–H9) và điều chỉnh KPI cho v0.3
 
-| Chỉ số ([metrics.md](../../metrics.md)) | v0.1 → Đích v0.2  | Quan sát ở v0.2 (`color-slide`)             | Ghi chú đánh giá                                                |
+| Chỉ số (metrics.md)                     | v0.1 → Đích v0.2  | Quan sát ở v0.2 (`color-slide`)             | Ghi chú đánh giá                                                |
 | --------------------------------------- | ----------------- | ------------------------------------------- | --------------------------------------------------------------- |
 | H1. Issue phát sinh vì test chập chờn   | `2` → `0`         | **0** (9/9 CI xanh)                         | Không thấy flaky ở lần chạy này (`n = 1` game)                  |
 | H2. Test bị xoá/làm yếu lọt qua công cụ | `1` → `0`         | **0 lần xảy ra**                            | Chưa bị thử thách thật; kiểm toán lộ 4 khe hở R3/R8             |
@@ -48,12 +48,12 @@
 
 ## 3. Các quyết định cho v0.3 (đã chốt 06/12/2026)
 
-Mỗi quyết định dưới đây tóm gọn bối cảnh và các phương án, trỏ thẳng sang ADR tương ứng trong [docs/factory/decisions/](../../decisions/README.md).
+Mỗi quyết định dưới đây tóm gọn bối cảnh và các phương án, trỏ thẳng sang ADR tương ứng trong [factory/decisions/](../../decisions/README.md).
 Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết định.
 
 ### D1. Build 1 lần, kiểm chứng trên CI và vai Reviewer ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md))
 
-**Bối cảnh:** Reviewer mất `22,4p` chạy lại full `verify` 5 lần và Chief mất `5,7p` verify lúc ship, nhưng rebuild cục bộ bằng `sourceHash` ([hash.ts:41](../../../../tools/factory/src/hash.ts#L41)) lại bỏ qua `playables-kit`, `pnpm-lock.yaml` và toolchain. Mặt khác, nếu Reviewer chỉ nhìn ảnh tĩnh CI thì không kiểm được cảm giác kéo thả, hitbox, soft-lock hay trạng thái ngoài kịch bản Builder viết (như S7) ([B2](#b2-31-lượt-full-e2e-trùng-lặp-double-vite-build-và-chuỗi-artifact-chưa-dựa-trên-ci), [B3](#b3-lỗi-3-dòng-trong-gameevidence-ẩn-ảnh-panel-và-đẻ-nhánh-rác)).
+**Bối cảnh:** Reviewer mất `22,4p` chạy lại full `verify` 5 lần và Chief mất `5,7p` verify lúc ship, nhưng rebuild cục bộ bằng `sourceHash` ([hash.ts:41](../../../tools/factory/src/hash.ts#L41)) lại bỏ qua `playables-kit`, `pnpm-lock.yaml` và toolchain. Mặt khác, nếu Reviewer chỉ nhìn ảnh tĩnh CI thì không kiểm được cảm giác kéo thả, hitbox, soft-lock hay trạng thái ngoài kịch bản Builder viết (như S7) ([B2](#b2-31-lượt-full-e2e-trùng-lặp-double-vite-build-và-chuỗi-artifact-chưa-dựa-trên-ci), [B3](#b3-lỗi-3-dòng-trong-gameevidence-ẩn-ảnh-panel-và-đẻ-nhánh-rác)).
 
 - **A (Đề xuất ban đầu):** **CI build 1 lần → chạy readiness + E2E trên chính `dist/` đó → lưu artifact (`dist/` + ảnh evidence + manifest ghi commit test thật, run/attempt, digest).** Reviewer tải đúng `dist/` đó để **chơi khám phá ngắn (~1–2p)** trên 3 khung (chỉ chạy lại full E2E khi `DIAGNOSE`); `preview`/`package` tiêu thụ đúng artifact đã duyệt và xác minh digest _(phân biệt rõ PR head, synthetic merge commit và squash commit trên `game/<slug>`)_.
 - **B (Thay thế):** Giữ Reviewer tự chạy full E2E cục bộ mọi PR; chỉ bỏ double `vite build` và chuyển `preview`/`package` sang dùng artifact CI. _An toàn tối đa nhưng vẫn tốn ~22p/game trên VPS._
@@ -62,13 +62,13 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
     PR merge ref, squash commit và commit trên `main` có cùng đầu vào thì dùng chung artifact, nên không cần thêm lượt CI sau squash, và thay luôn `hashSources`.
   - Thay "Reviewer chơi khám phá 1-2 phút" bằng monkey test tất định trong CI (input ngẫu nhiên có seed trên 3 khung, kiểm lỗi console và bất biến do game khai báo) cộng Reviewer xem ảnh evidence và diff; cảm giác chơi để người playtest và tính vào KPI lỗi lọt.
   - Thêm `verify --fast` (1 khung, spec liên quan) cho vòng lặp Builder, nơi chiếm 16/22 lượt E2E trên VPS; full verify chạy 1 lần trước khi push.
-  - Vì `distHash` ở [verified-build.ts](../../../../tools/factory/src/verified-build.ts#L37) đã khóa `package`/`preview` vào đúng `dist/` từng PASS, chuỗi release artifact để v0.4; v0.3 chỉ bỏ build đúp và bỏ full verify của Reviewer.
+  - Vì `distHash` ở [verified-build.ts](../../../tools/factory/src/verified-build.ts#L37) đã khóa `package`/`preview` vào đúng `dist/` từng PASS, chuỗi release artifact để v0.4; v0.3 chỉ bỏ build đúp và bỏ full verify của Reviewer.
 
 **Đã chốt 06/12/2026:** phương án C ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)).
 
 ### D2. Đưa `pr-policy` vào CI và cổng merge gốc của GitHub ([ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md))
 
-**Bối cảnh:** Đưa nguyên `pr-check` vào job `check` của `ci.yml` sẽ gây **phụ thuộc vòng** vì [game-pr.ts:171](../../../../tools/factory/src/game-pr.ts#L171) gọi `checkGameCi` đòi chính job `check` đã `SUCCESS`. Ngoài ra, chuyển Reviewer sang `gh pr review --approve` phải cập nhật đồng thời `next` và `merge-pr` (hiện đọc comment `VERDICT:`) và ràng buộc đúng danh tính Reviewer (`parkhip-bot-junior`), chứ một approval bất kỳ chưa đủ ([B5](#b5-bẫy-cli-pr-body-vòng-kẹt-nextpr-check-và-rework-false), [B6](#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)).
+**Bối cảnh:** Đưa nguyên `pr-check` vào job `check` của `ci.yml` sẽ gây **phụ thuộc vòng** vì [game-pr.ts:171](../../../tools/factory/src/game-pr.ts#L171) gọi `checkGameCi` đòi chính job `check` đã `SUCCESS`. Ngoài ra, chuyển Reviewer sang `gh pr review --approve` phải cập nhật đồng thời `next` và `merge-pr` (hiện đọc comment `VERDICT:`) và ràng buộc đúng danh tính Reviewer (`parkhip-bot-junior`), chứ một approval bất kỳ chưa đủ ([B5](#b5-bẫy-cli-pr-body-vòng-kẹt-nextpr-check-và-rework-false), [B6](#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)).
 
 - **A (Đề xuất ban đầu):** Tách thành 2 cổng rõ trách nhiệm: (1) **`pr-policy`** chạy trong CI `check` (phạm vi file, contract, test-gate, `readiness.allow.json`, metadata PR); (2) **`merge-gate`** (chính sách đạt + CI xanh + native review approve từ đúng `FACTORY_REVIEWER_LOGIN` trên SHA hiện tại, khóa bằng Ruleset `game/*` + `CODEOWNERS`/`required_reviewers`, kèm kiểm thử các ca cấu hình). _Lưu ý: vì Ruleset `game/*` có `bypass_actors: []`, cần quyết định rõ cơ chế duyệt PR `sync/* → game/*` (Reviewer approve hay admin bypass)._
 - **B (Thay thế):** Giữ comment `VERDICT:` và cổng CLI mềm, chỉ tách `pr-policy` đưa vào CI và thêm `--allow-merged` cho `pr-check`. _Chặn được PR hỏng body/xóa test trên CI, nhưng vẫn còn đường gộp tay trước verdict._
@@ -117,7 +117,7 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
 - **B (Thay thế):** Trước mắt chỉ sửa 3 mâu thuẫn gây lỗi trực tiếp (`templates/game-phaser/AGENTS.md`, `BRIEF.md`, `build-issue.md`).
 - **C (Phản biện 06/12):** giữ A, sửa 2 điểm.
   - Git hook không phải cổng vì agent bỏ qua được bằng `--no-verify`; phân 2 tầng: phản hồi sớm (ESLint, `verify`, hook ở máy) và cổng (chỉ CI required check và ruleset trên server).
-  - Bỏ câu "Làm theo charter của bạn và AGENTS.md" trong intro của [next-dispatch.ts](../../../../tools/factory/src/next-dispatch.ts#L68), và đo trước/sau bằng `promptBytes.stable` đã có trong `usage.jsonl`.
+  - Bỏ câu "Làm theo charter của bạn và AGENTS.md" trong intro của [next-dispatch.ts](../../../tools/factory/src/next-dispatch.ts#L68), và đo trước/sau bằng `promptBytes.stable` đã có trong `usage.jsonl`.
 
 **Đã chốt 06/12/2026:** phương án C ([ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
 
@@ -184,9 +184,9 @@ Hướng chung: ưu tiên xóa bớt và dựa vào tính năng sẵn có (GitHu
 - **Chi phí đo bằng đại lượng quy đổi:** `usage.jsonl` ghi `"billing": "subscription"`, nên ràng buộc thật là hạn mức gói, mà cả v0.1 và v0.2 đều không ghi lại.
   `~$4.06` dùng giá `luna` cho DeepSeek, tức là tùy ý; nên báo token (chưa cache, đã cache, output) làm số chính, USD là khoảng, và ghi hạn mức trước/sau mỗi lần chạy.
 - **Số sửa tay chưa tái tạo được bằng công cụ:** `$4.06`, `58,2%` và `301,1p` không do `pnpm factory report` sinh ra, trái luật 1 của [vòng lặp phiên bản](../README.md), nên sửa B9 phải là P0 và làm trước khi chốt phân tích.
-- **H7 lệch định nghĩa:** theo [metrics.md](../../metrics.md), H7 là `342,7p`, còn bảng ở mục 1 ghi `509,3p`/`301,1p`.
+- **H7 lệch định nghĩa:** theo metrics.md, H7 là `342,7p`, còn bảng ở mục 1 ghi `509,3p`/`301,1p`.
   Định nghĩa hiện tại trừ nhầm 2 khoảng kẹt S5, S9 như giờ nghỉ, nên cần sửa định nghĩa và tính lại v0.1 thay vì dùng một con số khác định nghĩa.
-- **Mức "gãy chuỗi bằng chứng" bị thổi phồng:** [verified-build.ts](../../../../tools/factory/src/verified-build.ts#L37) đã khóa `package`/`preview` vào đúng `dist/` từng PASS qua `distHash`.
+- **Mức "gãy chuỗi bằng chứng" bị thổi phồng:** [verified-build.ts](../../../tools/factory/src/verified-build.ts#L37) đã khóa `package`/`preview` vào đúng `dist/` từng PASS qua `distHash`.
   Vấn đề thật là kiểm lặp tốn thời gian và bằng chứng chuẩn (CI) không phải thứ được phát hành, không phải phát hành bundle chưa kiểm.
 - **Phình mã không tự là bằng chứng xấu:** câu hỏi đúng là module nào đã có ích trong lần chạy thật; `quarantine-*` (khoảng 700 dòng và một workflow) dùng 0 lần.
 - **Phương án B ở mục 3 thường là phương án rơm** ("an toàn nhưng chậm"), thiếu phương án đơn giản hóa triệt để và phương án hoãn; các mục C bù phần này.
@@ -248,42 +248,42 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
 
 - **Bằng chứng:** `spans.jsonl` ghi Builder gọi `pnpm factory verify` 18 lần (2 fail nhanh 14s ở lint, **16 lần** chạy E2E), CI **9 lần**, Reviewer **5 lần** (`22,4p`), Chief ship **1 lần** (`5,7p`) → tổng **31 lượt full E2E**.
 - **Nguyên nhân:**
-  1. [playwright.config.ts](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/playwright.config.ts#L36) đặt `webServer.command: "pnpm build && pnpm exec vite preview ..."`, build đúp sau [verify.ts](../../../../tools/factory/src/verify.ts#L47) và [ci.yml](../../../../.github/workflows/ci.yml#L46), ghi đè `dist/` sau khi `readiness` đã kiểm.
-  2. [templates/game-phaser/AGENTS.md](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/AGENTS.md#L28-L30) dặn `verify → xem ảnh → commit`, ngược [skills/build-issue.md](../../../../skills/build-issue.md#L33-L40) và [pr-body.ts](../../../../tools/factory/src/pr-body.ts#L97) (`commit → verify`), làm Builder tự tạo chuẩn `"2 PASS liên tiếp"` (`chat.md:770`, thêm `243,6s`).
-  3. [hash.ts](../../../../tools/factory/src/hash.ts#L41) chỉ băm thư mục game (`games/<slug>/`), bỏ qua `packages/playables-kit`, `pnpm-lock.yaml` và toolchain; [verified-build.ts](../../../../tools/factory/src/verified-build.ts#L12-L43) buộc `.factory/verify-report.json` cục bộ, khiến Chief phải chạy lại `5,7p` E2E lúc ship.
-  4. [skills/review-pr.md](../../../../skills/review-pr.md#L36-L44) bắt Reviewer chạy lại toàn bộ `verify` cục bộ thay vì dùng bằng chứng của CI.
+  1. [playwright.config.ts](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/playwright.config.ts#L36) đặt `webServer.command: "pnpm build && pnpm exec vite preview ..."`, build đúp sau [verify.ts](../../../tools/factory/src/verify.ts#L47) và [ci.yml](../../../.github/workflows/ci.yml#L46), ghi đè `dist/` sau khi `readiness` đã kiểm.
+  2. [templates/game-phaser/AGENTS.md](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/AGENTS.md#L28-L30) dặn `verify → xem ảnh → commit`, ngược [skills/build-issue.md](../../../skills/build-issue.md#L33-L40) và [pr-body.ts](../../../tools/factory/src/pr-body.ts#L97) (`commit → verify`), làm Builder tự tạo chuẩn `"2 PASS liên tiếp"` (`chat.md:770`, thêm `243,6s`).
+  3. [hash.ts](../../../tools/factory/src/hash.ts#L41) chỉ băm thư mục game (`games/<slug>/`), bỏ qua `packages/playables-kit`, `pnpm-lock.yaml` và toolchain; [verified-build.ts](../../../tools/factory/src/verified-build.ts#L12-L43) buộc `.factory/verify-report.json` cục bộ, khiến Chief phải chạy lại `5,7p` E2E lúc ship.
+  4. [skills/review-pr.md](../../../skills/review-pr.md#L36-L44) bắt Reviewer chạy lại toàn bộ `verify` cục bộ thay vì dùng bằng chứng của CI.
 - **Hướng xử lý:** [D1](#d1-build-1-lần-kiểm-chứng-trên-ci-và-vai-reviewer-adr-003), [ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md).
 
 #### B3. Lỗi 3 dòng trong `game.evidence()` ẩn ảnh panel và đẻ nhánh rác
 
 - **Bằng chứng:** S12 (`chat.md:1508, 1583–1774`): trên PR #50, Reviewer không thấy ảnh panel trong `test-results/` → `BLOCKED` → `ESCALATE_HUMAN`; Builder mất `9,7p` (`3,0M` token, 65 tool call) giải nén HTML report và đẩy nhánh rác `origin/evidence/color-slide-43-panels` (9 PNG, `3,73 MB`). Gây tìm kiếm lỗi trên PR #46 (`first-screen.png`), ép commit đảo thứ tự test + verify `281s` trên PR #54 (`chat.md:2105`), và mở 11 file băm trên PR #55 (`chat.md:2561–2581`).
-- **Nguyên nhân:** [templates/game-phaser/e2e/fixtures.ts](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/e2e/fixtures.ts#L128-L130) gọi `testInfo.attach(name, { body })` (chỉ ghi blob băm vào `playwright-report/data/`), không tạo file trong `test-results/` như [verify.ts](../../../../tools/factory/src/verify.ts#L196-L200) và [playwright.config.ts](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/playwright.config.ts#L12) kỳ vọng.
+- **Nguyên nhân:** [templates/game-phaser/e2e/fixtures.ts](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/e2e/fixtures.ts#L128-L130) gọi `testInfo.attach(name, { body })` (chỉ ghi blob băm vào `playwright-report/data/`), không tạo file trong `test-results/` như [verify.ts](../../../tools/factory/src/verify.ts#L196-L200) và [playwright.config.ts](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/playwright.config.ts#L12) kỳ vọng.
 - **Cách sửa (P0, R11):** lưu ra `testInfo.outputPath(...)` rồi truyền `{ path }` vào `testInfo.attach()`.
 
 #### B4. `verify` vẫn sót `vite preview` mồ côi sau PR #51
 
 - **Bằng chứng:** S8, S11 (`chat.md:1245–1251`): lượt verify `16e40dd7` hết deadline 1200s vẫn sót `vite preview` (`PID 1098285`).
-- **Nguyên nhân:** [step-worker.ts](../../../../tools/factory/src/step-worker.ts#L11-L17) chạy bước trong PGID `P_step`, nhưng Playwright `WebServerPlugin` (`playwright-core/coreBundle.js:10328`) spawn `webServer.command` với `detached: true` (`setsid()`, PGID mới `P_web != P_step`); [process-tree.ts](../../../../tools/factory/src/process-tree.ts#L27) chỉ gửi signal tới `-P_step` với grace `1,5s` (dòng `35`) quá ngắn dưới CPU steal. `run.integration.test.ts:40` không kiểm ca `detached: true`; `verify-session.ts:176-188` không gửi signal tới `workerPid` khi owner chết. _(Tránh nâng lên `pnpm 11.27.1`/`12.6.0` do `pnpm/pnpm#15555`, đã vá từ `12.7.0`)._
+- **Nguyên nhân:** [step-worker.ts](../../../tools/factory/src/step-worker.ts#L11-L17) chạy bước trong PGID `P_step`, nhưng Playwright `WebServerPlugin` (`playwright-core/coreBundle.js:10328`) spawn `webServer.command` với `detached: true` (`setsid()`, PGID mới `P_web != P_step`); [process-tree.ts](../../../tools/factory/src/process-tree.ts#L27) chỉ gửi signal tới `-P_step` với grace `1,5s` (dòng `35`) quá ngắn dưới CPU steal. `run.integration.test.ts:40` không kiểm ca `detached: true`; `verify-session.ts:176-188` không gửi signal tới `workerPid` khi owner chết. _(Tránh nâng lên `pnpm 11.27.1`/`12.6.0` do `pnpm/pnpm#15555`, đã vá từ `12.7.0`)._
 - **Cách sửa (P0, R12):** gắn env `FANPLAY_VERIFY_RUN_ID=<uuid>`, tăng grace `SIGTERM` lên `5s`, quét `/proc/<pid>/environ` trên Linux; thêm test `detached: true`; cho `stopVerify` tự kết thúc `workerPid` khi owner chết.
 
 #### B5. Bẫy CLI `pr-body`, vòng kẹt `next`/`pr-check` và `rework: false`
 
 - **Bằng chứng:** S13 (`chat.md:1833`), S14 (`chat.md:2083–2120`), S15 (`chat.md:2126–2432`, `report-color-slide.md:56`): tốn **68,5 phút**, **9 lượt Chief (`$0.73`)**, **4 tin người** và 1 lần merge sớm ở #44.
 - **Nguyên nhân:**
-  1. [next-dispatch.ts](../../../../tools/factory/src/next-dispatch.ts#L76) chỉ đặt `rework: true` cho `FIX_CI`/`FIX_REVIEW`, bị OpenMausBot từ chối khi tái giao `BUILD_ISSUE` #44 trong cùng thread.
-  2. [cli.ts](../../../../tools/factory/src/cli.ts#L198-L212) bắt buộc `--output <file>` và [skills/build-issue.md](../../../../skills/build-issue.md#L60-L63) dùng biến shell `body_file=$(mktemp)` qua nhiều shell call độc lập → Builder gửi nhầm chuỗi `/tmp/tmp.R1wjZtAo4v` làm thân PR #54.
-  3. [next-ci.ts](../../../../tools/factory/src/next-ci.ts#L28-L55) và [next-state.ts](../../../../tools/factory/src/next-state.ts#L88-L100) đẩy thẳng mọi lỗi cổng PR sang `ESCALATE_HUMAN` (`issue: null`, ghi cứng `ci: "đang chạy"`), không có nhánh `FIX_PR`.
-  4. CI trên PR #54 xanh lúc `18:42` (`11:42Z`), và người gộp tay lúc `18:50` (`11:50Z`) trước verdict _(Chief ghi nhầm "CI chưa xong" do lần kiểm lúc 18:40)_. Khi hậu kiểm, [game-pr.ts](../../../../tools/factory/src/game-pr.ts#L66,L166-L167) kiểm `parsePrBody` trước `pr.merged` rồi `pr-check` thoát mã 2 (`"The PR is already merged."`), làm Reviewer `BLOCKED` 2 lần.
+  1. [next-dispatch.ts](../../../tools/factory/src/next-dispatch.ts#L76) chỉ đặt `rework: true` cho `FIX_CI`/`FIX_REVIEW`, bị OpenMausBot từ chối khi tái giao `BUILD_ISSUE` #44 trong cùng thread.
+  2. [cli.ts](../../../tools/factory/src/cli.ts#L198-L212) bắt buộc `--output <file>` và [skills/build-issue.md](../../../skills/build-issue.md#L60-L63) dùng biến shell `body_file=$(mktemp)` qua nhiều shell call độc lập → Builder gửi nhầm chuỗi `/tmp/tmp.R1wjZtAo4v` làm thân PR #54.
+  3. [next-ci.ts](../../../tools/factory/src/next-ci.ts#L28-L55) và [next-state.ts](../../../tools/factory/src/next-state.ts#L88-L100) đẩy thẳng mọi lỗi cổng PR sang `ESCALATE_HUMAN` (`issue: null`, ghi cứng `ci: "đang chạy"`), không có nhánh `FIX_PR`.
+  4. CI trên PR #54 xanh lúc `18:42` (`11:42Z`), và người gộp tay lúc `18:50` (`11:50Z`) trước verdict _(Chief ghi nhầm "CI chưa xong" do lần kiểm lúc 18:40)_. Khi hậu kiểm, [game-pr.ts](../../../tools/factory/src/game-pr.ts#L66,L166-L167) kiểm `parsePrBody` trước `pr.merged` rồi `pr-check` thoát mã 2 (`"The PR is already merged."`), làm Reviewer `BLOCKED` 2 lần.
 - **Cách sửa (P0):** `pr-body` mặc định ghi `games/<slug>/.factory/pr-body.md` (hoặc `--stdout` / `pr-open`); thêm `FIX_PR`; sửa `rework: true`; thêm `--allow-merged` cho `pr-check`.
 
 #### B6. Cổng R2/R3 còn mềm, khe hở R3/R8 và `@quarantine` hỏng trên CI
 
 - **Bằng chứng & lỗ hổng xác minh:**
-  1. **R2 mềm & phụ thuộc vòng:** Ruleset `Fanplay game CI` (`id: 28666028`, `bypass_actors: []`) chỉ đòi status check `check`, chưa đòi native review approve. [game-pr.ts:171](../../../../tools/factory/src/game-pr.ts#L171) gọi `checkGameCi` đòi chính job `check` đã `SUCCESS`, nên không thể chạy nguyên `pr-check` bên trong job `check` mà phải tách `pr-policy` và `merge-gate`.
-  2. **`@quarantine` hỏng trên CI chính:** [verify.ts](../../../../tools/factory/src/verify.ts#L49) truyền `-- --grep-invert @quarantine`, nhưng [ci-scope.ts](../../../../tools/factory/src/ci-scope.ts#L56) và [package.json](../../../../package.json#L21) không truyền.
+  1. **R2 mềm & phụ thuộc vòng:** Ruleset `Fanplay game CI` (`id: 28666028`, `bypass_actors: []`) chỉ đòi status check `check`, chưa đòi native review approve. [game-pr.ts:171](../../../tools/factory/src/game-pr.ts#L171) gọi `checkGameCi` đòi chính job `check` đã `SUCCESS`, nên không thể chạy nguyên `pr-check` bên trong job `check` mà phải tách `pr-policy` và `merge-gate`.
+  2. **`@quarantine` hỏng trên CI chính:** [verify.ts](../../../tools/factory/src/verify.ts#L49) truyền `-- --grep-invert @quarantine`, nhưng [ci-scope.ts](../../../tools/factory/src/ci-scope.ts#L56) và [package.json](../../../package.json#L21) không truyền.
   3. **`readiness.allow.json` không bị chặn sửa** trong `game-pr.ts` và `test-gate.ts`.
-  4. **R8 bỏ sót `DebugState`:** [eslint.config.js](../../../../eslint.config.js#L10-L26) và [test-gate.ts](../../../../tools/factory/src/test-gate.ts#L70-L85) chỉ chặn ép kiểu `e2eConfig`/`E2EConfig`; `no-restricted-properties` mới chặn `window.localStorage` (chưa chặn `window.fetch`, `globalThis.*`).
-  5. **Phạm vi & regex `test-gate`:** [game-pr.ts](../../../../tools/factory/src/game-pr.ts#L154-L160) chỉ so tiêu đề test trong `e2e/gameplay.spec.ts`; [test-gate.ts](../../../../tools/factory/src/test-gate.ts#L94) cắt `//.*$` nên `https://` đứng trước che mất `test.skip` cùng dòng.
+  4. **R8 bỏ sót `DebugState`:** [eslint.config.js](../../../eslint.config.js#L10-L26) và [test-gate.ts](../../../tools/factory/src/test-gate.ts#L70-L85) chỉ chặn ép kiểu `e2eConfig`/`E2EConfig`; `no-restricted-properties` mới chặn `window.localStorage` (chưa chặn `window.fetch`, `globalThis.*`).
+  5. **Phạm vi & regex `test-gate`:** [game-pr.ts](../../../tools/factory/src/game-pr.ts#L154-L160) chỉ so tiêu đề test trong `e2e/gameplay.spec.ts`; [test-gate.ts](../../../tools/factory/src/test-gate.ts#L94) cắt `//.*$` nên `https://` đứng trước che mất `test.skip` cùng dòng.
 - **Hướng xử lý:** [D2](#d2-đưa-pr-policy-vào-ci-và-cổng-merge-gốc-của-github-adr-004), [ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md), [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md).
 
 #### B7. Chi phí keo cơ học của Chief và thiếu điều phối bền vững
@@ -294,17 +294,17 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
 
 #### B8. `DIAGNOSIS:` kích hoạt 0 lần và bẫy verdict thiếu SHA
 
-- **Bằng chứng & nguyên nhân trong [next-state.ts](../../../../tools/factory/src/next-state.ts):** dòng `226` chỉ kích hoạt `DIAGNOSE` khi `consecutiveFails >= 2`; dòng `134` (`FIX_CI`) lặp vô hạn không đếm; charter dặn Builder dừng sau 2 lần tự sửa nhưng `factory next` không có trạng thái cho Builder báo dừng; dòng `151-158` coi `latestVerdict.sha === null` là khớp mọi HEAD mới cho `FAIL`/`BLOCKED` (chỉ dòng `157` chặn riêng `PASS`).
+- **Bằng chứng & nguyên nhân trong [next-state.ts](../../../tools/factory/src/next-state.ts):** dòng `226` chỉ kích hoạt `DIAGNOSE` khi `consecutiveFails >= 2`; dòng `134` (`FIX_CI`) lặp vô hạn không đếm; charter dặn Builder dừng sau 2 lần tự sửa nhưng `factory next` không có trạng thái cho Builder báo dừng; dòng `151-158` coi `latestVerdict.sha === null` là khớp mọi HEAD mới cho `FAIL`/`BLOCKED` (chỉ dòng `157` chặn riêng `PASS`).
 - **Cách sửa (P0):** yêu cầu `sha === headSha` cho mọi verdict; thêm đếm `FIX_CI` → `DIAGNOSE`; nhận comment chuẩn `BLOCKED:` từ Builder.
 
 #### B9. Sai lệch hệ thống đo và thiếu `export-log`
 
-- **Bằng chứng:** [report-mausbot.ts](../../../../tools/factory/src/report-mausbot.ts#L106,L141,L160-L164) thiếu `"cachedInput"` và `"botName"`, không trừ `cachedInput` khỏi `input` tổng và âm thầm gán đơn giá `luna` cho `"agent-default"`; [report-timeline.ts](../../../../tools/factory/src/report-timeline.ts#L15,L220-L237) không nạp turn windows từ `usage.jsonl` nên trừ nhầm `95,5p` Builder chạy Turn 12 thành "nghỉ dài"; [report-github.ts](../../../../tools/factory/src/report-github.ts#L85-L90) paginate toàn bộ lịch sử repo; thiếu `pnpm factory export-log <slug>`.
+- **Bằng chứng:** [report-mausbot.ts](../../../tools/factory/src/report-mausbot.ts#L106,L141,L160-L164) thiếu `"cachedInput"` và `"botName"`, không trừ `cachedInput` khỏi `input` tổng và âm thầm gán đơn giá `luna` cho `"agent-default"`; [report-timeline.ts](../../../tools/factory/src/report-timeline.ts#L15,L220-L237) không nạp turn windows từ `usage.jsonl` nên trừ nhầm `95,5p` Builder chạy Turn 12 thành "nghỉ dài"; [report-github.ts](../../../tools/factory/src/report-github.ts#L85-L90) paginate toàn bộ lịch sử repo; thiếu `pnpm factory export-log <slug>`.
 - **Cách sửa (P1):** sửa parse `cachedInput` (trừ uncached) + `botName` + cột nguồn giá (`reported`/`estimated`/`fallback`), hợp nhất turn windows vào timeline (và tính lại baseline v0.1 nếu đổi định nghĩa H7), lọc truy vấn GitHub theo nhánh game, thêm `export-log`.
 
 #### B10. Phình mã CLI 7,4× và trùng lặp cấu trúc
 
-- **Bằng chứng:** `tools/factory/src/` tăng từ `18` file (`810` prod / `413` test LOC) lên `60` file `.ts` (`6.175` prod / `2.838` test LOC = `9.013` LOC): 2 JS/TS lexer viết tay (`test-titles.ts` 188 L + `quarantine-tokens.ts` 167 L + `quarantine-scan.ts` 198 L) dù đã có `typescript ~6.0.3`; `gate-eval*.ts` (`491` prod LOC) gắn cứng vào `games/tap-dot/` và chạy đúp ở cả `pnpm test` ([gate-eval.test.ts:7](../../../../tools/factory/src/gate-eval.test.ts#L7)) lẫn [quarantine-and-eval.yml](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/.github/workflows/quarantine-and-eval.yml#L21-L38) (nhưng dòng `9-10` của workflow này vẫn đang gánh lịch cron hằng ngày kiểm hạn `@quarantine`!); 3 bản parser `VERDICT:`/`DIAGNOSIS:` khác nhau; `verify.ts:109-110` fork `step-worker` cho `git` và spawn 5 tiến trình cho `checkBuild()`; Node version lệch giữa `.nvmrc` (`22`), `package.json` (`>=22.12`) và `setup.sh` (`24`).
+- **Bằng chứng:** `tools/factory/src/` tăng từ `18` file (`810` prod / `413` test LOC) lên `60` file `.ts` (`6.175` prod / `2.838` test LOC = `9.013` LOC): 2 JS/TS lexer viết tay (`test-titles.ts` 188 L + `quarantine-tokens.ts` 167 L + `quarantine-scan.ts` 198 L) dù đã có `typescript ~6.0.3`; `gate-eval*.ts` (`491` prod LOC) gắn cứng vào `games/tap-dot/` và chạy đúp ở cả `pnpm test` ([gate-eval.test.ts:7](../../../tools/factory/src/gate-eval.test.ts#L7)) lẫn [quarantine-and-eval.yml](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/.github/workflows/quarantine-and-eval.yml#L21-L38) (nhưng dòng `9-10` của workflow này vẫn đang gánh lịch cron hằng ngày kiểm hạn `@quarantine`!); 3 bản parser `VERDICT:`/`DIAGNOSIS:` khác nhau; `verify.ts:109-110` fork `step-worker` cho `git` và spawn 5 tiến trình cho `checkBuild()`; Node version lệch giữa `.nvmrc` (`22`), `package.json` (`>=22.12`) và `setup.sh` (`24`).
 - **Hướng xử lý:** [D4](#d4-refactor-toolsfactory-quarantine-và-chốt-node-adr-008), [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md).
 
 #### B11. Phình prompt, lặp luật 10× và mâu thuẫn template
@@ -314,7 +314,7 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
 
 #### B12. Lỗi `umask 077` ở `setup.sh`, ma sát template và dọn dẹp
 
-- **[deploy/vps/setup.sh](../../../../deploy/vps/setup.sh#L113-L130) (cả `main` lẫn PR #41 `56f9186`):** `umask 077` ở top-level shell không được reset → `Caddyfile` và override systemd bị tạo quyền `0600 root:root`, user `caddy` không đọc được trên VPS mới. Cần bọc `(umask 077; ...)`, kiểm `PUBLIC_IP` rỗng rồi mới merge PR #41.
+- **[deploy/vps/setup.sh](../../../deploy/vps/setup.sh#L113-L130) (cả `main` lẫn PR #41 `56f9186`):** `umask 077` ở top-level shell không được reset → `Caddyfile` và override systemd bị tạo quyền `0600 root:root`, user `caddy` không đọc được trên VPS mới. Cần bọc `(umask 077; ...)`, kiểm `PUBLIC_IP` rỗng rồi mới merge PR #41.
 - **Ma sát template Star Catcher & contract ([ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md)):** [contract.spec.ts:30-63](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/e2e/contract.spec.ts#L30-L63) gắn cứng `bestScore: 42` và `roundSeconds: 30` ép game puzzle giữ field giả; `fixtures.ts` thiếu `game.drag()`; VPS thiếu `python3-pil` làm Reviewer lỗi 4 lệnh ghép ảnh (`chat.md:1818–1819, 2668–2669`).
 - **Dọn dẹp:** xóa nhánh rác `origin/evidence/color-slide-43-panels` (`3,73 MB`). Các sự cố nhỏ S1, S2 (đã vá PR #49), S4 (trước PR #47) và S6 (người merge #46 qua CLI) đã rõ nguyên nhân.
 

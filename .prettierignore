@@ -4,5 +4,5 @@ pnpm-lock.yaml
 playwright-report
 test-results
 packages/playables-kit/types/ytgame.d.ts
-docs/factory/versions/*/logs/chat.md
-docs/factory/research/studies/*/raw/
+factory/versions/*/logs/chat.md
+factory/research/*/raw/
