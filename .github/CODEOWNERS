@@ -2,7 +2,7 @@
 # Nothing outside games/<slug>/ may be owned by a bot account (ADR-010); codeowners.test.ts enforces it.
 
 # Default: the maintainer owns every path, including .github/, tools/, packages/, templates/,
-# deploy/, bots/, skills/, docs/, AGENTS.md and pnpm-lock.yaml.
+# deploy/, bots/, skills/, docs/, factory/, AGENTS.md and pnpm-lock.yaml.
 * @Park-Hip
 
 # Game code: the Reviewer bot is the Code Owner for game PRs.

@@ -1,7 +1,7 @@
 # Đội bot của factory
 
-Mỗi file trong thư mục này là bản mô tả vai trò (charter) của một bot ([ADR-006](../docs/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
-Luật chung của repo nằm ở [`AGENTS.md`](../AGENTS.md); quy trình từng bước nằm ở [`skills/`](../skills/README.md); hướng dẫn nạp charter vào OpenMausBot xem [`docs/factory/runbooks/mausbot-setup.md`](../docs/factory/runbooks/mausbot-setup.md) và [`deploy/vps/README.md`](../deploy/vps/README.md).
+Mỗi file trong thư mục này là bản mô tả vai trò (charter) của một bot ([ADR-006](../factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
+Luật chung của repo nằm ở [`AGENTS.md`](../AGENTS.md); quy trình từng bước nằm ở [`skills/`](../skills/README.md); hướng dẫn nạp charter vào OpenMausBot xem [`factory/runbooks/mausbot-setup.md`](../factory/runbooks/mausbot-setup.md) và [`deploy/vps/README.md`](../deploy/vps/README.md).
 
 ## Đội hình v0.3
 

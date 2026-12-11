@@ -2,7 +2,7 @@
 
 **Ai dùng:** dịch vụ tất định `pnpm factory tick` trên máy chủ (systemd timer 60 giây, ngoài shell của bot); người vận hành hoặc Chief chỉ dùng `pnpm factory next <slug>` khi kiểm tra chẩn đoán thủ công.
 **Đầu vào:** `<slug>` hoặc `--all`.
-**Đầu ra:** đóng bù issue có PR đã auto-merge vào `game/<slug>`, tính `decideNextStep`, và (khi CI đã xong, khóa trạng thái mới và luồng rảnh) gửi lượt trực tiếp cho đúng bot qua HTTP API cục bộ của OpenMausBot rồi thoát ngay ([ADR-005](../docs/factory/decisions/adr-005-deterministic-state-coordinator.md), [biên bản spike](../docs/factory/versions/v0.3/spike-mausbot.md)).
+**Đầu ra:** đóng bù issue có PR đã auto-merge vào `game/<slug>`, tính `decideNextStep`, và (khi CI đã xong, khóa trạng thái mới và luồng rảnh) gửi lượt trực tiếp cho đúng bot qua HTTP API cục bộ của OpenMausBot rồi thoát ngay ([ADR-005](../factory/decisions/adr-005-deterministic-state-coordinator.md), [biên bản spike](../factory/versions/v0.3/spike-mausbot.md)).
 
 ## Lệnh và luồng 6 bước của `pnpm factory tick`
 

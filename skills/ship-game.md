@@ -2,7 +2,7 @@
 
 **Ai dùng:** Chief (trong worktree `chief`), khi nhận `Action: SHIP_GAME` (mọi issue nhãn `game:<slug>` đã đóng).
 **Đầu vào:** `<slug>`.
-**Đầu ra:** link chơi thử và PR `game/<slug>` vào `main` có CI `check` xanh chờ người duyệt ([ADR-003](../docs/factory/decisions/adr-003-build-once-and-evidence-review.md)).
+**Đầu ra:** link chơi thử và PR `game/<slug>` vào `main` có CI `check` xanh chờ người duyệt ([ADR-003](../factory/decisions/adr-003-build-once-and-evidence-review.md)).
 
 ## Các bước
 
