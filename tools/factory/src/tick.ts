@@ -421,7 +421,7 @@ export function formatTickOutput(result: TickResult, json = false): string {
   if (result.closedIssues.length > 0) {
     parts.push(`closed=${result.closedIssues.map((n) => `#${n}`).join(",")}`);
   }
-  const summary = `${parts.join(" ")} — ${result.reason}`;
+  const summary = `${parts.join(" ")} - ${result.reason}`;
   if (result.status === "dry_run" && result.payload) {
     const { channelId, ...postBody } = result.payload;
     return `${summary}\nPOST /api/groups/${channelId}/messages\n${JSON.stringify(postBody, null, 2)}`;
@@ -432,12 +432,12 @@ export function formatTickOutput(result: TickResult, json = false): string {
 export function formatTickAllOutput(summary: TickAllResult, json = false): string {
   if (json) return JSON.stringify(summary);
   if (summary.activeSlugs.length === 0) {
-    return `[${summary.timestamp}] tick --all: noop_done — no active game/* branches.`;
+    return `[${summary.timestamp}] tick --all: noop_done - no active game/* branches.`;
   }
   const lines = summary.results.map((r) => formatTickOutput(r, false));
   for (const err of summary.errors) {
     lines.push(
-      `[${summary.timestamp}] tick ${err.slug}: error(exit=${err.exitCode}) — ${err.error}`,
+      `[${summary.timestamp}] tick ${err.slug}: error(exit=${err.exitCode}) - ${err.error}`,
     );
   }
   return lines.join("\n");

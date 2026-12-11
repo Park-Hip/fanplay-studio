@@ -159,7 +159,7 @@ export async function runCiScope(
   const cwd = options.cwd ?? ROOT;
   const scope = await resolveCiScope(options);
   const targetLabel = scope.mode === "all" ? "all (template + games)" : scope.slugs.join(", ");
-  console.log(`CI E2E scope: ${targetLabel} — ${scope.reason}`);
+  console.log(`CI E2E scope: ${targetLabel} - ${scope.reason}`);
   console.log(`▶ ${scope.command}`);
   const step = await runStep("ci-e2e", scope.command, cwd);
   return { scope, exitCode: step.exitCode };

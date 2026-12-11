@@ -351,7 +351,7 @@ export async function readVerifyReport(dir: string): Promise<VerifyReport | unde
 /** The evidence block a bot pastes into its PR or hand-off message. */
 export function formatVerifyReport(report: VerifyReport): string {
   const isFast = report.mode === "fast";
-  const headingSuffix = isFast ? " (fast — 1 viewport only)" : "";
+  const headingSuffix = isFast ? " (fast - 1 viewport only)" : "";
   const notice = isFast
     ? (report.modeNotice ?? fastModeNotice(report.game, report.fastSpecs))
     : null;

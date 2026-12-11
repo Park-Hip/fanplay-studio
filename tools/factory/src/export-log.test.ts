@@ -95,7 +95,7 @@ describe("export-log redaction & leak verification", () => {
   });
 });
 
-describe("exportMausbotLogs — SQLite + JSONL filtering and end-to-end export", () => {
+describe("exportMausbotLogs - SQLite + JSONL filtering and end-to-end export", () => {
   it("filters usage.jsonl, spans.jsonl, and SQLite messages.db by discovered threadId and redacts all outputs", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "fanplay-export-"));
     const mausbotDir = path.join(dir, ".openmausbot");

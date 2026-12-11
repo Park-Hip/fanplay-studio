@@ -11,7 +11,7 @@ Khi cần đọc ví dụ tham chiếu (chỉ đọc): `games/color-slide/` (puz
 | `src/main.ts`                                  | Khởi tạo `Phaser.Game`, nối Playables và co giãn theo màn hình                     |
 | `src/kit.ts`                                   | Cấu hình Playables Kit: kiểu `SaveData`, `SAVE_VERSION`, `migrate`, ngôn ngữ       |
 | `src/i18n.ts`                                  | Chuỗi hiển thị tiếng Anh (`en`) và tiếng Việt (`vi`)                               |
-| `src/data/`                                    | Dữ liệu tĩnh (màn chơi, bảng cấu hình) — được miễn trần 250 dòng                   |
+| `src/data/`                                    | Dữ liệu tĩnh (màn chơi, bảng cấu hình) - được miễn trần 250 dòng                   |
 | `src/scenes/boot-scene.ts`                     | Màn tải trung tính ngôn ngữ, gọi `firstFrameReady()`, đọc save và ngôn ngữ         |
 | `src/scenes/play-scene.ts`                     | Scene chính, gọi `gameReady()`, công bố debug state và đăng ký hook save           |
 | `src/playables-bridge.ts`, `src/viewport.ts`   | Hạ tầng tạm dừng, âm thanh, độ phân giải vật lý (hiếm khi cần sửa)                 |

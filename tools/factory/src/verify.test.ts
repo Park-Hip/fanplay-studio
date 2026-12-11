@@ -215,7 +215,7 @@ describe("verify --fast inner-loop mode (ADR-003 #4)", () => {
       steps: [],
     };
     const md = formatVerifyReport(fastPass);
-    expect(md).toContain("## Verify: cho-dem → PASS (fast — 1 viewport only)");
+    expect(md).toContain("## Verify: cho-dem → PASS (fast - 1 viewport only)");
     expect(md).toContain(`1 viewport only (${FAST_VIEWPORT_PROJECT})`);
     expect(md).toContain("e2e/gameplay.spec.ts");
     expect(md).toContain("pnpm factory verify cho-dem");
