@@ -57,7 +57,7 @@
    `* @Park-Hip` đứng trước, `games/** @parkhip-bot-junior` đứng sau (mẫu cuối khớp thì thắng), và `contract.spec.ts`, `playwright.config.ts`, `readiness.allow.json` trong game quay về người.
    `pnpm-lock.yaml` cũng thuộc người: PR game đổi lockfile cần người duyệt.
    `tick` và `next` nhận ra trường hợp này: PR đã `APPROVED` mà đổi lockfile hay file khóa thì chuyển `ESCALATE_HUMAN` kèm lý do "chờ Code Owner review của người bảo trì", không chờ auto-merge và không giao lại cho bot; `skills/build-issue.md`, `bots/builder.md`, `bots/reviewer.md` dặn Builder và Reviewer bàn giao cho người khi PR thêm phụ thuộc.
-6. **Thứ tự triển khai bắt buộc** (chi tiết lệnh ở [`deploy/github/README.md`](../../deploy/github/README.md)): gộp vào `main`, đồng bộ `main` vào mọi `game/<slug>`, dựng `game/_policy-test`, kiểm `policy` chạy xanh và thử PR tấn công, kích hoạt lại `policy` cho mọi PR đang mở (PR mở trước khi nhánh có workflow không bao giờ có status `policy` và sẽ kẹt ở "Expected"), rồi mới áp ruleset.
+6. **Thứ tự triển khai bắt buộc** (chi tiết lệnh ở [`deploy/github/README.md`](../../../deploy/github/README.md)): gộp vào `main`, đồng bộ `main` vào mọi `game/<slug>`, dựng `game/_policy-test`, kiểm `policy` chạy xanh và thử PR tấn công, kích hoạt lại `policy` cho mọi PR đang mở (PR mở trước khi nhánh có workflow không bao giờ có status `policy` và sẽ kẹt ở "Expected"), rồi mới áp ruleset.
 
 ## Lý do
 

@@ -4,7 +4,7 @@ Mỗi phiên bản factory (v0.1, v0.2, ...) là một vòng cải thiện: lên
 Thư mục này giữ tài liệu của từng vòng theo cùng một khuôn, để so được phiên bản này với phiên bản trước bằng số liệu chứ không bằng cảm giác.
 
 **Factory là dự án R&D.**
-Nó độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [`docs/product/`](../../docs/product/): chỉ số của factory không dùng để đánh giá cổng nào, và tiêu chí của cổng (Channel DNA, Test Suite chính thức, chi phí hay ngày công mỗi game) không phải tiêu chí nghiệm thu của factory.
+Nó độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [`docs/product/`](../../../docs/product/): chỉ số của factory không dùng để đánh giá cổng nào, và tiêu chí của cổng (Channel DNA, Test Suite chính thức, chi phí hay ngày công mỗi game) không phải tiêu chí nghiệm thu của factory.
 
 ## Một phiên bản gồm những gì
 
@@ -21,7 +21,7 @@ vX.Y/
 └─ analysis.md          Phân tích sự cố, điểm chưa tốt, điểm nghẽn; quyết định cho bản sau
 ```
 
-Các file dùng chung cho mọi phiên bản (bảng chỉ số, sổ luật, radar practice, độ trưởng thành thành phần) đã gỡ ngày 2026-12-10 và còn trong lịch sử git; xem [bản đồ factory](../README.md).
+Các file dùng chung cho mọi phiên bản (bảng chỉ số, sổ luật, radar practice, độ trưởng thành thành phần) đã gỡ ngày 2026-12-10 và còn trong lịch sử git; xem [bản đồ factory](../../README.md).
 Bài kể chuyện cho người ngoài đọc (như [case study Tap Dot](v0.1/case-study-tap-dot.md)) là tuỳ chọn.
 
 Không có thư mục mẫu riêng: [v0.1](v0.1/) là mẫu, phiên bản mới chép cấu trúc của file cùng tên rồi điền.

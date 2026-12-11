@@ -3,17 +3,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkDocs, formatDocsReport, knownCommands, proseOf } from "./docs-check.ts";
+import { LOOP } from "./rd-loop-fixtures.ts";
 import { put } from "./test-fixtures.ts";
 import { ROOT } from "./workspace.ts";
 
 const COMMANDS = new Set(["verify", "docs-check"]);
 
-/** A minimal documentation tree that passes every check. */
+/** A minimal documentation tree that passes every check, R&D loop included. */
 const VALID: Record<string, string> = {
   "AGENTS.md": "Chạy `pnpm factory verify <slug>`.\n",
-  "factory/README.md": "[Quyết định](decisions/adr-001-x.md)\n",
-  "factory/decisions/adr-001-x.md": "# ADR-001\n",
+  ...LOOP,
 };
+const VALID_COUNT = Object.keys(VALID).length;
 
 let root: string;
 
@@ -36,8 +37,8 @@ describe("checkDocs", () => {
     await put(root, VALID);
     const report = await checkDocs(root, { commands: COMMANDS });
     expect(report.issues).toEqual([]);
-    expect(report.counts).toEqual({ markdownFiles: 3 });
-    expect(formatDocsReport(report)).toBe("docs-check PASS: 3 Markdown files");
+    expect(report.counts).toEqual({ markdownFiles: VALID_COUNT });
+    expect(formatDocsReport(report)).toBe(`docs-check PASS: ${String(VALID_COUNT)} Markdown files`);
   });
 
   it("reports broken relative links and ignores URLs, anchors, placeholders and code", async () => {
@@ -65,17 +66,28 @@ describe("checkDocs", () => {
     expect(formatDocsReport(report)).toBe(
       [
         'ERROR a.md: broken link "missing.md" (resolves to missing.md)',
-        "docs-check FAIL: 1 issue(s) in 4 Markdown files",
+        `docs-check FAIL: 1 issue(s) in ${String(VALID_COUNT + 1)} Markdown files`,
       ].join("\n"),
     );
   });
 
-  it("skips raw captures and exported logs", async () => {
-    const issues = await check({
-      "factory/research/2026-12-09-x/raw/report.md": "[mất](missing.md)\n",
-      "factory/versions/v0.3/logs/chat.md": "[mất](missing.md)\n",
-    });
-    expect(issues).toEqual([]);
+  it("skips raw captures and exported logs, but checks the loop's own raw/ spikes", async () => {
+    expect(
+      await check({
+        "factory/archive/research/2026-12-09-x/raw/report.md": "[mất](missing.md)\n",
+        "factory/versions/v0.4/logs/chat.md": "[mất](missing.md)\n",
+      }),
+    ).toEqual([]);
+    const spike = `${LOOP["factory/raw/try-spike.md"] ?? ""}[mất](missing.md)\n`;
+    expect(await check({ "factory/raw/try-spike.md": spike })).toEqual([
+      'factory/raw/try-spike.md: broken link "missing.md" (resolves to factory/raw/missing.md)',
+    ]);
+  });
+
+  it("runs the R&D loop rules", async () => {
+    expect(await check({ "factory/questions.md": "# Câu hỏi\n" })).toContain(
+      'factory/questions.md: title must be followed by "Ngày: YYYY-MM-DD. Trạng thái: <câu>."',
+    );
   });
 
   it("rejects unknown factory commands in living instructions only", async () => {
@@ -85,7 +97,7 @@ describe("checkDocs", () => {
       "bots/b.md": "pnpm factory next-ci\n",
       "factory/runbooks/c.md": "pnpm factory old-cmd\n",
       "docs/product/old.md": "pnpm factory merge-pr\n",
-      "factory/versions/v0.1/plan.md": "pnpm factory merge-pr\n",
+      "factory/archive/versions/v0.1/plan.md": "pnpm factory merge-pr\n",
     });
     expect(issues).toEqual([
       'AGENTS.md: names unknown command "pnpm factory merge-pr"',

@@ -1,6 +1,6 @@
 # Cấu hình GitHub Ruleset `game/*` và kiểm chứng ADR-004, ADR-010
 
-Thư mục này lưu payload chuẩn cho Ruleset bảo vệ nhánh `game/*` theo [ADR-004](../../factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md) và [ADR-010](../../factory/decisions/adr-010-base-sourced-policy-gate.md):
+Thư mục này lưu payload chuẩn cho Ruleset bảo vệ nhánh `game/*` theo [ADR-004](../../factory/archive/decisions/adr-004-split-pr-policy-and-native-merge-gate.md) và [ADR-010](../../factory/archive/decisions/adr-010-base-sourced-policy-gate.md):
 
 - `actions-policy-pull-request-target.json`: Actions policy cho phép sự kiện `pull_request_target` chỉ với `policy.yml` (điều kiện tiên quyết của `policy`, xem [mục 0](#0-bật-cổng-policy-adr-010-bản-sửa-2026-12-09-thứ-tự-bắt-buộc)).
 - `ruleset-game-policy-test.json`: ruleset thử nghiệm chỉ nhắm vào `refs/heads/game/_policy-test` để chạy đủ 6 kịch bản kiểm chứng trước khi bật cho toàn bộ `game/*`.

@@ -84,10 +84,10 @@ describe("export-log redaction & leak verification", () => {
 
   it("verifies existing v0.1 and v0.2 repository logs contain zero redaction leaks", async () => {
     for (const rel of [
-      "factory/versions/v0.1/logs/usage.jsonl",
-      "factory/versions/v0.1/logs/spans.jsonl",
-      "factory/versions/v0.2/logs/usage.jsonl",
-      "factory/versions/v0.2/logs/spans.jsonl",
+      "factory/archive/versions/v0.1/logs/usage.jsonl",
+      "factory/archive/versions/v0.1/logs/spans.jsonl",
+      "factory/archive/versions/v0.2/logs/usage.jsonl",
+      "factory/archive/versions/v0.2/logs/spans.jsonl",
     ]) {
       const content = await readFile(path.join(ROOT, rel), "utf8");
       expect(findRedactionLeaks(content), `Leaks in ${rel}`).toEqual([]);

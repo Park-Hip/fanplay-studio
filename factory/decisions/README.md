@@ -1,50 +1,101 @@
-# Quyết định kiến trúc (ADR)
+# Quyết định
 
-> Bộ ADR của factory R&D: đội bot, công cụ, quy trình và các gói mà game của factory dùng.
-> Factory độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../docs/product/).
-> ADR-001 đến ADR-009 được người vận hành chốt ngày 06/12/2026, sau [Phân tích v0.2](../versions/v0.2/analysis.md); bằng chứng chi tiết nằm ở phân tích đó.
-> Tổng quan repo hiện tại: [architecture.md](../../docs/engineering/architecture.md).
-> ADR là bước "quyết" trong vòng học của factory ([bản đồ](../README.md)): các ADR cũ trích mã practice (`P-NNN`), phát hiện (`F-NNN`) và câu hỏi (`Q-NNN`) của lớp tri thức đã gỡ ngày 2026-12-10.
+Ngày: 2026-12-11. Trạng thái: vòng mới bắt đầu từ ADR-011; các quyết định trước đó đã vào archive và không còn hiệu lực.
 
-## 1. Năm tầng của factory
+## Đọc nhanh
 
-Năm tầng là cách chia lúc chốt các ADR dưới đây, giữ để đọc ADR.
+- Mỗi quyết định lớn của factory là một file ADR (bản ghi quyết định, architecture decision record) trong thư mục này.
+- Quyết định lớn là quyết định khó đảo ngược, hoặc đổi luồng, vai trò, cổng hay cách đo của factory; lựa chọn nhỏ hơn chỉ là một dòng trong `plan.md`.
+- Mỗi ADR có bảng căn cứ: mỗi lý do trỏ tới bằng chứng, một ràng buộc của dự án, hoặc ghi thẳng là suy luận của ta.
+- Cột "Căn cứ yếu nhất" cho biết lý do yếu nhất mà kết luận dựa vào, để thấy ngay quyết định nào còn đứng trên suy luận.
+- ADR giữ lý do; factory hiện hành nằm ở [factory.md](../factory.md).
 
-1. **Runtime và monorepo:** `packages/playables-kit`, `packages/readiness-check`, `eslint.config.js`, `games/<slug>/` ([ADR-001](adr-001-monorepo-phaser-playables-kit.md), [ADR-009](adr-009-issue-size-and-file-line-limit.md)).
-2. **Vỏ game và contract kiểm thử:** `templates/`, `@fanplay/playables-e2e` ([ADR-002](adr-002-minimal-game-shell-and-shared-e2e-contract.md)).
-3. **Build, kiểm chứng và phát hành:** `verify`, CI, `preview`, `package` ([ADR-003](adr-003-build-once-and-evidence-review.md)).
-4. **Cổng PR và công cụ:** `pr-policy`, Ruleset, `CODEOWNERS`, `tools/factory/` ([ADR-004](adr-004-split-pr-policy-and-native-merge-gate.md), [ADR-008](adr-008-simplify-factory-tooling.md)).
-5. **Điều phối, hướng dẫn và đo lường:** `tick`, `bots/`, `skills/`, `pnpm factory report` ([ADR-005](adr-005-deterministic-state-coordinator.md), [ADR-006](adr-006-engine-agnostic-gates-and-single-source-instructions.md), [ADR-007](adr-007-factory-kpis.md)).
+## Danh mục
 
-## 2. Danh mục ADR
+| Mã                                      | Quyết định                                                                                      | Căn cứ yếu nhất | Trạng thái |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------- | ---------- |
+| [ADR-011](adr-011-adopt-the-rd-loop.md) | Áp dụng nguyên vòng R&D của `intern/rd` cho factory, thêm bốn điểm cho hệ thống agent chạy thật | Thấp            | Đề xuất    |
 
-| Mã                                                                         | Quyết định                                                | Trạng thái   | Quyết định ở v0.2 | Áp dụng                            |
-| -------------------------------------------------------------------------- | --------------------------------------------------------- | ------------ | ----------------- | ---------------------------------- |
-| [ADR-001](adr-001-monorepo-phaser-playables-kit.md)                        | Nền tảng monorepo pnpm, Phaser 4 và Playables Kit         | **Accepted** | Giữ nguyên        | Từ v0.1 (ghi lại hiện trạng)       |
-| [ADR-002](adr-002-minimal-game-shell-and-shared-e2e-contract.md)           | Vỏ game tối giản `game-shell` và contract E2E một nguồn   | **Accepted** | D7                | v0.3                               |
-| [ADR-003](adr-003-build-once-and-evidence-review.md)                       | Build một lần và Reviewer duyệt bằng bằng chứng CI        | **Accepted** | D1                | v0.3; release artifact từ v0.4     |
-| [ADR-004](adr-004-split-pr-policy-and-native-merge-gate.md)                | Đưa `pr-policy` vào CI và dùng cổng merge gốc của GitHub  | **Accepted** | D2                | v0.3                               |
-| [ADR-005](adr-005-deterministic-state-coordinator.md)                      | Điều phối tất định bằng `tick` thay cho Chief chuyển JSON | **Accepted** | D3                | v0.3, sau spike MausBot            |
-| [ADR-006](adr-006-engine-agnostic-gates-and-single-source-instructions.md) | Cổng độc lập engine và hướng dẫn một nguồn                | **Accepted** | D5                | v0.3, sau nhóm P0                  |
-| [ADR-007](adr-007-factory-kpis.md)                                         | Bộ KPI của factory R&D                                    | **Accepted** | KPI               | v0.3; sửa công cụ đo trong nhóm P0 |
-| [ADR-008](adr-008-simplify-factory-tooling.md)                             | Quét test bằng Playwright, gỡ quarantine, chốt Node 24    | **Accepted** | D4                | v0.3                               |
-| [ADR-009](adr-009-issue-size-and-file-line-limit.md)                       | Cỡ issue và giới hạn dòng mỗi file                        | **Accepted** | D7                | v0.3; thử mốc chơi được từ v0.4    |
-| [ADR-010](adr-010-base-sourced-policy-gate.md)                             | Cổng chính sách chạy từ code của nhánh đích               | **Proposed** | -                 | v0.4, sau khi áp ruleset           |
+ADR-001 đến ADR-010 thuộc giai đoạn trước vòng, không còn hiệu lực và nằm ở [archive/decisions/](../archive/decisions/README.md).
+Số của chúng không dùng lại.
 
-`D6` (hạ tầng VPS) không có ADR vì VPS là cố định.
-Sửa lỗi `umask 077` trong `deploy/vps/setup.sh` nằm trong nhóm P0, còn tải trên VPS giảm nhờ [ADR-003](adr-003-build-once-and-evidence-review.md).
-Ý thử vỏ nền tảng cộng bộ khung theo thể loại có test không được chọn; xem phương án C của [ADR-002](adr-002-minimal-game-shell-and-shared-e2e-contract.md).
+## Đã xóa
 
-## 3. Quy ước
+ADR bị thay hoặc không còn là quyết định lớn thì được xóa; số của nó được giữ ở bảng dưới và không dùng lại.
+Nội dung cũ xem bằng `git log --all -- factory/decisions/<tên file>`.
 
-- **Tên file:** tiếng Anh, viết thường, nối bằng gạch ngang: `adr-NNN-short-slug.md`.
-  Nội dung viết tiếng Việt, mỗi câu một dòng.
-- **Một ADR một quyết định.**
-  Quyết định gộp nhiều trục thì tách thành nhiều ADR để duyệt và thay thế được từng phần.
-- **Trạng thái:**
-  - `Proposed`: chờ người vận hành chốt.
-  - `Accepted`: chỉ đặt khi có ngày người vận hành chốt, ghi ngay trong dòng trạng thái.
-  - `Superseded by ADR-XXX`: không xóa ADR đã `Accepted`; ghi ADR thay thế để giữ lịch sử.
-- **Cấu trúc:** Bối cảnh, Phương án đã cân nhắc, Quyết định, Lý do, Đánh đổi, Kiểm chứng, Điều kiện xem lại.
-- **Không chứa chi tiết sớm lỗi thời:** không số dòng mã, không số liệu từng sự cố; bằng chứng nằm ở phân tích phiên bản.
-- **Repo công khai:** không đường dẫn máy cục bộ, IP VPS hay thông tin nhạy cảm.
+| Mã  | Quyết định | Vì sao xóa |
+| --- | ---------- | ---------- |
+
+## Trạng thái
+
+| Trạng thái   | Nghĩa                                                                        |
+| ------------ | ---------------------------------------------------------------------------- |
+| Đề xuất      | Có căn cứ từ nguồn hoặc suy luận, chưa được duyệt                            |
+| Đã chấp nhận | Người vận hành đã duyệt; ghi ngày, lý do, và số đo nếu có, ở dòng trạng thái |
+
+Dòng trạng thái của file và cột trạng thái ở bảng trên phải khớp nhau.
+
+## Căn cứ
+
+Mỗi dòng của bảng căn cứ có mã `C1`, `C2`..., một điều ta dựa vào, bằng chứng và độ tin.
+Cột bằng chứng là một trong ba loại:
+
+| Loại       | Cột bằng chứng ghi                                                                                                            | Độ tin                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Bằng chứng | Link tới một ý trong [answers.md](../answers.md), mục nguồn trong `raw/`, thẻ học, sự cố hoặc mục có tiêu đề trong `archive/` | Không cao hơn bằng chứng: cao với thẻ học, vừa với một ý, thấp với một phát hiện đơn lẻ |
+| Ràng buộc  | `Ràng buộc:` kèm link tới yêu cầu của dự án, kế hoạch vòng, câu hỏi hoặc ADR khác                                             | Ràng buộc                                                                               |
+| Suy luận   | `Suy luận của ta`                                                                                                             | Thấp                                                                                    |
+
+Bảng tổng hợp hay đề xuất của ta trong `raw/` không phải bằng chứng; cần ý nào thì link tới mục nguồn hoặc ý trong `answers.md` chứa ý đó.
+Ô "Được" của phương án chọn và ô "Mất" của mỗi phương án bị loại nêu lý do bằng mã C.
+Dòng "Kết luận" nêu các mã C mà lựa chọn dựa vào; căn cứ yếu nhất trong các mã đó là giá trị của cột "Căn cứ yếu nhất".
+Thứ tự từ mạnh tới yếu là ràng buộc, cao, vừa, thấp.
+Một ADR có kết luận dựa vào suy luận vẫn được duyệt, nhưng dòng trạng thái ghi rõ "chưa đo".
+
+## Cách viết
+
+Tên file là `adr-NNN-<slug>.md`, số tăng dần và không dùng lại.
+Mỗi file theo khung:
+
+```markdown
+# ADR-NNN: <Quyết định trong một câu>
+
+Ngày: YYYY-MM-DD. Trạng thái: đề xuất; <đang chờ gì>.
+
+## Đọc nhanh
+
+- Vấn đề, quyết định, hệ quả và việc tiếp theo, mỗi ý một câu.
+- Căn cứ: <độ mạnh của các lý do trong một câu, nói rõ ý nào là suy luận>.
+
+## 1. Bối cảnh
+
+Quyết định này phục vụ Q-NNN (tên ngắn).
+
+## 2. Căn cứ
+
+| Mã  | Điều ta dựa vào | Bằng chứng                       | Độ tin    |
+| --- | --------------- | -------------------------------- | --------- |
+| C1  | <một ý>         | [<tên ý>](../answers.md#<tên-ý>) | Vừa       |
+| C2  | <một ý>         | Ràng buộc: <link>                | Ràng buộc |
+| C3  | <một ý>         | Suy luận của ta                  | Thấp      |
+
+## 3. Phương án đã xét
+
+| Phương án | Được       | Mất        | Kết quả  |
+| --------- | ---------- | ---------- | -------- |
+| A. <...>  | <...> (C1) | <...> (C3) | **Chọn** |
+| B. <...>  | <...>      | <...> (C2) | Loại     |
+
+**Kết luận:** chọn A vì <...> (C1, C3).
+
+## 4. Quyết định
+
+## 5. Hệ quả
+
+## 6. Xem lại khi
+```
+
+Khi một quyết định được duyệt, sửa dòng trạng thái thành `Trạng thái: đã chấp nhận ngày YYYY-MM-DD; <lý do, kèm số đo nếu có>.` và sửa cột ở bảng trên.
+Khi một quyết định bị thay, ADR mới ghi trong phần bối cảnh nó thay ADR nào; ADR cũ được xóa và thêm vào bảng "Đã xóa".
+PR nào đổi cách factory chạy thì sửa cả [factory.md](../factory.md).

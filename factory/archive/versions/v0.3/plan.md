@@ -2,7 +2,7 @@
 
 > Kế hoạch · viết 06/12/2026
 > Cơ sở: [phân tích Color Slide](../v0.2/analysis.md) · [bộ ADR](../../decisions/README.md) · [kế hoạch v0.2](../v0.2/plan.md)
-> Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../docs/product/).
+> Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong [docs/product/](../../../../docs/product/).
 > Trạng thái: đã hoàn tất Đợt 1–5 (`V03-1` đến `V03-12`, 12/12 issue kỹ thuật đã gộp vào `main`, đã kiểm chứng 6/6 kịch bản Ruleset `game/*`, đã đồng bộ VPS cố định và bật `fanplay-tick.timer` 60 giây); Đợt 6 (`V03-13` / #69) đã chốt game đo `paper-kite` và nhãn `factory-v0.3`, chờ giao cho Chief; lượt này không ghi % hạn mức gói (xem mục 6).
 
 **Xóa bớt mã tự viết, dựa vào tính năng sẵn có của GitHub và Playwright, bỏ kiểm lặp trên VPS cố định, và đưa LLM ra khỏi đường chuyển trạng thái cơ học.**

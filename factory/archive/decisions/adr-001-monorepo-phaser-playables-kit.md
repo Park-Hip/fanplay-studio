@@ -3,7 +3,7 @@
 - **Trạng thái:** Accepted (người vận hành chốt 06/12/2026)
 - **Ngày:** 06/12/2026
 - **Phạm vi:** cấu trúc repo, `packages/playables-kit/`, `packages/readiness-check/`, `games/<slug>/`, `eslint.config.js`, worktree và tài khoản của bot
-- **Liên quan:** [architecture.md](../../docs/engineering/architecture.md) · [ADR-002](adr-002-minimal-game-shell-and-shared-e2e-contract.md) · [ADR-008](adr-008-simplify-factory-tooling.md) · [ADR-009](adr-009-issue-size-and-file-line-limit.md)
+- **Liên quan:** [architecture.md](../../../docs/engineering/architecture.md) · [ADR-002](adr-002-minimal-game-shell-and-shared-e2e-contract.md) · [ADR-008](adr-008-simplify-factory-tooling.md) · [ADR-009](adr-009-issue-size-and-file-line-limit.md)
 
 ADR này ghi lại hiện trạng đã dùng từ v0.1, không đưa thay đổi mới.
 Phiên bản Node được chốt ở [ADR-008](adr-008-simplify-factory-tooling.md), giới hạn dòng mỗi file ở [ADR-009](adr-009-issue-size-and-file-line-limit.md).
