@@ -23,7 +23,7 @@ beforeEach(() => {
   vi.mocked(repoName).mockResolvedValue("owner/fanplay");
 });
 
-describe("factory report — GitHub metrics, H9 admin bypass, pauses & handoff latency", () => {
+describe("factory report - GitHub metrics, H9 admin bypass, pauses & handoff latency", () => {
   it("computes issue durations, extra issues, first-pass rate, H9 bypass, DIAGNOSIS, handoff p50/p95 and idle gaps", () => {
     const data = sampleGameGitHubData();
     const { report, markdown } = buildReportFromData(data);
@@ -191,7 +191,7 @@ describe("factory report — GitHub metrics, H9 admin bypass, pauses & handoff l
   });
 });
 
-describe("factory report — MausBot cachedInput, botName, price sources, turn merging & latency", () => {
+describe("factory report - MausBot cachedInput, botName, price sources, turn merging & latency", () => {
   it("subtracts cachedInput when input >= cachedInput, reads botName, separates reported/estimated/fallback and warns on null costUsd", () => {
     const logLines = [
       // 1) Chief: botName without role, reported costUsd, input >= cachedInput

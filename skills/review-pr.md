@@ -8,7 +8,7 @@
 
 ## Chế độ 1: Chấm PR (`REVIEW_PR`)
 
-CI là nguồn chân lý cho build, `pr-policy`, readiness và E2E 3 khung + monkey test ([ADR-003](../factory/decisions/adr-003-build-once-and-evidence-review.md), [ADR-004](../factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md)); Reviewer **không** chạy lại full `pnpm factory verify` cục bộ khi chấm PR thường lệ.
+CI là nguồn chân lý cho build, `pr-policy`, readiness và E2E 3 khung + monkey test; Reviewer **không** chạy lại full `pnpm factory verify` cục bộ khi chấm PR thường lệ.
 
 1. Kiểm cổng PR, đối chiếu `headSha` bằng đúng `<sha>` 40 ký tự và lấy `<run_id>` của lượt CI `check` xanh:
 

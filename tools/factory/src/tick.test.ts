@@ -203,7 +203,7 @@ async function startMockMausbotServer(): Promise<MockMausbotServer> {
   });
 }
 
-describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
+describe("factory tick deterministic coordinator (V03-9)", () => {
   let stateDir: string;
   let mausbot: MockMausbotServer;
 
@@ -228,7 +228,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     FACTORY_REVIEWER_MENTION: "@Reviewer",
   });
 
-  it("ADR-005 #1 (duplicate event seen twice): dispatches once and returns noop_same_key on repeat", async () => {
+  it("duplicate event seen twice: dispatches once and returns noop_same_key on repeat", async () => {
     setupGithubMock({ reviews: [] });
 
     const first = await runTick("tap-dot", { stateDir, env: baseEnv() });
@@ -251,7 +251,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(mausbot.postRequests).toHaveLength(1);
   });
 
-  it("ADR-005 #2 (missed event): reconciles directly to the latest GitHub state when intermediate events were skipped", async () => {
+  it("missed event: reconciles directly to the latest GitHub state when intermediate events were skipped", async () => {
     // Tick 1 sees fresh issue #5 with no open PR -> dispatches BUILD_ISSUE to Builder.
     setupGithubMock({
       openPrNumbers: [],
@@ -281,7 +281,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(mausbot.turnsStarted[1]?.mentions).toEqual([mausbot.bots.builder]);
   });
 
-  it("ADR-005 #3 (abrupt crash after HTTP 202 before state file persisted): reclaims stale lock, hits sendId idempotency without duplicate turn, and persists state", async () => {
+  it("abrupt crash after HTTP 202 before state file persisted: reclaims stale lock, hits sendId idempotency without duplicate turn, and persists state", async () => {
     setupGithubMock({ reviews: [] });
 
     // Simulate SIGKILL / write crash right after OpenMausBot accepted HTTP 202.
@@ -339,7 +339,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(mausbot.postRequests).toHaveLength(2);
   });
 
-  it("ADR-005 #4 (FIX_CI fails 2 times consecutively -> DIAGNOSE): routes 1st red to Builder, 2nd red to Reviewer, and post-DIAGNOSIS back to Builder", async () => {
+  it("FIX_CI fails 2 times consecutively -> DIAGNOSE: routes 1st red to Builder, 2nd red to Reviewer, and post-DIAGNOSIS back to Builder", async () => {
     // 1st CI failure on OLD_SHA -> FIX_CI to Builder
     setupGithubMock({
       prHeadSha: OLD_SHA,
@@ -395,7 +395,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(mausbot.turnsStarted[2]?.mentions).toEqual([mausbot.bots.builder]);
   });
 
-  it("ADR-010: sends the failed log of a red policy check to the Builder, not the green ci.yml run's", async () => {
+  it("sends the failed log of a red policy check to the Builder, not the green ci.yml run's", async () => {
     const policyRunUrl = `https://github.com/${REPO}/actions/runs/90`;
     setupGithubMock({
       reviews: [],
@@ -415,7 +415,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(gh).not.toHaveBeenCalledWith("run", "view", "71", "--repo", REPO, "--log-failed");
   });
 
-  it("ADR-010: a second red policy check on a new head routes to the Reviewer for DIAGNOSE", async () => {
+  it("a second red policy check on a new head routes to the Reviewer for DIAGNOSE", async () => {
     const policyFail = { conclusion: "failure", completedAt: "2026-12-09T08:05:00Z" };
     const green = (sha: string, order: number) => ({
       ...ciRun("completed", "success", sha, order),
@@ -442,7 +442,7 @@ describe("factory tick deterministic coordinator (V03-9 / ADR-005)", () => {
     expect(res.targetBot).toBe("Reviewer");
   });
 
-  it("ADR-010: an approved PR that touches the lockfile goes to a human, not into an auto-merge wait", async () => {
+  it("an approved PR that touches the lockfile goes to a human, not into an auto-merge wait", async () => {
     setupGithubMock({
       prAutoMerge: true,
       extraFiles: ["pnpm-lock.yaml"],

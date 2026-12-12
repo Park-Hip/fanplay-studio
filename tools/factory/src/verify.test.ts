@@ -102,7 +102,7 @@ describe("withTitle", () => {
   });
 });
 
-describe("build-once contract (ADR-003)", () => {
+describe("build-once contract", () => {
   it("runs `build` exactly once before `readiness` and `e2e` in verify steps", () => {
     const steps = stepsFor(path.join(ROOT, "games", "tap-dot"));
     const buildSteps = steps.filter((step) => /\bbuild\b/.test(step.command));
@@ -163,7 +163,7 @@ describe("build-once contract (ADR-003)", () => {
   });
 });
 
-describe("verify --fast inner-loop mode (ADR-003 #4)", () => {
+describe("verify --fast inner-loop mode", () => {
   it("resolves gameplay specs by default, falls back to contract.spec.ts on template, and validates --spec", async () => {
     const tapDotDir = gameDir("tap-dot");
     expect(await resolveFastSpecs(tapDotDir)).toEqual(["e2e/gameplay.spec.ts"]);
@@ -215,7 +215,7 @@ describe("verify --fast inner-loop mode (ADR-003 #4)", () => {
       steps: [],
     };
     const md = formatVerifyReport(fastPass);
-    expect(md).toContain("## Verify: cho-dem → PASS (fast — 1 viewport only)");
+    expect(md).toContain("## Verify: cho-dem → PASS (fast - 1 viewport only)");
     expect(md).toContain(`1 viewport only (${FAST_VIEWPORT_PROJECT})`);
     expect(md).toContain("e2e/gameplay.spec.ts");
     expect(md).toContain("pnpm factory verify cho-dem");

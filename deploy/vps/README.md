@@ -1,7 +1,7 @@
 # Factory trên VPS
 
 Một VPS chạy MausBot server và đội bot; người dùng (bạn và mentor) mở trình duyệt, không cài gì.
-Thiết kế tổng thể: [spec v0.1](../../factory/versions/v0.1/plan.md); quy trình MausBot: [mausbot-setup.md](../../factory/runbooks/mausbot-setup.md).
+Thiết kế tổng thể: [spec v0.1](../../factory/archive/versions/v0.1/plan.md); quy trình MausBot: [mausbot-setup.md](../../factory/runbooks/mausbot-setup.md).
 
 Đã chạy thử và kiểm chứng trên **AWS Lightsail Ubuntu 24.04.5 LTS** (2 vCPU, 8 GB RAM + 4 GB swap, 160 GB SSD, `Node v24.23`, `pnpm 10.19`, `openmausbot 0.1.195`).
 
@@ -28,7 +28,7 @@ Script chạy an toàn nhiều lần và làm tự động:
 - Cài Chromium và thư viện hệ thống qua `pnpm --filter @fanplay/playables-e2e exec playwright ...` (vì `@playwright/test` nằm ở package `@fanplay/playables-e2e`, không nằm ở root).
 - Tạo user `factory`, clone repo vào `/srv/fanplay/repo`, dựng 3 worktree `/srv/fanplay/worktrees/{chief,builder,review}`.
 - Cài wrapper `/home/factory/.local/bin/gh` tự chuyển `GH_CONFIG_DIR=~/.config/gh-reviewer` khi chạy trong `/srv/fanplay/worktrees/review` (hoạt động độc lập với engine Claude/Codex/Command Code), khoá quyền `0700` cho `~/.config/gh*`, nạp sẵn các biến môi trường vào `/etc/profile.d/fanplay.sh` và `/etc/fanplay/tick.env`, đồng thời chép sẵn các unit điều phối `fanplay-tick.service`, `fanplay-tick.timer`, `fanplay-tick@.service`, `fanplay-tick@.timer` vào `/etc/systemd/system/`.
-- Kiểm tra `PUBLIC_IP` hợp lệ trước khi cấu hình preview (có thể truyền tay `sudo PUBLIC_IP=<ipv4> bash setup.sh`), bọc `(umask 077; ...)` khi ghi `/etc/caddy/preview.env` và `/root/preview-password.txt`, ghi site preview vào `/etc/caddy/sites.d/fanplay-preview.caddy` và nạp qua `import /etc/caddy/sites.d/*.caddy` trong `/etc/caddy/Caddyfile` — **không ghi đè** các site khác nếu VPS chạy chung dịch vụ.
+- Kiểm tra `PUBLIC_IP` hợp lệ trước khi cấu hình preview (có thể truyền tay `sudo PUBLIC_IP=<ipv4> bash setup.sh`), bọc `(umask 077; ...)` khi ghi `/etc/caddy/preview.env` và `/root/preview-password.txt`, ghi site preview vào `/etc/caddy/sites.d/fanplay-preview.caddy` và nạp qua `import /etc/caddy/sites.d/*.caddy` trong `/etc/caddy/Caddyfile` - **không ghi đè** các site khác nếu VPS chạy chung dịch vụ.
 
 > Lưu ý firewall: ngoài `ufw` trong Ubuntu, cần mở thêm **TCP 80 và 443** trên firewall của nhà cung cấp VPS (ví dụ AWS Lightsail → Networking) để trình duyệt ngoài mở được `https://play.<ip-gach-noi>.sslip.io/<slug>/`. MausBot tunnel chạy outbound nên không cần mở cổng.
 
@@ -106,7 +106,7 @@ sudo -iu factory openmausbot access add @appota.com   # cho phép nhân sự @ap
 Có thể dựng bằng UI theo [mausbot-setup.md](../../factory/runbooks/mausbot-setup.md) mục 3–4, hoặc dùng `openmausbot team apply` / `openmausbot set-model` với working folder `/srv/fanplay/worktrees/{chief,builder,review}`.
 Khi tạo luồng mới cho một game trong room `"Factory"`, luôn đặt tiêu đề luồng bắt đầu bằng `[<slug>] <Tên game>` để `pnpm factory tick` tự gắn kết đúng `threadId`.
 
-Bốn thiết lập bắt buộc trên VPS Ubuntu 24.04 cho luồng v0.3 ([ADR-005](../../factory/decisions/adr-005-deterministic-state-coordinator.md), [spike V03-8](../../factory/versions/v0.3/spike-mausbot.md)):
+Bốn thiết lập bắt buộc trên VPS Ubuntu 24.04 cho luồng v0.3 ([spike V03-8](../../factory/archive/versions/v0.3/spike-mausbot.md)):
 
 - **`computer: off`** cho cả 3 bot (tắt điều khiển màn hình desktop; bot vẫn chạy đầy đủ shell/file trong worktree).
 - **`approval: full`** cho cả 3 bot (Codex ở chế độ `auto` gọi sandbox `bwrap`, bị AppArmor Ubuntu 24.04 chặn với lỗi `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`; ranh giới an toàn đã khoá bằng user Linux không có `sudo` và ruleset GitHub trên `main`).

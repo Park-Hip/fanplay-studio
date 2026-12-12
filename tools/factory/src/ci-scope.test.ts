@@ -120,7 +120,7 @@ describe("classifyCiScope", () => {
     "package.json",
     ".github/workflows/ci.yml",
     "tsconfig.base.json",
-    "factory/versions/v0.2/plan.md",
+    "factory/README.md",
     "AGENTS.md",
   ])("runs full E2E when shared or root file %s changes", (sharedFile) => {
     const solo = classifyCiScope({

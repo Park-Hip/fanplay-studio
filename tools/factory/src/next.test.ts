@@ -435,7 +435,7 @@ describe("factory next state machine (V03-7: FIX_PR, native reviews, FIX_CI stre
   });
 });
 
-describe("failed checks outside ci.yml and maintainer-owned paths (ADR-010)", () => {
+describe("failed checks outside ci.yml and maintainer-owned paths", () => {
   const policyRunUrl = `https://github.com/${REPO}/actions/runs/90`;
   const policyLog =
     "policy\tCheck game PR policy\t2026-12-09T08:00:00.0000000Z Error: Game PR changes a file outside its scope: tools/x.ts";

@@ -84,10 +84,10 @@ describe("export-log redaction & leak verification", () => {
 
   it("verifies existing v0.1 and v0.2 repository logs contain zero redaction leaks", async () => {
     for (const rel of [
-      "factory/versions/v0.1/logs/usage.jsonl",
-      "factory/versions/v0.1/logs/spans.jsonl",
-      "factory/versions/v0.2/logs/usage.jsonl",
-      "factory/versions/v0.2/logs/spans.jsonl",
+      "factory/archive/versions/v0.1/logs/usage.jsonl",
+      "factory/archive/versions/v0.1/logs/spans.jsonl",
+      "factory/archive/versions/v0.2/logs/usage.jsonl",
+      "factory/archive/versions/v0.2/logs/spans.jsonl",
     ]) {
       const content = await readFile(path.join(ROOT, rel), "utf8");
       expect(findRedactionLeaks(content), `Leaks in ${rel}`).toEqual([]);
@@ -95,7 +95,7 @@ describe("export-log redaction & leak verification", () => {
   });
 });
 
-describe("exportMausbotLogs — SQLite + JSONL filtering and end-to-end export", () => {
+describe("exportMausbotLogs - SQLite + JSONL filtering and end-to-end export", () => {
   it("filters usage.jsonl, spans.jsonl, and SQLite messages.db by discovered threadId and redacts all outputs", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "fanplay-export-"));
     const mausbotDir = path.join(dir, ".openmausbot");

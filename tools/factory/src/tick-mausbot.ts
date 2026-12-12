@@ -124,7 +124,7 @@ function asObj(val: unknown): Record<string, unknown> | null {
 }
 
 function matchesSlugPrefix(title: string, slug: string): boolean {
-  const match = /^\[([a-z0-9-]+)\](?=$|[\s:—–-])/i.exec(title.trim());
+  const match = /^\[([a-z0-9-]+)\](?=$|[\s:\u2014\u2013-])/i.exec(title.trim());
   return match?.[1]?.toLowerCase() === slug.toLowerCase();
 }
 

@@ -5,7 +5,7 @@ import { isMaintainerOwnedPath, maintainerOwnedPaths } from "./maintainer-owned.
 import { CONTRACT_WRAPPERS } from "./pr-policy.ts";
 import { ROOT } from "./workspace.ts";
 
-/** ADR-010: a human owns every path by default; the bot account may only own game code. */
+/** A human owns every path by default; the bot account may only own game code. */
 
 const MAINTAINER = "@Park-Hip";
 const BOT = "@parkhip-bot-junior";

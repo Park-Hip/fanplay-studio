@@ -2,7 +2,7 @@ import { CONTRACT_WRAPPERS } from "./pr-policy.ts";
 
 /**
  * Paths a bot cannot get merged on its own: `.github/CODEOWNERS` gives them to the maintainer
- * (ADR-010), so a PR touching one waits for the maintainer's Code Owner review even after CI is
+ *, so a PR touching one waits for the maintainer's Code Owner review even after CI is
  * green and the Reviewer approved. `codeowners.test.ts` keeps this list and CODEOWNERS in step.
  */
 

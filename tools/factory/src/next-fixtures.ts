@@ -130,7 +130,7 @@ export interface MockGithubConfig {
   extraFiles?: readonly string[];
   /** `head_sha` of workflow runs fetched by id (a failed check's own run); defaults to the PR head. */
   otherRunHeadSha?: string;
-  /** Completed `policy` check-runs per commit SHA, newest conclusion first (ADR-010). */
+  /** Completed `policy` check-runs per commit SHA, newest conclusion first. */
   policyChecks?: Record<string, { conclusion: string; completedAt?: string }>;
   baseSpec?: string;
   headSpec?: string;

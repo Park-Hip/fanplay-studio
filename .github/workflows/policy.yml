@@ -1,4 +1,4 @@
-# Required gate for game pull requests (ADR-010, amended 2026-12-09). The PR is data here, never code.
+# Required gate for game pull requests. The PR is data here, never code.
 #
 # `pull_request_target` takes this workflow file from the default branch (`main`), and the job
 # below checks out the tip of `main` too. `pr-policy` therefore always runs the trusted code that

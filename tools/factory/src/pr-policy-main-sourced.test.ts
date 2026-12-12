@@ -13,7 +13,7 @@ import { RM_TEMP } from "./test-fixtures.ts";
 vi.mock("./github.ts");
 
 /**
- * ADR-010 (amended): the policy gate runs from the tip of `main`, the default branch only the
+ * The policy gate runs from the tip of `main`, the default branch only the
  * maintainer can merge into, and treats the PR base and head as git objects. These tests model
  * that setup: a clone with `main` checked out, the game branch (the PR base) only as objects, and
  * the head only reachable through `refs/pull/<n>/head`, fetched without ever checking it out.
@@ -70,7 +70,7 @@ Verify tap-dot: PASS
 [Ảnh và báo cáo E2E (\`e2e-evidence\`)](https://github.com/${repo}/commit/${sha}/checks)`;
 }
 
-describe("pr-policy from the tip of main (ADR-010)", () => {
+describe("pr-policy from the tip of main", () => {
   let origin: string;
   let consumer: string;
   let canary: string;

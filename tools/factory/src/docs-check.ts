@@ -2,10 +2,15 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { USAGE } from "./cli-usage.ts";
+import { proseOf, relativeLinks } from "./markdown.ts";
+import { checkRdLoop } from "./rd-loop-check.ts";
+
+export { proseOf };
 
 /**
  * Mechanical checks that keep the documentation and the agent instructions honest:
- * relative Markdown links resolve, and instructions only name `pnpm factory` commands that exist.
+ * relative Markdown links resolve, instructions only name `pnpm factory` commands that exist, and
+ * the documents of the factory R&D loop follow its rules (`rd-loop-check.ts`).
  */
 
 export interface DocsIssue {
@@ -33,11 +38,11 @@ const SKIP_DIRS = new Set([
   "playwright-report",
   ".factory",
   ".git",
-  // Raw inputs and exported logs are kept byte-for-byte as captured, so they are never rewritten.
+  // Exported logs are kept byte-for-byte as captured, so they are never rewritten.
   "logs",
-  "raw",
 ]);
-const LINK_PATTERN = /\]\(([^)\s]+)\)/g;
+/** Research spikes of the R&D loop live here; every other `raw/` folder holds captures kept as-is. */
+const LOOP_RAW = "factory/raw";
 
 /** Every `pnpm factory <command>` named in the CLI usage text. */
 export function knownCommands(usage: string = USAGE): Set<string> {
@@ -56,6 +61,7 @@ export async function checkDocs(
   const issues: DocsIssue[] = [];
   for (const [file, text] of texts) issues.push(...checkLinks(root, file, text));
   issues.push(...checkCommands(texts, commands));
+  issues.push(...checkRdLoop(texts));
 
   return { issues, counts: { markdownFiles: files.length } };
 }
@@ -75,7 +81,8 @@ async function listMarkdown(root: string, dir = ""): Promise<string[]> {
   for (const entry of entries) {
     const rel = dir === "" ? entry.name : `${dir}/${entry.name}`;
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) out.push(...(await listMarkdown(root, rel)));
+      const capture = entry.name === "raw" && rel !== LOOP_RAW;
+      if (!SKIP_DIRS.has(entry.name) && !capture) out.push(...(await listMarkdown(root, rel)));
     } else if (entry.name.endsWith(".md")) {
       out.push(rel);
     }
@@ -83,39 +90,12 @@ async function listMarkdown(root: string, dir = ""): Promise<string[]> {
   return out.sort();
 }
 
-/** Text outside fenced code blocks and inline code, so examples are not treated as links. */
-export function proseOf(text: string): string {
-  let inFence = false;
-  return text
-    .split("\n")
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) {
-        inFence = !inFence;
-        return "";
-      }
-      return inFence ? "" : line.replace(/`[^`]*`/g, "``");
-    })
-    .join("\n");
-}
-
 function checkLinks(root: string, file: string, text: string): DocsIssue[] {
   const issues: DocsIssue[] = [];
-  const dir = path.posix.dirname(file);
-  for (const match of proseOf(text).matchAll(LINK_PATTERN)) {
-    const target = match[1] ?? "";
-    // Template placeholders such as `{{checks}}` are filled in later, not files.
-    if (/^(https?:|mailto:|#)/.test(target) || target.includes("{{")) continue;
-    const [rawPath = ""] = target.split("#");
-    if (rawPath === "") continue;
-    let decoded = rawPath;
-    try {
-      decoded = decodeURIComponent(rawPath);
-    } catch {
-      // Keep the raw path; a malformed escape is reported as a missing file below.
-    }
-    const resolved = path.posix.normalize(path.posix.join(dir, decoded));
-    if (resolved.startsWith("..") || !existsSync(path.join(root, resolved))) {
-      issues.push({ file, message: `broken link "${target}" (resolves to ${resolved})` });
+  for (const link of relativeLinks(file, text)) {
+    if (link.sameFile) continue;
+    if (link.resolved.startsWith("..") || !existsSync(path.join(root, link.resolved))) {
+      issues.push({ file, message: `broken link "${link.target}" (resolves to ${link.resolved})` });
     }
   }
   return issues;
@@ -129,7 +109,7 @@ function checkCommands(
     file === "AGENTS.md" ||
     /^(bots|skills)\/[^/]+\.md$/.test(file) ||
     /^templates\/[^/]+\/AGENTS\.md$/.test(file) ||
-    /^factory\/(README\.md|runbooks\/)/.test(file);
+    /^factory\/(README\.md|factory\.md|runbooks\/)/.test(file);
   const issues: DocsIssue[] = [];
   for (const [file, text] of texts) {
     if (!living(file)) continue;

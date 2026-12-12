@@ -27,14 +27,14 @@ const POLICY_TEST_SLUG = "_policy-test";
 const READINESS_ALLOW_FILE = "readiness.allow.json";
 
 /**
- * `pull_request_target` is how CI runs the gate from the base branch (ADR-010); `pull_request`
+ * `pull_request_target` is how CI runs the gate from the base branch; `pull_request`
  * remains for the early-feedback copy inside `check` and for local runs.
  */
 const PR_EVENTS = new Set(["pull_request", "pull_request_target"]);
 
 /**
  * Thin wrapper files in `games/<slug>/` that call into `@fanplay/playables-e2e`.
- * Game PRs may not edit them, and their contents must match `templates/game-shell/` (ADR-002).
+ * Game PRs may not edit them, and their contents must match `templates/game-shell/`.
  */
 export const CONTRACT_WRAPPERS = ["e2e/contract.spec.ts", "playwright.config.ts"] as const;
 
@@ -169,7 +169,7 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
  * The head's contract wrappers must match `templates/game-shell` as the game branch had it where
  * the PR branched off (the merge base), not as `main` has it now.
  *
- * The gate runs from `main` (ADR-010), whose template and wrapper list can be newer than a game
+ * The gate runs from `main`, whose template and wrapper list can be newer than a game
  * branch that has not synced yet. Comparing with `main` would reject every PR on such a branch,
  * while the path lock already forbids the PR from touching the wrappers. So the wrappers checked
  * are those the merge-base template has (limited to `CONTRACT_WRAPPERS`); a wrapper that `main`

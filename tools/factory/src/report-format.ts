@@ -29,7 +29,7 @@ function fmtSeconds(sec: number): string {
 }
 
 function fmtTime(iso: string | null): string {
-  return iso ? `${iso.slice(0, 16).replace("T", " ")}Z` : "—";
+  return iso ? `${iso.slice(0, 16).replace("T", " ")}Z` : "-";
 }
 
 function fmtTokens(count: number): string {
@@ -42,13 +42,13 @@ function fmtUsd(usd: number): string {
 }
 
 function fmtSources(sources: readonly PriceSource[]): string {
-  return sources.length > 0 ? sources.map((s) => `\`${s}\``).join(" + ") : "—";
+  return sources.length > 0 ? sources.map((s) => `\`${s}\``).join(" + ") : "-";
 }
 
 function formatIssueRow(issue: IssueMetric, report: FactoryReport): string {
   const kind = issue.isExtra ? "Phát sinh" : "Kế hoạch";
   const duration = issue.durationMinutes !== null ? fmtMinutes(issue.durationMinutes) : "đang mở";
-  const prs = issue.prNumbers.length > 0 ? issue.prNumbers.map((n) => `#${n}`).join(", ") : "—";
+  const prs = issue.prNumbers.length > 0 ? issue.prNumbers.map((n) => `#${n}`).join(", ") : "-";
   const notes: string[] = [];
   if (issue.reviewFailCount > 0) notes.push(`Reviewer trả lại ${issue.reviewFailCount} lần`);
   if (issue.diagnosisCount > 0) notes.push(`${issue.diagnosisCount} DIAGNOSIS`);
@@ -61,7 +61,7 @@ function formatIssueRow(issue: IssueMetric, report: FactoryReport): string {
     );
   }
   const title = escapeCell(issue.title);
-  return `| #${issue.number} ${title} | ${kind} | ${issue.state} | ${issue.author} | ${fmtTime(issue.effectiveStartAt)} | ${fmtTime(issue.closedAt)} | ${duration} | ${prs} | ${notes.join("; ") || "—"} |`;
+  return `| #${issue.number} ${title} | ${kind} | ${issue.state} | ${issue.author} | ${fmtTime(issue.effectiveStartAt)} | ${fmtTime(issue.closedAt)} | ${duration} | ${prs} | ${notes.join("; ") || "-"} |`;
 }
 
 function formatPrRow(pr: PrMetric): string {
@@ -75,9 +75,9 @@ function formatPrRow(pr: PrMetric): string {
   if (pr.ciRuns.success > 0) ciParts.push(`${pr.ciRuns.success} xanh`);
   if (pr.ciRuns.failure > 0) ciParts.push(`${pr.ciRuns.failure} đỏ`);
   if (pr.ciRuns.other > 0) ciParts.push(`${pr.ciRuns.other} khác`);
-  const ciText = ciParts.length > 0 ? ciParts.join(", ") : "—";
+  const ciText = ciParts.length > 0 ? ciParts.join(", ") : "-";
 
-  let verdictText = "—";
+  let verdictText = "-";
   if (pr.verdicts.length > 0) {
     const chain = pr.verdicts.map((v) => v.status).join(" → ");
     verdictText =
@@ -91,7 +91,7 @@ function formatPrRow(pr: PrMetric): string {
   if (pr.passedFirstReview === false && pr.verdicts.length > 0) {
     notes.push(`${pr.verdicts.length} lượt chấm`);
   }
-  return `| #${pr.number} | ${kindLabel} | \`${pr.baseRef}\` | ${pr.author} | ${ciText} | ${verdictText} | ${mergedBy} | ${fmtTime(pr.mergedAt)} | ${notes.join("; ") || "—"} |`;
+  return `| #${pr.number} | ${kindLabel} | \`${pr.baseRef}\` | ${pr.author} | ${ciText} | ${verdictText} | ${mergedBy} | ${fmtTime(pr.mergedAt)} | ${notes.join("; ") || "-"} |`;
 }
 
 function formatBotCostTable(rows: readonly CostAggregateRow[], report: FactoryReport): string[] {
@@ -105,12 +105,12 @@ function formatBotCostTable(rows: readonly CostAggregateRow[], report: FactoryRe
   ];
   for (const row of rows) {
     const models = escapeCell(row.models.join(", "));
-    const runText = row.activeMinutes > 0 ? fmtMinutes(row.activeMinutes) : "—";
+    const runText = row.activeMinutes > 0 ? fmtMinutes(row.activeMinutes) : "-";
     lines.push(
       `| ${escapeCell(row.key)} | ${models} | ${row.turns} | ${runText} | ${fmtTokens(row.uncachedInputTokens)} | ${fmtTokens(row.cachedInputTokens)} | ${fmtTokens(row.outputTokens)} | ${fmtUsd(row.costUsd)} | ${fmtSources(row.priceSources)} | ${fmtNum(row.sharePercent)}% |`,
     );
   }
-  const totalRun = cost.botActiveMinutes > 0 ? fmtMinutes(cost.botActiveMinutes) : "—";
+  const totalRun = cost.botActiveMinutes > 0 ? fmtMinutes(cost.botActiveMinutes) : "-";
   lines.push(
     `| **Tổng** | | **${cost.totalTurns}** | **${totalRun}** | **${fmtTokens(cost.uncachedInputTokens)}** | **${fmtTokens(cost.cachedInputTokens)}** | **${fmtTokens(cost.outputTokens)}** | **${fmtUsd(cost.totalCostUsd)}** | ${fmtSources(cost.priceSources)} | **100%** |`,
   );

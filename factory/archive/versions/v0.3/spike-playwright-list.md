@@ -1,16 +1,16 @@
 # Biên bản spike: `playwright test --list --reporter=json` (V03-6)
 
 > Biên bản kỹ thuật · `V03-6` (Issue #62) · thực hiện 06/12/2026
-> Cơ sở: [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md) · [Kế hoạch v0.3](plan.md) · [Phân tích v0.2, B6 & B10](../v0.2/analysis.md#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)
+> Cơ sở: [ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md) · [Kế hoạch v0.3](plan.md) · [Phân tích v0.2, B6 & B10](../v0.2/analysis.md#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)
 
 **Kết luận ngắn:** `playwright test --list --reporter=json` (`@playwright/test` `1.65.2`) xuất đúng tiêu đề và annotation `skip`/`fixme` cho các khai báo tĩnh ở mức file (kể cả ca `https://` đứng trước `test.skip` cùng dòng), nhưng **bỏ lọt 3 tín hiệu bắt buộc của cổng bảo vệ test** (`test.skip` bên trong thân hàm test/`beforeEach`, `describe.skip`/`describe.only` rỗng kể cả khi bật `--forbid-only`, và kiểm từ xa qua GitHub API khi spec import `../src/*`).
-Theo đúng nhánh dự phòng đã chốt tại [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md#quyết-định), repo chuyển sang **một module AST duy nhất dùng `ts.createSourceFile`** (`tools/factory/src/test-ast.ts`) cho toàn bộ `e2e/**/*.spec.ts` và diff PR, xóa sạch 2 lexer viết tay.
+Theo đúng nhánh dự phòng đã chốt tại [ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md#quyết-định), repo chuyển sang **một module AST duy nhất dùng `ts.createSourceFile`** (`tools/factory/src/test-ast.ts`) cho toàn bộ `e2e/**/*.spec.ts` và diff PR, xóa sạch 2 lexer viết tay.
 
 ---
 
 ## 1. Câu hỏi cần xác minh
 
-[ADR-008](../../decisions/adr-008-simplify-factory-tooling.md) đặt điều kiện spike trước khi thay 2 lexer viết tay (`test-titles.ts`, `quarantine-tokens.ts` + `quarantine-scan.ts`):
+[ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md) đặt điều kiện spike trước khi thay 2 lexer viết tay (`test-titles.ts`, `quarantine-tokens.ts` + `quarantine-scan.ts`):
 
 1. `playwright test --list --reporter=json` có xuất đầy đủ danh sách test, tiêu đề và annotation `skip`/`fixme`/`only` trên mọi file `e2e/*.spec.ts` (gồm cả `https://` trước `test.skip` cùng dòng) hay không?
 2. Lệnh có bỏ sót mẫu làm yếu test nào mà cổng `R3` phải chặn, hoặc vướng ràng buộc thực thi khi so `base` và `head` của PR hay không?
@@ -55,13 +55,13 @@ Theo đúng nhánh dự phòng đã chốt tại [ADR-008](../../decisions/adr-0
    Spec thực tế như `games/color-slide/e2e/gameplay.spec.ts` import trực tiếp `../src/board.ts`, `../src/i18n.ts`, `../src/levels.ts` và `./fixtures.ts`.
    Các lệnh `pr-check`, `merge-pr`, `next` đọc PR từ xa từ worktree của Reviewer/Chief (chưa checkout `base.sha` và `head.sha`), nên muốn chạy `--list` phải tạo 2 git worktree đầy đủ kèm `node_modules` và chạy 2 tiến trình con (`~1,2–1,5s` trên máy nhanh, `~3–5s` dưới tải CPU steal của VPS), trong khi vẫn phải đọc mã nguồn/diff để bắt `eslint-disable`, `waitForTimeout` và ép kiểu `e2eConfig` / `DebugState`.
 
-Nếu ghép cả `--list` lẫn bộ quét AST thì sinh ra hai bộ quét chồng chéo cho cùng một luật `R3` (ngược nguyên tắc "một nơi định nghĩa cho mỗi quy tắc" của [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md)), mà mọi trường hợp hợp lệ của spec trong repo đều dùng tiêu đề chuỗi tĩnh để đối chiếu mục "Bằng chứng" của issue.
+Nếu ghép cả `--list` lẫn bộ quét AST thì sinh ra hai bộ quét chồng chéo cho cùng một luật `R3` (ngược nguyên tắc "một nơi định nghĩa cho mỗi quy tắc" của [ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md)), mà mọi trường hợp hợp lệ của spec trong repo đều dùng tiêu đề chuỗi tĩnh để đối chiếu mục "Bằng chứng" của issue.
 
 ---
 
 ## 4. Quyết định triển khai
 
-Kích hoạt đường lùi đã được phê duyệt sẵn trong [ADR-008, mục Quyết định 1](../../decisions/adr-008-simplify-factory-tooling.md#quyết-định):
+Kích hoạt đường lùi đã được phê duyệt sẵn trong [ADR-008, mục Quyết định 1](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md#quyết-định):
 
 1. **Một module AST duy nhất (`tools/factory/src/test-ast.ts`) trên `ts.createSourceFile`:**
    Dùng parser chính thức của `typescript` (`~6.0.3` đã có ở thư mục gốc), không viết tay bất kỳ bộ tách token hay regex cắt comment `//.*$` nào, thời gian chạy `< 1ms`/file.
