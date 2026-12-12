@@ -211,7 +211,7 @@ describe("seeded monkey PRNG and seed parsing", () => {
     });
   });
 
-  it("fails on an intentional soft-lock fixture and reproduces the exact failure from the printed seed (ADR-003 #3)", async () => {
+  it("fails on an intentional soft-lock fixture and reproduces the exact failure from the printed seed", async () => {
     const firstLogs: string[] = [];
     const firstFixture = createStatefulFixture({ softLockAfterInteractions: 3 });
 

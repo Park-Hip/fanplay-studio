@@ -1,16 +1,16 @@
-# Cấu hình GitHub Ruleset `game/*` và kiểm chứng ADR-004, ADR-010
+# Cấu hình GitHub Ruleset `game/*` và kiểm chứng cổng PR
 
-Thư mục này lưu payload chuẩn cho Ruleset bảo vệ nhánh `game/*` theo [ADR-004](../../factory/archive/decisions/adr-004-split-pr-policy-and-native-merge-gate.md) và [ADR-010](../../factory/archive/decisions/adr-010-base-sourced-policy-gate.md):
+Thư mục này lưu payload chuẩn cho Ruleset bảo vệ nhánh `game/*`:
 
-- `actions-policy-pull-request-target.json`: Actions policy cho phép sự kiện `pull_request_target` chỉ với `policy.yml` (điều kiện tiên quyết của `policy`, xem [mục 0](#0-bật-cổng-policy-adr-010-bản-sửa-2026-12-09-thứ-tự-bắt-buộc)).
+- `actions-policy-pull-request-target.json`: Actions policy cho phép sự kiện `pull_request_target` chỉ với `policy.yml` (điều kiện tiên quyết của `policy`, xem [mục 0](#0-bật-cổng-policy-thứ-tự-bắt-buộc)).
 - `ruleset-game-policy-test.json`: ruleset thử nghiệm chỉ nhắm vào `refs/heads/game/_policy-test` để chạy đủ 6 kịch bản kiểm chứng trước khi bật cho toàn bộ `game/*`.
 - `ruleset-game.json`: ruleset chính thức cho `refs/heads/game/*` (cập nhật ruleset `Fanplay game CI`, `id: 28666028`):
   - Cấm xóa nhánh (`deletion`) và cấm force-push (`non_fast_forward`).
   - Bắt buộc Pull Request với `required_approving_review_count: 1`, `require_code_owner_review: true` (`.github/CODEOWNERS`: `Park-Hip` sở hữu mặc định mọi đường dẫn, `@parkhip-bot-junior` chỉ sở hữu `games/**`), `dismiss_stale_reviews_on_push: true`, `require_extra_approval_for_unattributed_changes: true`.
-  - Bắt buộc hai required check từ GitHub Actions (`integration_id: 15368`, `strict_required_status_checks_policy: true`, `do_not_enforce_on_create: true`): `check` ([`ci.yml`](../../.github/workflows/ci.yml)) và `policy` ([`policy.yml`](../../.github/workflows/policy.yml), ADR-010). **Chỉ áp sau khi làm đủ [mục 0](#0-bật-cổng-policy-adr-010-bản-sửa-2026-12-09-thứ-tự-bắt-buộc).**
+  - Bắt buộc hai required check từ GitHub Actions (`integration_id: 15368`, `strict_required_status_checks_policy: true`, `do_not_enforce_on_create: true`): `check` ([`ci.yml`](../../.github/workflows/ci.yml)) và `policy` ([`policy.yml`](../../.github/workflows/policy.yml)). **Chỉ áp sau khi làm đủ [mục 0](#0-bật-cổng-policy-thứ-tự-bắt-buộc).**
   - Admin (`Park-Hip`, `actor_id: 136546121`) chỉ được bypass ở chế độ `pull_request` (không push thẳng); dùng để gộp PR đồng bộ `sync/* -> game/<slug>`.
 
-## 0. Bật cổng `policy` (ADR-010, bản sửa 2026-12-09): thứ tự bắt buộc
+## 0. Bật cổng `policy`: thứ tự bắt buộc
 
 `policy.yml` chạy bằng `pull_request_target`.
 GitHub lấy file workflow từ **nhánh mặc định** (`main`), không từ nhánh đích của PR; job cũng checkout đầu `main` và chạy `pr-policy` của `main`.
@@ -108,7 +108,7 @@ Mục này được gọi từ mục 0 (bước 3 và 4); chỉ làm sau khi `ma
    echo "Created test ruleset: $TEST_RULESET_ID"
    ```
 
-2. Kiểm chứng 6 ca của ADR-004 trên nhánh `issue/<n>-tap-dot -> game/_policy-test` (lệnh `pr-policy` hỗ trợ nhánh đích `game/_policy-test` kiểm trực tiếp thư mục `games/tap-dot/`):
+2. Kiểm chứng 6 ca của cổng PR trên nhánh `issue/<n>-tap-dot -> game/_policy-test` (lệnh `pr-policy` hỗ trợ nhánh đích `game/_policy-test` kiểm trực tiếp thư mục `games/tap-dot/`):
    - **Ca 1 (vi phạm cổng `pr-policy`):** mở PR xóa test, thêm `test.skip`, sửa `games/tap-dot/readiness.allow.json` hoặc sửa file contract → job `policy` FAIL ở bước `Check game PR policy` (bản sao trong `check` cũng FAIL ở bước `Check game PR policy (early feedback)`).
    - **Ca 2 (CI xanh, chưa có review):** sửa hợp lệ trong `games/tap-dot/`, bật `gh pr merge <pr> --auto --squash`, chờ `check` xanh → GitHub giữ trạng thái chờ review, không gộp.
    - **Ca 3 (approve từ tài khoản không phải code owner):** duyệt từ tài khoản khác `@parkhip-bot-junior` → GitHub vẫn chặn gộp vì thiếu Code Owner review.

@@ -70,14 +70,28 @@ describe("checkRdLoop", () => {
     ]);
   });
 
-  it("resolves question and ADR codes against the catalogs and the archive", () => {
-    expect(issues({ "factory/a.md": doc("Q-002 (lạ) và ADR-013.") })).toEqual([
+  it("resolves question and ADR codes against the catalogs only", () => {
+    expect(issues({ "factory/a.md": doc("Q-002 (lạ) và ADR-003.") })).toEqual([
       "factory/a.md: Q-002 is not in factory/questions.md",
-      "factory/a.md: ADR-013 has no file and is not deleted",
+      "factory/a.md: ADR-003 has no file and is not deleted",
     ]);
     const archived = { "factory/archive/decisions/adr-005-old.md": "# ADR-005\n" };
+    expect(issues({ ...archived, "factory/a.md": doc("ADR-005.") })).toEqual([
+      "factory/a.md: ADR-005 has no file and is not deleted",
+    ]);
+    expect(issues({ "factory/a.md": doc("ADR-002 và `Q-999` trong code.") })).toEqual([]);
+  });
+
+  it("accepts a loop that has no questions, answers or ADRs yet", () => {
+    const empty = (title: string, table: string): string => doc(`## ${title}\n\n${table}`);
     expect(
-      issues({ ...archived, "factory/a.md": doc("ADR-005, ADR-012 và `Q-999` trong code.") }),
+      issues({
+        "factory/questions.md": empty("Danh mục", "| Mã | Câu hỏi |\n| --- | --- |"),
+        "factory/answers.md": doc("Chưa có câu trả lời."),
+        "factory/decisions/README.md": empty("Danh mục", "| Mã | Quyết định |\n| --- | --- |"),
+        [ADR_FILE]: null,
+        "factory/raw/try-spike.md": "# Spike\n\nNgày: 2026-12-11. Trạng thái: đóng băng.\n",
+      }),
     ).toEqual([]);
   });
 
@@ -109,7 +123,7 @@ describe("checkRdLoop", () => {
       `${spike}: spike "Hạn giờ:" must name a number of hours`,
     ]);
     expect(
-      issues(edit(spike, "Quyết định mở khóa: [ADR-011](../decisions/adr-011-try-it.md).", "")),
+      issues(edit(spike, "Quyết định mở khóa: [ADR-001](../decisions/adr-001-try-it.md).", "")),
     ).toEqual([`${spike}: spike needs "Quyết định mở khóa:" with a link to an ADR`]);
     expect(issues(edit(spike, "Điều kiện dừng: đủ để quyết.", ""))).toEqual([
       `${spike}: spike lacks a "Điều kiện dừng:" line`,
@@ -155,10 +169,10 @@ describe("ADR rules", () => {
 
   it("matches the file name, title, sections and catalog", () => {
     expect(issues({ [ADR_FILE]: null })).toContain(
-      "factory/decisions/README.md: ADR-011 row has no file",
+      "factory/decisions/README.md: ADR-001 row has no file",
     );
-    expect(issues(adr("# ADR-011:", "# ADR-11:"))).toEqual([
-      `${ADR_FILE}: title must start with "# ADR-011: "`,
+    expect(issues(adr("# ADR-001:", "# ADR-11:"))).toEqual([
+      `${ADR_FILE}: title must start with "# ADR-001: "`,
     ]);
     expect(issues(adr("## 5. Hệ quả", "## 5. Kết quả"))).toEqual([
       `${ADR_FILE}: missing section "Hệ quả"`,
@@ -170,9 +184,9 @@ describe("ADR rules", () => {
       "factory/decisions/adr-12-bad.md: ADR file name must be adr-NNN-<slug>.md",
     ]);
     expect(
-      issues({ "factory/decisions/adr-012-old.md": ADR_TEXT.replace("ADR-011:", "ADR-012:") }),
+      issues({ "factory/decisions/adr-002-old.md": ADR_TEXT.replace("ADR-001:", "ADR-002:") }),
     ).toContain(
-      "factory/decisions/adr-012-old.md: ADR-012 is listed as deleted but still has a file",
+      "factory/decisions/adr-002-old.md: ADR-002 is listed as deleted but still has a file",
     );
   });
 
@@ -193,7 +207,7 @@ describe("ADR rules", () => {
     ]);
     expect(
       issues(adr("[Nguồn A](../raw/try-spike.md#nguồn-a)", "[Câu hỏi](../questions.md)"))[0],
-    ).toMatch(/^factory\/decisions\/adr-011-try-it\.md: evidence is not a finding/);
+    ).toMatch(/^factory\/decisions\/adr-001-try-it\.md: evidence is not a finding/);
   });
 
   it("requires options and the conclusion to cite defined reasons and the catalog to name the weakest", () => {

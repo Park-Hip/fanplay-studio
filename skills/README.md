@@ -1,6 +1,6 @@
 # Skills
 
-Mỗi skill là một quy trình từng bước viết một lần để mọi bot thực hiện nhất quán ([ADR-006](../factory/archive/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
+Mỗi skill là một quy trình từng bước viết một lần để mọi bot thực hiện nhất quán.
 Luật chung của repo xem [`AGENTS.md`](../AGENTS.md); vai trò từng bot xem [`bots/`](../bots/README.md).
 
 | Skill                           | Ai dùng  | Đầu ra                                                                                    |

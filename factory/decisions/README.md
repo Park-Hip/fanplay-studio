@@ -1,6 +1,6 @@
 # Quyết định
 
-Ngày: 2026-12-11. Trạng thái: vòng mới bắt đầu từ ADR-011; các quyết định trước đó đã vào archive và không còn hiệu lực.
+Ngày: 2026-12-11. Trạng thái: chưa có quyết định; ADR đầu tiên mang số 001.
 
 ## Đọc nhanh
 
@@ -12,12 +12,11 @@ Ngày: 2026-12-11. Trạng thái: vòng mới bắt đầu từ ADR-011; các qu
 
 ## Danh mục
 
-| Mã                                      | Quyết định                                                                                      | Căn cứ yếu nhất | Trạng thái |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------- | ---------- |
-| [ADR-011](adr-011-adopt-the-rd-loop.md) | Áp dụng nguyên vòng R&D của `intern/rd` cho factory, thêm bốn điểm cho hệ thống agent chạy thật | Thấp            | Đề xuất    |
+| Mã  | Quyết định | Căn cứ yếu nhất | Trạng thái |
+| --- | ---------- | --------------- | ---------- |
 
-ADR-001 đến ADR-010 thuộc giai đoạn trước vòng, không còn hiệu lực và nằm ở [archive/decisions/](../archive/decisions/README.md).
-Số của chúng không dùng lại.
+Mỗi dòng có dạng `| [ADR-NNN](adr-NNN-<slug>.md) | <quyết định trong một câu> | <độ tin> | <trạng thái> |`.
+Các ADR của giai đoạn trước vòng đã bị xóa và không còn hiệu lực; số đếm lại từ 001, và nội dung cũ chỉ còn trong lịch sử git.
 
 ## Đã xóa
 

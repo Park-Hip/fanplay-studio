@@ -74,7 +74,7 @@ describe("checkDocs", () => {
   it("skips raw captures and exported logs, but checks the loop's own raw/ spikes", async () => {
     expect(
       await check({
-        "factory/archive/research/2026-12-09-x/raw/report.md": "[mất](missing.md)\n",
+        "factory/archive/versions/v0.1/raw/report.md": "[mất](missing.md)\n",
         "factory/versions/v0.4/logs/chat.md": "[mất](missing.md)\n",
       }),
     ).toEqual([]);

@@ -8,7 +8,6 @@ factory/versions/*/logs/chat.md
 factory/versions/*/logs/*.json
 factory/versions/*/logs/*.jsonl
 factory/archive/versions/*/logs/chat.md
-factory/archive/research/*/raw/
 factory/archive/versions/v0.3/logs/*.json
 factory/archive/versions/v0.3/logs/*.jsonl
 factory/archive/versions/v0.3/report-paper-kite.md

@@ -11,7 +11,7 @@ export interface PlayablesContractOptions {
 const callTypes = async (calls: Promise<{ type: string }[]>) => (await calls).map((c) => c.type);
 
 /**
- * Shared YouTube Playables platform contract suite (ADR-002).
+ * Shared YouTube Playables platform contract suite.
  *
  * Every factory game runs this suite via a thin locked wrapper (`e2e/contract.spec.ts`) across all
  * three Playables viewports (`phone-portrait`, `desktop-landscape`, `square`). It checks only

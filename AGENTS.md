@@ -1,7 +1,7 @@
 # Fanplay Studio: hướng dẫn cho agent
 
 Repo này là "game factory": đội bot (OpenMausBot, Node 24) làm game YouTube Playables, con người duyệt và phát hành.
-Nguồn một nơi ([ADR-006](factory/archive/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)): luật chung ở đây, vai trò ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md); nơi khác chỉ trỏ link.
+Nguồn một nơi: luật chung ở đây, vai trò ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md); nơi khác chỉ trỏ link.
 
 ## Bản đồ repo
 
@@ -47,9 +47,7 @@ Trong `games/<slug>/`: `pnpm dev` để chơi thử, `pnpm test:e2e` để chạ
 
 ## Hai tầng kiểm tra và Luật cứng
 
-Theo [ADR-006](factory/archive/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md):
-
-- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code của `main`, PR chỉ là dữ liệu; [ADR-010](factory/archive/decisions/adr-010-base-sourced-policy-gate.md), chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
+- **Cổng (server):** chỉ required check `check` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), required check `policy` ([`.github/workflows/policy.yml`](.github/workflows/policy.yml), chạy `pr-policy` từ code của `main`, PR chỉ là dữ liệu, chỉ bắt buộc sau khi áp ruleset theo [`deploy/github/README.md`](deploy/github/README.md)) và GitHub Ruleset đang bật (`Fanplay game CI` trên `game/*` theo [`deploy/github/ruleset-game.json`](deploy/github/ruleset-game.json), `Fanplay main pull requests` và `Fanplay main maintainer merge` trên `main`). Một luật chỉ là luật cứng khi có cổng thi hành.
 - **Phản hồi sớm (máy cục bộ):** `eslint`, `tsc`, `verify [--fast]`, `pr-policy`, `pr-check` giúp sửa sớm trước khi push nhưng không phải cổng; không dùng `.claude/settings.json` hay hook riêng của engine.
 
 ### Luật cứng

@@ -1,6 +1,6 @@
 # Dựng vòng R&D cho factory
 
-Ngày: 2026-12-11. Trạng thái: đã đọc đủ nguồn trong hạn giờ; đề xuất đã thành ADR-011.
+Ngày: 2026-12-11. Trạng thái: đóng băng; đã đọc đủ nguồn trong hạn giờ, và đề xuất đã vào thẳng [README của vòng](../README.md).
 
 ## Đọc nhanh
 
@@ -8,12 +8,12 @@ Ngày: 2026-12-11. Trạng thái: đã đọc đủ nguồn trong hạn giờ; �
 - Vòng của `rd` sinh ra để nghiên cứu một khung kiến thức, còn factory là một hệ thống agent đang chạy thật, nên cần thêm bốn thứ.
 - Bốn thứ đó là: ghi giả định của từng thành phần, hai loại thí nghiệm, sự cố là phát hiện, và bước đọc bản ghi của bot trước khi rút ra.
 - Phần còn lại của vòng `rd` dùng được nguyên vẹn, chỉ đổi tên theo miền.
-- Đề xuất ở cuối file đã thành ADR-011; bước tiếp theo là lập kế hoạch v0.4, vòng refactor đầu tiên chạy theo vòng mới.
+- Người vận hành áp dụng đề xuất ở cuối file thẳng vào vòng, rồi bỏ mọi ADR và câu hỏi cũ để nghiên cứu lại từ đầu; bước tiếp theo là lập kế hoạch v0.4.
 
 ## Câu hỏi của lượt
 
 Câu hỏi: dựng vòng R&D cho factory thế nào, khi vòng gốc của `intern/rd` sinh ra cho nghiên cứu kiến thức chứ không cho một hệ thống agent đang vận hành?
-Quyết định mở khóa: [ADR-011](../decisions/adr-011-adopt-the-rd-loop.md), áp dụng vòng R&D của `intern/rd` cho factory.
+Quyết định mở khóa: áp dụng vòng R&D của `intern/rd` cho factory; người vận hành chọn thẳng trong lượt này, nên không còn ADR riêng.
 Hạn giờ: 2 giờ.
 Điều kiện dừng: biết phần nào của vòng `rd` dùng nguyên được, và mỗi phần phải đổi có ít nhất một nguồn cấp B trở lên đứng sau.
 
@@ -23,7 +23,7 @@ Hạn giờ: 2 giờ.
 Đọc `factory/` của repo này tại commit `d6f6889`, cùng lớp tổng hợp đã gỡ ở commit `071feff` qua `git show`.
 Dùng WebSearch chế độ standard cho bốn truy vấn để tìm nguồn gốc, rồi đọc toàn văn sáu trang bằng WebFetch.
 Chỉ dùng câu trích từ trang đã đọc toàn văn; đoạn trích của kết quả tìm kiếm chỉ dùng để tìm đầu mối.
-Không quét thị trường thêm, vì lượt [`2026-12-09-software-factory-practices`](../archive/research/2026-12-09-software-factory-practices/raw/tinyfish-deep-research.md) đã có.
+Không quét thị trường thêm, vì lượt [`2026-12-09-software-factory-practices`](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/research/2026-12-09-software-factory-practices/raw/tinyfish-deep-research.md) đã có.
 
 ## Nguồn đã đọc
 
@@ -49,12 +49,12 @@ Tổng kết v0.1 ghi rằng khi đóng vòng, chỉ khoảng một phần mư�
 Nguồn: `factory/` tại commit `d6f6889` và lớp tổng hợp đã gỡ ở commit `071feff`, hồ sơ của repo này, cấp bằng chứng A.
 Vị trí trích: `factory/README.md`, `factory/decisions/`, `factory/versions/v0.3/`, `git show 071feff^:docs/factory/research/questions.md`.
 
-Factory có ADR-001 đến ADR-010 nhưng không ADR nào có bảng căn cứ trỏ về bằng chứng; lý do viết thành đoạn văn.
+Factory có mười ADR nhưng không ADR nào có bảng căn cứ trỏ về bằng chứng; lý do viết thành đoạn văn.
 Lớp tổng hợp gồm 24 practice, 11 câu hỏi, sổ luật và bảng chỉ số đã bị gỡ ngày 2026-12-10, nên hiện không có chỗ nào cho biết factory đang tin gì.
-Mười một câu hỏi Q-001 đến Q-011 của lớp đó chưa câu nào có câu trả lời, và mỗi câu chờ một practice chứ không chờ một quyết định.
+Mười một câu hỏi của lớp đó chưa câu nào có câu trả lời, và mỗi câu chờ một practice chứ không chờ một quyết định.
 Nghiên cứu nằm theo ngày trong `research/`, phần lớn là quét rộng; hai lượt không gắn với quyết định nào.
 Kế hoạch v0.3 có "đích" cho bốn KPI nhưng không có thẻ thử, và v0.3 được đóng mà không có phân tích.
-Điểm mạnh là số đo: mọi con số KPI do `pnpm factory report` sinh ra ([ADR-007](../archive/decisions/adr-007-factory-kpis.md)), và mỗi phiên bản giữ log thật trong `versions/vX.Y/logs/`.
+Điểm mạnh là số đo: mọi con số KPI do `pnpm factory report` sinh ra ([ADR cũ về KPI](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-007-factory-kpis.md)), và mỗi phiên bản giữ log thật trong `versions/vX.Y/logs/`.
 
 > v0.3 đã đóng. Factory sẽ được làm lại bằng cách áp dụng một hệ thống đã được kiểm chứng, thay vì tiếp tục vá từng chỗ.
 
@@ -164,17 +164,18 @@ Bảng này là suy luận của ta, không phải bằng chứng; mỗi dòng n
 
 ## Đề xuất
 
-Đây là đề xuất của ta, đã ghi thành [ADR-011](../decisions/adr-011-adopt-the-rd-loop.md).
-Ngày 2026-12-11, người vận hành chọn áp dụng nguyên vòng `intern/rd` và chỉ đổi tên theo miền, xác nhận ADR-001 đến ADR-010 không còn áp dụng, dựng vòng trước rồi refactor ở v0.4, và giữ repo là bản chính thức.
+Đây là đề xuất của ta.
+Ngày 2026-12-11, người vận hành chọn áp dụng nguyên vòng `intern/rd` và chỉ đổi tên theo miền, xác nhận mười ADR cũ không còn áp dụng, dựng vòng trước rồi refactor ở v0.4, và giữ repo là bản chính thức.
+Cùng ngày, người vận hành quyết định bỏ hết ADR và câu hỏi, kể cả ADR ghi đề xuất này, để nghiên cứu lại từ đầu; mục 3, 4 và 8 dưới đây đã sửa theo quyết định đó.
 
 1. Dựng `factory/` theo cấu trúc của `rd/`: `README.md` (vòng), `factory.md` (factory hiện hành), `questions.md`, `answers.md`, `decisions/`, `raw/`, `versions/vX.Y/{plan.md, experiments/, logs/, review.md}`.
 2. `factory.md` dài không quá 150 dòng, gồm vai trò, luồng, cổng, KPI; mỗi thành phần có một dòng giả định và điều kiện gỡ, link tới ADR.
-3. ADR-001 đến ADR-010 đóng băng, chỉ sửa link; ADR mới đánh số từ ADR-011 theo khung có bảng căn cứ.
-4. Q-001 đến Q-011 của lớp đã gỡ được giữ mã nếu câu hỏi còn đứng, để link trong tài liệu đóng băng vẫn đúng; câu hỏi mới đánh số từ Q-012.
+3. Xóa mọi ADR cũ; ADR mới đánh số lại từ 001 theo khung có bảng căn cứ.
+4. Không giữ câu hỏi cũ; câu hỏi mới đánh số lại từ 001.
 5. Thí nghiệm có hai loại, cả hai có thẻ thử viết trước khi chạy: lượt chạy một game với ngưỡng KPI từ `pnpm factory report`, và lượt chạy bộ việc đóng băng k lần khi cần so hai phiên bản factory.
 6. Mỗi sự cố trong `logs/incidents.md` là một mục có nguyên nhân góp phần và việc tiếp theo có loại cùng issue; tiêu chí ghi sự cố đặt trước trong kế hoạch vòng.
 7. Bước rút ra bắt buộc đọc bản ghi chat và span của bot trước khi viết thẻ học.
-8. `research/` đổi thành `raw/`; các lượt cũ đóng băng, lượt mới là một file một spike.
+8. `research/` đổi thành `raw/`; các lượt cũ bị xóa, chỉ còn trong lịch sử git, và lượt mới là một file một spike.
 9. Luật của vòng được kiểm trong `pnpm factory docs-check`, chạy trong `pnpm check`.
 
 ## Kiểm điều kiện dừng

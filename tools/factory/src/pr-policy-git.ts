@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { assertSlug, UsageError } from "./workspace.ts";
 
 /**
- * Read-only git access for `pr-policy`. The policy runs from the base branch (ADR-010), so the
+ * Read-only git access for `pr-policy`. The policy runs from the base branch, so the
  * pull request head is only ever data here: its content is read as git objects (`git show`,
  * `git diff`, `git ls-tree`) and never checked out, installed, built or imported.
  */
@@ -34,7 +34,7 @@ export function assertSafeGitRef(label: string, ref: string): void {
 
 /**
  * The remote-tracking ref holding the tip of the default branch (`main`) that the policy workflow
- * checked out. Only the maintainer can merge into it, so code read from it is trusted (ADR-010).
+ * checked out. Only the maintainer can merge into it, so code read from it is trusted.
  */
 export function trustedRefFor(defaultBranch = "main"): string {
   if (!/^[A-Za-z0-9._/-]+$/.test(defaultBranch) || defaultBranch.startsWith("-")) {
@@ -56,13 +56,13 @@ export async function assertTrustedCheckout(cwd: string, trustedRef: string): Pr
     tip = (await gitAt(cwd, ["rev-parse", "--verify", `${trustedRef}^{commit}`])).trim();
   } catch {
     throw new UsageError(
-      `Cannot read ${trustedRef}. The policy workflow must check out the default branch with full history (ADR-010).`,
+      `Cannot read ${trustedRef}. The policy workflow must check out the default branch with full history.`,
     );
   }
   const head = (await gitAt(cwd, ["rev-parse", "HEAD"])).trim();
   if (head !== tip) {
     throw new UsageError(
-      `Policy must run from the tip of ${trustedRef} (${tip}), but the working tree is at ${head} (ADR-010).`,
+      `Policy must run from the tip of ${trustedRef} (${tip}), but the working tree is at ${head}.`,
     );
   }
 }
@@ -142,7 +142,7 @@ export function syncProtectedPrefix(baseRef: string): string {
 }
 
 /**
- * A `sync/*` PR may only carry content from `main` (ADR-010). Every path it changes relative to
+ * A `sync/*` PR may only carry content from `main`. Every path it changes relative to
  * the game branch must be identical at the head and at the tip of `main` (deleted in both counts
  * as identical). Nothing under the target game (`protectedPrefix`) may change at all: its code
  * only moves through issue PRs, and main's copy can be older than the game branch's. Other games

@@ -48,7 +48,7 @@ Không có thư mục mẫu riêng: [v0.1](v0.1/) là mẫu, phiên bản mới 
 3. **Mỗi section của `analysis.md` là một sự cố hoặc điểm nghẽn**, có bằng chứng, nguyên nhân, quyết định và lý do.
 4. **Mỗi lỗi lọt hoặc luật bị vượt phải có đường khoá**: cổng trong công cụ, ca eval trong `tools/factory/src/gate-eval-cases.ts`, bước trong skill, hoặc giữ làm cổng người.
 5. **Chỉ số định nghĩa đúng một lần.**
-   Bảng chỉ số `metrics.md` đã gỡ ngày 2026-12-10; nguồn định nghĩa còn lại là [ADR-007](../decisions/adr-007-factory-kpis.md) và `pnpm factory report`.
+   Bảng chỉ số `metrics.md` đã gỡ ngày 2026-12-10; nguồn định nghĩa còn lại là [ADR-007](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-007-factory-kpis.md) và `pnpm factory report`.
    Đổi định nghĩa thì tính lại số của các phiên bản cũ, hoặc ghi rõ là không so được.
 6. **Cấu hình lần chạy chốt bằng commit.**
    Ghi SHA của `main` lúc giao game đo, và mọi PR vào `main` được đồng bộ vào nhánh game giữa chừng.

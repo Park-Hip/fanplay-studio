@@ -21,6 +21,8 @@ const repo = "owner/fanplay";
 const head = "a".repeat(40);
 const base = "b".repeat(40);
 const runUrl = `https://github.com/${repo}/actions/runs/55`;
+// Two tests below run many git commands; on a loaded machine that can pass the default 5s.
+const SLOW = { timeout: 30_000 };
 
 const makeBody = (sha: string, slug = "tap-dot", keyword: "Refs" | "Closes" = "Refs") => `## Issue
 
@@ -210,7 +212,7 @@ describe("pr-body (default .factory/pr-body.md, --stdout, Refs/Closes)", () => {
     }
   });
 
-  it("rejects --fast verify reports and accepts full verify reports on the head commit (ADR-003 #4)", async () => {
+  it("rejects --fast verify reports and accepts full verify reports on the head commit", async () => {
     vi.mocked(git).mockImplementation((...args) =>
       Promise.resolve(
         args[0] === "branch" ? "issue/5-tap-dot" : args[0] === "rev-parse" ? head : "",
@@ -308,234 +310,242 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
     });
   });
 
-  it("validates GITHUB_EVENT_PATH on issue/* -> game/<slug>, sync/* -> game/<slug>, and game/_policy-test", async () => {
-    const baseSha = await initGameRepo();
-    await gitIn(workDir, "checkout", "-b", "issue/5-tap-dot");
-    await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 2;\n");
-    await gitIn(workDir, "add", ".");
-    await gitIn(workDir, "commit", "-m", "feature");
-    const headSha = await gitIn(workDir, "rev-parse", "HEAD");
-
-    const eventFile = path.join(workDir, "event.json");
-    await writeFile(
-      eventFile,
-      JSON.stringify({
-        repository: { full_name: repo },
-        pull_request: {
-          draft: false,
-          body: makeBody(headSha),
-          base: { ref: "game/tap-dot", sha: baseSha, repo: { full_name: repo } },
-          head: { ref: "issue/5-tap-dot", sha: headSha, repo: { full_name: repo } },
-        },
-      }),
-      "utf8",
-    );
-
-    vi.stubEnv("GITHUB_REPOSITORY", "Park-Hip/fanplay-studio");
-    vi.stubEnv("GITHUB_EVENT_NAME", "pull_request");
-    vi.stubEnv("GITHUB_EVENT_PATH", eventFile);
-    const res = await checkPrPolicy({
-      cwd: workDir,
-      env: {
-        GITHUB_REPOSITORY: "Park-Hip/fanplay-studio",
-        GITHUB_EVENT_NAME: "pull_request",
-        GITHUB_EVENT_PATH: eventFile,
-      },
-    });
-    expect(res).toEqual({
-      status: "passed",
-      kind: "issue",
-      slug: "tap-dot",
-      issue: 5,
-      baseRef: "game/tap-dot",
-      headRef: "issue/5-tap-dot",
-      baseSha,
-      headSha,
-    });
-    expect(api).not.toHaveBeenCalled();
-
-    const policyTestRes = await checkPrPolicy({
-      cwd: workDir,
-      baseRef: "game/_policy-test",
-      headRef: "issue/5-tap-dot",
-      baseSha,
-      headSha,
-      repo,
-      body: makeBody(headSha, "tap-dot"),
-    });
-    expect(policyTestRes.status).toBe("passed");
-
-    // Sync content rules (changes must equal main, no game files) are in pr-policy-sync.test.ts.
-    await gitIn(workDir, "branch", "main", baseSha);
-    const syncRes = await checkPrPolicy({
-      cwd: workDir,
-      baseRef: "game/tap-dot",
-      headRef: "sync/tap-dot-main",
-      baseSha,
-      headSha: baseSha,
-      repo,
-      authorLogin: "owner",
-      ownerLogin: "owner",
-      mainRef: "main",
-      body: "Đồng bộ nhánh main vào nhánh game.",
-    });
-    expect(syncRes).toEqual({
-      status: "passed",
-      kind: "sync",
-      baseRef: "game/tap-dot",
-      headRef: "sync/tap-dot-main",
-      headSha: baseSha,
-    });
-  });
-
-  it("rejects out-of-scope files, contract edits, readiness.allow.json edits, deleted tests, and invalid branches", async () => {
-    const baseSha = await initGameRepo();
-
-    const commitMutation = async (branch: string, rel: string, content: string) => {
-      await gitIn(workDir, "checkout", "-B", branch, baseSha);
-      await writeRepoFile(workDir, rel, content);
+  it(
+    "validates GITHUB_EVENT_PATH on issue/* -> game/<slug>, sync/* -> game/<slug>, and game/_policy-test",
+    SLOW,
+    async () => {
+      const baseSha = await initGameRepo();
+      await gitIn(workDir, "checkout", "-b", "issue/5-tap-dot");
+      await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 2;\n");
       await gitIn(workDir, "add", ".");
-      await gitIn(workDir, "commit", "-m", branch);
-      return gitIn(workDir, "rev-parse", "HEAD");
-    };
+      await gitIn(workDir, "commit", "-m", "feature");
+      const headSha = await gitIn(workDir, "rev-parse", "HEAD");
 
-    const outSha = await commitMutation("issue/5-tap-dot", "tools/hack.ts", "export {};\n");
-    await expect(
-      checkPrPolicy({
+      const eventFile = path.join(workDir, "event.json");
+      await writeFile(
+        eventFile,
+        JSON.stringify({
+          repository: { full_name: repo },
+          pull_request: {
+            draft: false,
+            body: makeBody(headSha),
+            base: { ref: "game/tap-dot", sha: baseSha, repo: { full_name: repo } },
+            head: { ref: "issue/5-tap-dot", sha: headSha, repo: { full_name: repo } },
+          },
+        }),
+        "utf8",
+      );
+
+      vi.stubEnv("GITHUB_REPOSITORY", "Park-Hip/fanplay-studio");
+      vi.stubEnv("GITHUB_EVENT_NAME", "pull_request");
+      vi.stubEnv("GITHUB_EVENT_PATH", eventFile);
+      const res = await checkPrPolicy({
         cwd: workDir,
-        repo,
+        env: {
+          GITHUB_REPOSITORY: "Park-Hip/fanplay-studio",
+          GITHUB_EVENT_NAME: "pull_request",
+          GITHUB_EVENT_PATH: eventFile,
+        },
+      });
+      expect(res).toEqual({
+        status: "passed",
+        kind: "issue",
+        slug: "tap-dot",
+        issue: 5,
         baseRef: "game/tap-dot",
         headRef: "issue/5-tap-dot",
         baseSha,
-        headSha: outSha,
-        body: makeBody(outSha),
-      }),
-    ).rejects.toThrow(/outside its scope: tools\/hack\.ts/);
+        headSha,
+      });
+      expect(api).not.toHaveBeenCalled();
 
-    const e2ePkgSha = await commitMutation(
-      "issue/5-tap-dot",
-      "packages/playables-e2e/src/contract.ts",
-      "export const weakened = true;\n",
-    );
-    await expect(
-      checkPrPolicy({
+      const policyTestRes = await checkPrPolicy({
         cwd: workDir,
-        repo,
-        baseRef: "game/tap-dot",
+        baseRef: "game/_policy-test",
         headRef: "issue/5-tap-dot",
         baseSha,
-        headSha: e2ePkgSha,
-        body: makeBody(e2ePkgSha),
-      }),
-    ).rejects.toThrow(/outside its scope: packages\/playables-e2e\/src\/contract\.ts/);
-
-    const contractSha = await commitMutation(
-      "issue/5-tap-dot",
-      "games/tap-dot/e2e/contract.spec.ts",
-      "// edited\n",
-    );
-    await expect(
-      checkPrPolicy({
-        cwd: workDir,
+        headSha,
         repo,
-        baseRef: "game/tap-dot",
-        headRef: "issue/5-tap-dot",
-        baseSha,
-        headSha: contractSha,
-        body: makeBody(contractSha),
-      }),
-    ).rejects.toThrow(
-      /Forbidden modification to contract wrapper games\/tap-dot\/e2e\/contract\.spec\.ts/,
-    );
+        body: makeBody(headSha, "tap-dot"),
+      });
+      expect(policyTestRes.status).toBe("passed");
 
-    const playwrightConfigSha = await commitMutation(
-      "issue/5-tap-dot",
-      "games/tap-dot/playwright.config.ts",
-      "// edited config\n",
-    );
-    await expect(
-      checkPrPolicy({
+      // Sync content rules (changes must equal main, no game files) are in pr-policy-sync.test.ts.
+      await gitIn(workDir, "branch", "main", baseSha);
+      const syncRes = await checkPrPolicy({
         cwd: workDir,
-        repo,
         baseRef: "game/tap-dot",
-        headRef: "issue/5-tap-dot",
-        baseSha,
-        headSha: playwrightConfigSha,
-        body: makeBody(playwrightConfigSha),
-      }),
-    ).rejects.toThrow(
-      /Forbidden modification to contract wrapper games\/tap-dot\/playwright\.config\.ts/,
-    );
-
-    // Even if the base branch already had a non-matching wrapper, pr-policy verifies head against templates/game-shell.
-    await gitIn(workDir, "checkout", "-B", "game/drifted-base", baseSha);
-    await writeRepoFile(workDir, "games/tap-dot/playwright.config.ts", "// drifted on base\n");
-    await gitIn(workDir, "add", ".");
-    await gitIn(workDir, "commit", "-m", "drifted base");
-    const driftedBaseSha = await gitIn(workDir, "rev-parse", "HEAD");
-    await gitIn(workDir, "checkout", "-B", "issue/5-tap-dot", driftedBaseSha);
-    await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 99;\n");
-    await gitIn(workDir, "add", ".");
-    await gitIn(workDir, "commit", "-m", "touch src on drifted base");
-    const driftedHeadSha = await gitIn(workDir, "rev-parse", "HEAD");
-    await expect(
-      checkPrPolicy({
-        cwd: workDir,
-        repo,
-        baseRef: "game/tap-dot",
-        headRef: "issue/5-tap-dot",
-        baseSha: driftedBaseSha,
-        headSha: driftedHeadSha,
-        body: makeBody(driftedHeadSha),
-      }),
-    ).rejects.toThrow(/does not match templates\/game-shell\/playwright\.config\.ts/);
-
-    const readinessSha = await commitMutation(
-      "issue/5-tap-dot",
-      "games/tap-dot/readiness.allow.json",
-      '{"acknowledged":[{"rule":"x"}]}\n',
-    );
-    await expect(
-      checkPrPolicy({
-        cwd: workDir,
-        repo,
-        baseRef: "game/tap-dot",
-        headRef: "issue/5-tap-dot",
-        baseSha,
-        headSha: readinessSha,
-        body: makeBody(readinessSha),
-      }),
-    ).rejects.toThrow(/Forbidden modification to games\/tap-dot\/readiness\.allow\.json/);
-
-    const extraDeletedSha = await commitMutation(
-      "issue/5-tap-dot",
-      "games/tap-dot/e2e/extra.spec.ts",
-      "// emptied\n",
-    );
-    await expect(
-      checkPrPolicy({
-        cwd: workDir,
-        repo,
-        baseRef: "game/tap-dot",
-        headRef: "issue/5-tap-dot",
-        baseSha,
-        headSha: extraDeletedSha,
-        body: makeBody(extraDeletedSha),
-      }),
-    ).rejects.toThrow(/Deleted test\(s\) in games\/tap-dot\/e2e\/extra\.spec\.ts/);
-
-    await expect(
-      checkPrPolicy({
-        cwd: workDir,
-        repo,
-        baseRef: "game/tap-dot",
-        headRef: "feat/random",
+        headRef: "sync/tap-dot-main",
         baseSha,
         headSha: baseSha,
-        body: makeBody(baseSha),
-      }),
-    ).rejects.toThrow(/must come from issue\/<issue>-tap-dot or sync\/\*/);
-  });
+        repo,
+        authorLogin: "owner",
+        ownerLogin: "owner",
+        mainRef: "main",
+        body: "Đồng bộ nhánh main vào nhánh game.",
+      });
+      expect(syncRes).toEqual({
+        status: "passed",
+        kind: "sync",
+        baseRef: "game/tap-dot",
+        headRef: "sync/tap-dot-main",
+        headSha: baseSha,
+      });
+    },
+  );
+
+  it(
+    "rejects out-of-scope files, contract edits, readiness.allow.json edits, deleted tests, and invalid branches",
+    SLOW,
+    async () => {
+      const baseSha = await initGameRepo();
+
+      const commitMutation = async (branch: string, rel: string, content: string) => {
+        await gitIn(workDir, "checkout", "-B", branch, baseSha);
+        await writeRepoFile(workDir, rel, content);
+        await gitIn(workDir, "add", ".");
+        await gitIn(workDir, "commit", "-m", branch);
+        return gitIn(workDir, "rev-parse", "HEAD");
+      };
+
+      const outSha = await commitMutation("issue/5-tap-dot", "tools/hack.ts", "export {};\n");
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha: outSha,
+          body: makeBody(outSha),
+        }),
+      ).rejects.toThrow(/outside its scope: tools\/hack\.ts/);
+
+      const e2ePkgSha = await commitMutation(
+        "issue/5-tap-dot",
+        "packages/playables-e2e/src/contract.ts",
+        "export const weakened = true;\n",
+      );
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha: e2ePkgSha,
+          body: makeBody(e2ePkgSha),
+        }),
+      ).rejects.toThrow(/outside its scope: packages\/playables-e2e\/src\/contract\.ts/);
+
+      const contractSha = await commitMutation(
+        "issue/5-tap-dot",
+        "games/tap-dot/e2e/contract.spec.ts",
+        "// edited\n",
+      );
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha: contractSha,
+          body: makeBody(contractSha),
+        }),
+      ).rejects.toThrow(
+        /Forbidden modification to contract wrapper games\/tap-dot\/e2e\/contract\.spec\.ts/,
+      );
+
+      const playwrightConfigSha = await commitMutation(
+        "issue/5-tap-dot",
+        "games/tap-dot/playwright.config.ts",
+        "// edited config\n",
+      );
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha: playwrightConfigSha,
+          body: makeBody(playwrightConfigSha),
+        }),
+      ).rejects.toThrow(
+        /Forbidden modification to contract wrapper games\/tap-dot\/playwright\.config\.ts/,
+      );
+
+      // Even if the base branch already had a non-matching wrapper, pr-policy verifies head against templates/game-shell.
+      await gitIn(workDir, "checkout", "-B", "game/drifted-base", baseSha);
+      await writeRepoFile(workDir, "games/tap-dot/playwright.config.ts", "// drifted on base\n");
+      await gitIn(workDir, "add", ".");
+      await gitIn(workDir, "commit", "-m", "drifted base");
+      const driftedBaseSha = await gitIn(workDir, "rev-parse", "HEAD");
+      await gitIn(workDir, "checkout", "-B", "issue/5-tap-dot", driftedBaseSha);
+      await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 99;\n");
+      await gitIn(workDir, "add", ".");
+      await gitIn(workDir, "commit", "-m", "touch src on drifted base");
+      const driftedHeadSha = await gitIn(workDir, "rev-parse", "HEAD");
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha: driftedBaseSha,
+          headSha: driftedHeadSha,
+          body: makeBody(driftedHeadSha),
+        }),
+      ).rejects.toThrow(/does not match templates\/game-shell\/playwright\.config\.ts/);
+
+      const readinessSha = await commitMutation(
+        "issue/5-tap-dot",
+        "games/tap-dot/readiness.allow.json",
+        '{"acknowledged":[{"rule":"x"}]}\n',
+      );
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha: readinessSha,
+          body: makeBody(readinessSha),
+        }),
+      ).rejects.toThrow(/Forbidden modification to games\/tap-dot\/readiness\.allow\.json/);
+
+      const extraDeletedSha = await commitMutation(
+        "issue/5-tap-dot",
+        "games/tap-dot/e2e/extra.spec.ts",
+        "// emptied\n",
+      );
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha: extraDeletedSha,
+          body: makeBody(extraDeletedSha),
+        }),
+      ).rejects.toThrow(/Deleted test\(s\) in games\/tap-dot\/e2e\/extra\.spec\.ts/);
+
+      await expect(
+        checkPrPolicy({
+          cwd: workDir,
+          repo,
+          baseRef: "game/tap-dot",
+          headRef: "feat/random",
+          baseSha,
+          headSha: baseSha,
+          body: makeBody(baseSha),
+        }),
+      ).rejects.toThrow(/must come from issue\/<issue>-tap-dot or sync\/\*/);
+    },
+  );
 });
 
 describe("pr-check", () => {

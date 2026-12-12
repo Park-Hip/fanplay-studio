@@ -90,7 +90,7 @@ export type OpenPrEvaluation =
       authorLogin: string;
       headCommitMs?: number | undefined;
       autoMergeEnabled?: boolean | undefined;
-      /** Changed files only the maintainer's Code Owner review can approve (ADR-010). */
+      /** Changed files only the maintainer's Code Owner review can approve. */
       maintainerOwnedPaths?: readonly string[] | undefined;
       ci: CiOutcome;
       ciRuns?: readonly CiRunRecord[] | undefined;

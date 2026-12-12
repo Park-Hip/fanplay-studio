@@ -106,7 +106,7 @@ sudo -iu factory openmausbot access add @appota.com   # cho phép nhân sự @ap
 Có thể dựng bằng UI theo [mausbot-setup.md](../../factory/runbooks/mausbot-setup.md) mục 3–4, hoặc dùng `openmausbot team apply` / `openmausbot set-model` với working folder `/srv/fanplay/worktrees/{chief,builder,review}`.
 Khi tạo luồng mới cho một game trong room `"Factory"`, luôn đặt tiêu đề luồng bắt đầu bằng `[<slug>] <Tên game>` để `pnpm factory tick` tự gắn kết đúng `threadId`.
 
-Bốn thiết lập bắt buộc trên VPS Ubuntu 24.04 cho luồng v0.3 ([ADR-005](../../factory/archive/decisions/adr-005-deterministic-state-coordinator.md), [spike V03-8](../../factory/archive/versions/v0.3/spike-mausbot.md)):
+Bốn thiết lập bắt buộc trên VPS Ubuntu 24.04 cho luồng v0.3 ([spike V03-8](../../factory/archive/versions/v0.3/spike-mausbot.md)):
 
 - **`computer: off`** cho cả 3 bot (tắt điều khiển màn hình desktop; bot vẫn chạy đầy đủ shell/file trong worktree).
 - **`approval: full`** cho cả 3 bot (Codex ở chế độ `auto` gọi sandbox `bwrap`, bị AppArmor Ubuntu 24.04 chặn với lỗi `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`; ranh giới an toàn đã khoá bằng user Linux không có `sudo` và ruleset GitHub trên `main`).

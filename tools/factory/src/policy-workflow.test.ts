@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ROOT } from "./workspace.ts";
 
 /**
- * ADR-010: `.github/workflows/policy.yml` is the required gate, sourced from the tip of `main`. It
+ * `.github/workflows/policy.yml` is the required gate, sourced from the tip of `main`. It
  * must stay a `pull_request_target` workflow that treats the PR base and head as data. These assertions fail the build
  * if an edit turns it back into something that could execute PR code or grade itself.
  */
@@ -45,7 +45,7 @@ function runCommands(workflow: string): string[] {
   return commands;
 }
 
-describe("policy workflow (main-sourced gate, ADR-010)", () => {
+describe("policy workflow (main-sourced gate)", () => {
   it("triggers only on pull_request_target for game branches", async () => {
     const workflow = await policyWorkflow();
     expect(workflow).toMatch(/^on:\n {2}pull_request_target:\n/m);

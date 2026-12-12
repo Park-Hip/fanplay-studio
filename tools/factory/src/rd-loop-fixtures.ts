@@ -2,10 +2,10 @@
 
 const META = "Ngày: 2026-12-11. Trạng thái: thử.";
 
-export const ADR_FILE = "factory/decisions/adr-011-try-it.md";
+export const ADR_FILE = "factory/decisions/adr-001-try-it.md";
 
 export const ADR_TEXT = [
-  "# ADR-011: Thử một quyết định",
+  "# ADR-001: Thử một quyết định",
   "",
   "Ngày: 2026-12-11. Trạng thái: đề xuất; chờ duyệt.",
   "",
@@ -91,7 +91,7 @@ export const LOOP: Readonly<Record<string, string>> = {
     META,
     "",
     "Câu hỏi: Q-001 (thử) hỏi gì?",
-    "Quyết định mở khóa: [ADR-011](../decisions/adr-011-try-it.md).",
+    "Quyết định mở khóa: [ADR-001](../decisions/adr-001-try-it.md).",
     "Hạn giờ: 2 giờ.",
     "Điều kiện dừng: đủ để quyết.",
     "",
@@ -111,13 +111,13 @@ export const LOOP: Readonly<Record<string, string>> = {
     "",
     "| Mã | Quyết định | Căn cứ yếu nhất | Trạng thái |",
     "| --- | --- | --- | --- |",
-    "| [ADR-011](adr-011-try-it.md) | Thử | Thấp | Đề xuất |",
+    "| [ADR-001](adr-001-try-it.md) | Thử | Thấp | Đề xuất |",
     "",
     "## Đã xóa",
     "",
     "| Mã | Quyết định | Vì sao xóa |",
     "| --- | --- | --- |",
-    "| ADR-012 | Cũ | Bị thay |",
+    "| ADR-002 | Cũ | Bị thay |",
     "",
   ].join("\n"),
   [ADR_FILE]: ADR_TEXT,

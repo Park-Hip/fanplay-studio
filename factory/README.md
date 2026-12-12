@@ -1,6 +1,6 @@
 # Vòng R&D của factory
 
-Ngày: 2026-12-11. Trạng thái: vòng đã dựng theo ADR-011; v0.4 là vòng đầu tiên chạy theo nó và chưa lên kế hoạch.
+Ngày: 2026-12-11. Trạng thái: vòng đã dựng, chưa có câu hỏi hay ADR nào; v0.4 là vòng đầu tiên chạy theo nó và chưa lên kế hoạch.
 
 ## Đọc nhanh
 
@@ -10,7 +10,7 @@ Ngày: 2026-12-11. Trạng thái: vòng đã dựng theo ADR-011; v0.4 là vòng
 - Nghiên cứu chỉ mở theo một câu hỏi, khi thiếu một câu trả lời có thể đổi quyết định, và luôn có hạn giờ.
 - Đọc theo thứ tự: [factory hiện hành](factory.md), kế hoạch của vòng đang chạy, [câu hỏi](questions.md).
 
-Vòng này lấy nguyên vòng R&D của dự án `intern/rd` và thêm bốn điểm riêng cho một hệ thống agent đang chạy thật, theo [ADR-011](decisions/adr-011-adopt-the-rd-loop.md).
+Vòng này lấy nguyên vòng R&D của dự án `intern/rd` và thêm bốn điểm riêng cho một hệ thống agent đang chạy thật, theo [spike dựng vòng](raw/rd-loop-for-agent-factory.md#đề-xuất).
 Factory độc lập với các cổng sản phẩm và với thư mục [`docs/`](../docs/README.md): tiêu chí sản phẩm không phải tiêu chí nghiệm thu của factory, và số đo của factory không phải tiến độ sản phẩm.
 
 ## Lối vào
@@ -30,16 +30,16 @@ Chỉ khi cần biết vì sao mới mở [quyết định](decisions/README.md)
 
 ## Tìm gì ở đâu
 
-| Nơi                                    | Giữ gì                                                                                                                 |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [factory.md](factory.md)               | Factory hiện hành; mỗi thành phần link tới ADR nói vì sao, hoặc ghi rõ chưa có quyết định                              |
-| [questions.md](questions.md)           | Mỗi câu hỏi một dòng: phiên bản, trạng thái, câu trả lời hiện tại trong một câu                                        |
-| [answers.md](answers.md)               | Câu trả lời đầy đủ của từng câu hỏi: đã tìm hiểu gì, các ý rút ra kèm nguồn, còn mở gì                                 |
-| [decisions/](decisions/README.md)      | Mỗi quyết định lớn một file ADR: bối cảnh, bảng căn cứ, phương án đã xét, quyết định, hệ quả, khi nào xem lại          |
-| `versions/vX.Y/`                       | Mỗi phiên bản một thư mục: `plan.md`, `experiments/`, `logs/`, `review.md`                                             |
-| [raw/](raw/README.md)                  | Mỗi lượt nghiên cứu một file; mục của từng nguồn là phát hiện; đây là hồ sơ để kiểm lại                                |
-| [archive/](archive/README.md)          | Giai đoạn trước vòng: v0.1 đến v0.3, ADR-001 đến ADR-010 và nghiên cứu theo ngày; đóng băng, là bằng chứng để link tới |
-| [runbooks/](runbooks/mausbot-setup.md) | Cài và vận hành MausBot                                                                                                |
+| Nơi                                    | Giữ gì                                                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| [factory.md](factory.md)               | Factory hiện hành; mỗi thành phần link tới ADR nói vì sao, hoặc ghi rõ chưa có quyết định                     |
+| [questions.md](questions.md)           | Mỗi câu hỏi một dòng: phiên bản, trạng thái, câu trả lời hiện tại trong một câu                               |
+| [answers.md](answers.md)               | Câu trả lời đầy đủ của từng câu hỏi: đã tìm hiểu gì, các ý rút ra kèm nguồn, còn mở gì                        |
+| [decisions/](decisions/README.md)      | Mỗi quyết định lớn một file ADR: bối cảnh, bảng căn cứ, phương án đã xét, quyết định, hệ quả, khi nào xem lại |
+| `versions/vX.Y/`                       | Mỗi phiên bản một thư mục: `plan.md`, `experiments/`, `logs/`, `review.md`                                    |
+| [raw/](raw/README.md)                  | Mỗi lượt nghiên cứu một file; mục của từng nguồn là phát hiện; đây là hồ sơ để kiểm lại                       |
+| [archive/](archive/README.md)          | Giai đoạn trước vòng: kế hoạch, log, báo cáo và sự cố của v0.1 đến v0.3; đóng băng, là bằng chứng để link tới |
+| [runbooks/](runbooks/mausbot-setup.md) | Cài và vận hành MausBot                                                                                       |
 
 Code và cấu hình của factory nằm ngoài thư mục này: [`bots/`](../bots/README.md), [`skills/`](../skills/README.md), `tools/factory/` (CLI `pnpm factory`) và [`deploy/`](../deploy/vps/README.md).
 Luật chung cho agent nằm ở [`AGENTS.md`](../AGENTS.md).
@@ -102,7 +102,7 @@ Vì vậy ta sẽ: [ADR-NNN](../../../decisions/adr-nnn-<slug>.md) <chấp nhậ
 Factory có hai loại thí nghiệm:
 
 - **Lượt chạy một game:** đội bot làm trọn một game trên VPS; nó cho thấy cả luồng chạy thật, nhưng là một mẫu, nên kết luận viết "không quan sát thấy" thay vì "đã loại bỏ".
-- **Lượt chạy bộ việc đóng băng:** cùng một bộ việc lấy từ lỗi thật, chạy lặp nhiều lần trên hai phiên bản factory để so; cách dựng bộ việc là câu hỏi [Q-007 (bộ việc đóng băng)](questions.md#danh-mục).
+- **Lượt chạy bộ việc đóng băng:** cùng một bộ việc lấy từ lỗi thật, chạy lặp nhiều lần trên hai phiên bản factory để so; cách dựng bộ việc còn là việc phải nghiên cứu.
 
 Mọi con số do `pnpm factory report` sinh ra; số tính tay ghi rõ là tính tay.
 Thẻ học là phát hiện cấp A; một ý trong `answers.md` link tới nó bằng `versions/vX.Y/experiments/<slug>.md#thẻ-học`.
@@ -144,7 +144,7 @@ Bằng chứng mới về một ý đã có thì sửa ý cũ, không thêm ý m
 
 ## Quyết định là ADR
 
-Chỉ quyết định đổi cách factory chạy mà khó đảo ngược, hoặc đổi luồng, vai trò, cổng hay cách đo, mới là một file `decisions/adr-NNN-<slug>.md`, số nối tiếp từ ADR-011.
+Chỉ quyết định đổi cách factory chạy mà khó đảo ngược, hoặc đổi luồng, vai trò, cổng hay cách đo, mới là một file `decisions/adr-NNN-<slug>.md`, số bắt đầu từ 001.
 Lựa chọn nhỏ hơn là một dòng trong `plan.md` hoặc README của phần code liên quan.
 Khung, trạng thái và luật căn cứ nằm trong [decisions/README.md](decisions/README.md).
 Mỗi lý do của ADR là một dòng `C1`, `C2`... trong bảng căn cứ, trỏ tới một ý trong `answers.md`, một phát hiện, một ràng buộc của dự án, hoặc ghi thẳng là suy luận của ta.
@@ -187,8 +187,8 @@ Ngày: YYYY-MM-DD. Trạng thái: <một câu>.
 ## Mã và trạng thái câu hỏi
 
 Mỗi câu hỏi có mã `Q-NNN`, cấp tăng dần và không dùng lại khi bỏ.
-Q-001 đến Q-011 giữ mã của lớp câu hỏi cũ trong `archive/`, để link cũ vẫn đúng; câu mới đánh số từ Q-012.
-Khi nhắc tới, mã luôn đi kèm tên ngắn, ví dụ "Q-002 (người viết test nghiệm thu)".
+Số bắt đầu từ 001; câu hỏi của giai đoạn trước đã bị xóa, nên mã của chúng được dùng lại.
+Khi nhắc tới, mã luôn đi kèm tên ngắn, ví dụ "Q-NNN (người viết test nghiệm thu)".
 
 | Trạng thái    | Nghĩa                                                                              |
 | ------------- | ---------------------------------------------------------------------------------- |
@@ -202,7 +202,7 @@ Khi nhắc tới, mã luôn đi kèm tên ngắn, ví dụ "Q-002 (người vi�
 
 `pnpm factory docs-check` (cũng chạy trong `pnpm test`, nên CI bắt) kiểm các luật của vòng trên mọi file trong `factory/` trừ `archive/` và `runbooks/`:
 
-- link và tiêu đề được trỏ tới đều tồn tại, mã `Q-NNN` có trong danh mục câu hỏi, mã `ADR-NNN` có file trong `decisions/`, trong bảng "Đã xóa" hoặc trong `archive/`;
+- link và tiêu đề được trỏ tới đều tồn tại, mã `Q-NNN` có trong danh mục câu hỏi, mã `ADR-NNN` có file trong `decisions/` hoặc nằm trong bảng "Đã xóa";
 - mỗi file có dòng `Ngày: ... Trạng thái: ...` ngay dưới tiêu đề, không dùng gạch dài, và file lối vào dài không quá 150 dòng;
 - mỗi ADR có tên và tiêu đề khớp số, đủ các mục bắt buộc, trạng thái khớp danh mục, bảng căn cứ hợp lệ, và cột "Căn cứ yếu nhất" khớp dòng kết luận;
 - mỗi câu hỏi có một phần trong `answers.md` với đủ năm dòng mở đầu, và mỗi ý rút ra có ít nhất hai link tới phát hiện;
@@ -217,4 +217,4 @@ Luật mới chỉ được thêm khi nó bắt một lỗi đã thật sự x�
 - Chạy lặp, bộ việc từ lỗi thật, đọc bản ghi: [Anthropic, evals](raw/rd-loop-for-agent-factory.md#đánh-giá-agent-của-anthropic).
 - Sự cố không đổ lỗi, việc tiếp theo có loại và issue: [Google SRE](raw/rd-loop-for-agent-factory.md#văn-hóa-postmortem-của-google-sre).
 - Kho tri thức trong repo, kiểm bằng máy trong CI: [OpenAI, harness engineering](raw/rd-loop-for-agent-factory.md#harness-engineering-của-openai).
-- Quyết định áp dụng vòng: [ADR-011](decisions/adr-011-adopt-the-rd-loop.md).
+- Lựa chọn của người vận hành khi dựng vòng: [spike dựng vòng](raw/rd-loop-for-agent-factory.md#đề-xuất).

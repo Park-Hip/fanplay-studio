@@ -94,7 +94,7 @@ function checkCodes(
   const adrExists = (number: string): boolean =>
     deleted.has(number) ||
     [...texts.keys()].some((file) =>
-      new RegExp(`^factory/(archive/)?decisions/adr-${number}-[^/]+\\.md$`).test(file),
+      new RegExp(`^factory/decisions/adr-${number}-[^/]+\\.md$`).test(file),
     );
   for (const [file, text] of texts) {
     if (!isLoopFile(file)) continue;
@@ -116,7 +116,6 @@ function checkQuestionsAndAnswers(
   questions: Map<string, string>,
 ): DocsIssue[] {
   const issues: DocsIssue[] = [];
-  if (questions.size === 0) return [{ file: QUESTIONS, message: "has no question rows" }];
   for (const [number, state] of questions) {
     if (!QUESTION_STATES.has(state))
       issues.push({ file: QUESTIONS, message: `Q-${number} has unknown state "${state}"` });

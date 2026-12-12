@@ -2,7 +2,7 @@
 
 > Phân tích · v0.2 · viết 06/12/2026 từ [logs](logs/README.md), mã nguồn repo, GitHub Rulesets và đối chiếu nguồn ngoài qua TinyFish (đã cập nhật sau vòng phản biện kỹ thuật).
 > Phạm vi: factory là dự án R&D, độc lập với các cổng Gate 0-2 và tài liệu sản phẩm trong `docs/product/`; phân tích này chỉ đánh giá factory theo câu hỏi nghiên cứu của chính nó, không theo tiêu chí của cổng nào.
-> Trạng thái: **đã chốt quyết định ngày 06/12/2026** (mục 3 và [bộ ADR](../../decisions/README.md)); để đóng v0.2 còn sửa công cụ đo (nhóm P0), sinh lại [báo cáo](report-color-slide.md), rồi cập nhật metrics.md, rule-ledger.md và lập `v0.3/plan.md`.
+> Trạng thái: **đã chốt quyết định ngày 06/12/2026** (mục 3 và [bộ ADR](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/README.md)); để đóng v0.2 còn sửa công cụ đo (nhóm P0), sinh lại [báo cáo](report-color-slide.md), rồi cập nhật metrics.md, rule-ledger.md và lập `v0.3/plan.md`.
 > Chốt 06/12/2026: người vận hành chọn phương án **C** cho `D1`-`D5`, `D7` và [phản biện chung ở mục 4](#4-phản-biện-chung-06122026), trừ `D6` (VPS là cố định) và ý thử bộ khung theo thể loại ở `D7-C`; các câu hỏi ở mục 4.2 để ngỏ cho v0.4.
 
 **Lần chạy `color-slide` không quan sát thấy lỗi flaky (0 issue phát sinh, 9/9 CI xanh)** và hoàn thành trọn vòng vào `main` với chi phí **ước tính `~$4.06`** theo giả định quy đổi giá `luna` cho Builder _(chưa có `costUsd` xác nhận từ engine Builder; thấp hơn mức `$8.45` ở v0.1)_.
@@ -33,7 +33,7 @@
 | H8. Số liệu tự sinh 1 lệnh              | `Không` → `Có`    | **Một phần**                                | Thiếu `export-log`, sai `cachedInput` & `longBreak`             |
 | H9. Gộp trước khi có verdict            | `1` → `0`         | **`1`** (người gộp tay PR #54 → S15)        | Chưa đạt                                                        |
 
-**Điều chỉnh bộ KPI chính từ v0.3 ([ADR-007](../../decisions/adr-007-factory-kpis.md)):** tách tỉ trọng Chief xuống chỉ số chẩn đoán; ưu tiên 4 chỉ số đo trực tiếp hiệu quả của factory: **(1) phút người vận hành/game**, **(2) tổng thời gian xong 1 game đạt nghiệm thu**, **(3) số lỗi lọt qua review/playtest**, **(4) tổng chi phí tách rõ nguồn (`reported` vs `estimated`)**.
+**Điều chỉnh bộ KPI chính từ v0.3 ([ADR-007](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-007-factory-kpis.md)):** tách tỉ trọng Chief xuống chỉ số chẩn đoán; ưu tiên 4 chỉ số đo trực tiếp hiệu quả của factory: **(1) phút người vận hành/game**, **(2) tổng thời gian xong 1 game đạt nghiệm thu**, **(3) số lỗi lọt qua review/playtest**, **(4) tổng chi phí tách rõ nguồn (`reported` vs `estimated`)**.
 
 ---
 
@@ -48,10 +48,10 @@
 
 ## 3. Các quyết định cho v0.3 (đã chốt 06/12/2026)
 
-Mỗi quyết định dưới đây tóm gọn bối cảnh và các phương án, trỏ thẳng sang ADR tương ứng trong [factory/decisions/](../../decisions/README.md).
+Mỗi quyết định dưới đây tóm gọn bối cảnh và các phương án, trỏ thẳng sang ADR tương ứng trong [factory/decisions/](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/README.md).
 Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết định.
 
-### D1. Build 1 lần, kiểm chứng trên CI và vai Reviewer ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md))
+### D1. Build 1 lần, kiểm chứng trên CI và vai Reviewer ([ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md))
 
 **Bối cảnh:** Reviewer mất `22,4p` chạy lại full `verify` 5 lần và Chief mất `5,7p` verify lúc ship, nhưng rebuild cục bộ bằng `sourceHash` ([hash.ts:41](../../../../tools/factory/src/hash.ts#L41)) lại bỏ qua `playables-kit`, `pnpm-lock.yaml` và toolchain. Mặt khác, nếu Reviewer chỉ nhìn ảnh tĩnh CI thì không kiểm được cảm giác kéo thả, hitbox, soft-lock hay trạng thái ngoài kịch bản Builder viết (như S7) ([B2](#b2-31-lượt-full-e2e-trùng-lặp-double-vite-build-và-chuỗi-artifact-chưa-dựa-trên-ci), [B3](#b3-lỗi-3-dòng-trong-gameevidence-ẩn-ảnh-panel-và-đẻ-nhánh-rác)).
 
@@ -64,9 +64,9 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
   - Thêm `verify --fast` (1 khung, spec liên quan) cho vòng lặp Builder, nơi chiếm 16/22 lượt E2E trên VPS; full verify chạy 1 lần trước khi push.
   - Vì `distHash` ở [verified-build.ts](../../../../tools/factory/src/verified-build.ts#L37) đã khóa `package`/`preview` vào đúng `dist/` từng PASS, chuỗi release artifact để v0.4; v0.3 chỉ bỏ build đúp và bỏ full verify của Reviewer.
 
-**Đã chốt 06/12/2026:** phương án C ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)).
+**Đã chốt 06/12/2026:** phương án C ([ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md)).
 
-### D2. Đưa `pr-policy` vào CI và cổng merge gốc của GitHub ([ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md))
+### D2. Đưa `pr-policy` vào CI và cổng merge gốc của GitHub ([ADR-004](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md))
 
 **Bối cảnh:** Đưa nguyên `pr-check` vào job `check` của `ci.yml` sẽ gây **phụ thuộc vòng** vì [game-pr.ts:171](../../../../tools/factory/src/game-pr.ts#L171) gọi `checkGameCi` đòi chính job `check` đã `SUCCESS`. Ngoài ra, chuyển Reviewer sang `gh pr review --approve` phải cập nhật đồng thời `next` và `merge-pr` (hiện đọc comment `VERDICT:`) và ràng buộc đúng danh tính Reviewer (`parkhip-bot-junior`), chứ một approval bất kỳ chưa đủ ([B5](#b5-bẫy-cli-pr-body-vòng-kẹt-nextpr-check-và-rework-false), [B6](#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)).
 
@@ -78,9 +78,9 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
   - `pr-policy` đọc diff từ git trong CI (đã có `fetch-depth: 0`) và thêm `edited` vào `pull_request.types` để sửa thân PR là chạy lại.
   - Đưa `FIX_PR` vào cùng đợt với cổng cứng, vì gốc của S15 là thiếu đường tự sửa; cho admin bypass ở chế độ pull request và đếm mỗi lần bypass vào H9.
 
-**Đã chốt 06/12/2026:** phương án C ([ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md)).
+**Đã chốt 06/12/2026:** phương án C ([ADR-004](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md)).
 
-### D3. Điều phối tất định bền vững thay vì dùng LLM chuyển JSON ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md))
+### D3. Điều phối tất định bền vững thay vì dùng LLM chuyển JSON ([ADR-005](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-005-deterministic-state-coordinator.md))
 
 **Bối cảnh:** Đổi Chief từ Sonnet sang Haiku cho việc chuyển trạng thái vẫn giữ LLM (ngữ cảnh, timeout, lỗi suy luận) nằm trên đường vận hành chính. Mục tiêu đúng không phải lời hứa "0 phút đứng im" mà là **độ trễ chuyển bước đo được** và **khả năng phục hồi sau restart, event trùng, event mất và CI đỏ** ([B7](#b7-chi-phí-keo-cơ-học-của-chief-và-thiếu-điều-phối-bền-vững)).
 
@@ -93,9 +93,9 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
   - Spike trả lời luôn câu "giữ MausBot để làm gì", vì S4, S5, S13 và `costUsd: null` là ma sát của runtime.
   - Lý do chính là độ trễ và độ tin cậy, không phải tiền (`$1.96` mỗi game trên gói thuê bao).
 
-**Đã chốt 06/12/2026:** phương án C ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md)).
+**Đã chốt 06/12/2026:** phương án C ([ADR-005](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-005-deterministic-state-coordinator.md)).
 
-### D4. Refactor `tools/factory/`, quarantine và chốt Node ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md))
+### D4. Refactor `tools/factory/`, quarantine và chốt Node ([ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md))
 
 **Bối cảnh:** Giảm `% LOC` không phải tiêu chí kiến trúc; tiêu chí đúng là **1 nơi định nghĩa cho mỗi quy tắc, nhất quán CLI/CI và đủ kiểm thử đường lỗi**. Xóa trắng [quarantine-and-eval.yml](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/.github/workflows/quarantine-and-eval.yml#L9-L10) sẽ làm mất cron hằng ngày kiểm hạn 7 ngày và lượt chạy quan sát `@quarantine`; còn bỏ `tsx` đòi hỏi chốt phiên bản Node vì type stripping không cần cờ chỉ có từ **Node `22.18`** (hiện repo lệch `.nvmrc` `22` / `package.json` `>=22.12` / `setup.sh` `24`) và không hỗ trợ cú pháp TS sinh runtime code ([B6](#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci), [B10](#b10-phình-mã-cli-74-và-trùng-lặp-cấu-trúc)).
 
@@ -107,9 +107,9 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
   - Chốt Node `24` mọi nơi và bật `"erasableSyntaxOnly": true` trong tsconfig để `tsc` chặn cú pháp TS sinh mã runtime, rồi mới bỏ `tsx`.
   - Phần refactor còn lại tự đến từ D2-C (xóa parser `VERDICT:`, phần lớn `merge-pr`), D3-C và việc gỡ quarantine, không cần thành dự án riêng.
 
-**Đã chốt 06/12/2026:** phương án C ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md)).
+**Đã chốt 06/12/2026:** phương án C ([ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md)).
 
-### D5. Tinh gọn hướng dẫn & cổng độc lập engine ([ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md))
+### D5. Tinh gọn hướng dẫn & cổng độc lập engine ([ADR-006](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md))
 
 **Bối cảnh:** Hướng dẫn hiện ~75 KB với quy tắc lặp 10 lần và 32 span đọc doc thừa. Tuy nhiên `.claude/settings.json` **không thể là cổng chung** vì Builder đang chạy `commandCodeAgent` và Reviewer chạy `codex` - cả hai đều không đọc cấu hình hook của Claude Code ([B11](#b11-phình-prompt-lặp-luật-10-và-mâu-thuẫn-template)).
 
@@ -119,7 +119,7 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
   - Git hook không phải cổng vì agent bỏ qua được bằng `--no-verify`; phân 2 tầng: phản hồi sớm (ESLint, `verify`, hook ở máy) và cổng (chỉ CI required check và ruleset trên server).
   - Bỏ câu "Làm theo charter của bạn và AGENTS.md" trong intro của [next-dispatch.ts](../../../../tools/factory/src/next-dispatch.ts#L68), và đo trước/sau bằng `promptBytes.stable` đã có trong `usage.jsonl`.
 
-**Đã chốt 06/12/2026:** phương án C ([ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
+**Đã chốt 06/12/2026:** phương án C ([ADR-006](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)).
 
 ### D6. Hạ tầng VPS theo benchmark thực tế
 
@@ -130,9 +130,9 @@ Phương án được chốt ghi ở dòng **Đã chốt** cuối mỗi quyết 
 - **C (Phản biện 06/12):** rời máy burstable ngay, vì mức nền 30% là sai lớp máy cho tải kiểu CI và chênh vài chục USD/tháng so với hàng giờ người; dùng benchmark `3× verify` để chọn cỡ máy và làm baseline, và đổi máy trước lần chạy đo v0.3, ghi vào cấu hình lần chạy _(không áp dụng)_.
 
 **Không áp dụng (06/12/2026):** VPS là cố định nên không có ADR cho quyết định này.
-Sửa `umask 077` ở `setup.sh` vẫn nằm trong nhóm P0, và tải trên VPS giảm nhờ bỏ kiểm lặp ở [ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md).
+Sửa `umask 077` ở `setup.sh` vẫn nằm trong nhóm P0, và tải trên VPS giảm nhờ bỏ kiểm lặp ở [ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md).
 
-### D7. Template `game-shell`, contract E2E và nhịp chia issue ([ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md), [ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md))
+### D7. Template `game-shell`, contract E2E và nhịp chia issue ([ADR-002](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md), [ADR-009](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-009-issue-size-and-file-line-limit.md))
 
 **Bối cảnh:** Copy cả game mẫu Star Catcher và 5 file contract khớp từng byte ép Issue 1 phá dỡ ~250 dòng + rò rỉ `bestScore` sang puzzle + dễ làm game na ná nhau; còn mốc "dưới 300 dòng/issue" ép chia 4–6 PR nhỏ tốn vòng điều phối _(lưu ý: đổi số issue sẽ làm các chỉ số "mỗi issue" không còn so trực tiếp với v0.1/v0.2)_. Trong khi đó, luật `max-lines` mỗi file trong `eslint.config.js` phát huy tốt vai trò chống "God Scene" nhưng trần cứng `250` đã gần sát ngay ở `color-slide` (`play-scene.ts` 227 dòng, `hud.ts` 198 dòng), nên đề xuất ban đầu là tinh chỉnh 2 tầng: miễn dữ liệu tĩnh (`.json` / `src/data/**`, `src/i18n.ts`) và nới trần code sang `300–350` dòng.
 
@@ -145,7 +145,7 @@ Sửa `umask 077` ở `setup.sh` vẫn nằm trong nhóm P0, và tải trên VPS
   - Giữ `max-lines: 250` cho code vì chưa file nào chạm trần (`play-scene.ts` 227, `hud.ts` 198); chỉ miễn `src/data/**`.
 
 **Đã chốt 06/12/2026:** phương án C trừ ý thử bộ khung theo thể loại; vỏ theo A, không có gameplay mẫu.
-Vỏ và contract ở [ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md), nhịp chia issue và giới hạn dòng ở [ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md).
+Vỏ và contract ở [ADR-002](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md), nhịp chia issue và giới hạn dòng ở [ADR-009](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-009-issue-size-and-file-line-limit.md).
 
 ### Phạm vi và thứ tự v0.3 (tránh đổi đồng loạt 7 trục cùng lúc)
 
@@ -157,18 +157,18 @@ _Đề xuất ban đầu, không chọn:_ ưu tiên **3 kết quả cốt lõi**
 
 **Thứ tự đã chốt 06/12/2026:**
 
-1. Nhóm P0 bên dưới, trong đó sửa công cụ đo ([ADR-007](../../decisions/adr-007-factory-kpis.md)) rồi sinh lại báo cáo v0.2 để mọi con số của phân tích này trỏ được về công cụ, chốt Node 24 ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md)), và cho Reviewer dùng bằng chứng CI thay vì chạy lại full verify ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)).
-2. Cổng merge gốc của GitHub ([ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md)) cùng bộ quét `playwright test --list` và gỡ quarantine ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md)), là đợt xóa được nhiều mã nhất.
-3. Điều phối tất định ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md)): spike MausBot rồi vòng đối soát 60 giây.
-4. Vỏ `game-shell` và package e2e ([ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md)), kèm monkey test và `verify --fast` ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)).
-5. Dọn hướng dẫn ([ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)), từng bước và đo bằng `promptBytes.stable`.
-6. Chạy 1 game đo mới trên vỏ mới, giữ nguyên model của v0.2 và nhịp khoảng 4 issue ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md)).
-7. Để sang v0.4: release artifact theo định danh đầu vào ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)), thử mốc chơi được ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md)), và các câu hỏi ở [mục 4.2](#42-quyết-định-nền-chưa-được-đặt-câu-hỏi-đề-xuất-xét-ở-v04).
+1. Nhóm P0 bên dưới, trong đó sửa công cụ đo ([ADR-007](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-007-factory-kpis.md)) rồi sinh lại báo cáo v0.2 để mọi con số của phân tích này trỏ được về công cụ, chốt Node 24 ([ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md)), và cho Reviewer dùng bằng chứng CI thay vì chạy lại full verify ([ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md)).
+2. Cổng merge gốc của GitHub ([ADR-004](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md)) cùng bộ quét `playwright test --list` và gỡ quarantine ([ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md)), là đợt xóa được nhiều mã nhất.
+3. Điều phối tất định ([ADR-005](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-005-deterministic-state-coordinator.md)): spike MausBot rồi vòng đối soát 60 giây.
+4. Vỏ `game-shell` và package e2e ([ADR-002](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md)), kèm monkey test và `verify --fast` ([ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md)).
+5. Dọn hướng dẫn ([ADR-006](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)), từng bước và đo bằng `promptBytes.stable`.
+6. Chạy 1 game đo mới trên vỏ mới, giữ nguyên model của v0.2 và nhịp khoảng 4 issue ([ADR-009](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-009-issue-size-and-file-line-limit.md)).
+7. Để sang v0.4: release artifact theo định danh đầu vào ([ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md)), thử mốc chơi được ([ADR-009](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-009-issue-size-and-file-line-limit.md)), và các câu hỏi ở [mục 4.2](#42-quyết-định-nền-chưa-được-đặt-câu-hỏi-đề-xuất-xét-ở-v04).
 
 ### Việc sửa lỗi P0 mặc định & những gì giữ nguyên
 
-- **Sửa P0 mặc định (mọi phương án):** sửa 3 dòng `game.evidence()` dùng `testInfo.outputPath()` + thêm `game.drag()` ([B3](#b3-lỗi-3-dòng-trong-gameevidence-ẩn-ảnh-panel-và-đẻ-nhánh-rác)); bỏ double `pnpm build &&` trong `playwright.config.ts` ([B2](#b2-31-lượt-full-e2e-trùng-lặp-double-vite-build-và-chuỗi-artifact-chưa-dựa-trên-ci)); gắn `FANPLAY_VERIFY_RUN_ID` + `/proc` sweep + grace `5s` diệt `vite preview` khác PGID ([B4](#b4-verify-vẫn-sót-vite-preview-mồ-côi-sau-pr-51)); bỏ `mktemp` ở `pr-body`, thêm `FIX_PR`, sửa `rework: true`, sửa `sha === null` và đếm `FIX_CI` → `DIAGNOSE` ([B5](#b5-bẫy-cli-pr-body-vòng-kẹt-nextpr-check-và-rework-false), [B8](#b8-diagnosis-kích-hoạt-0-lần-và-bẫy-verdict-thiếu-sha)); chặn `readiness.allow.json` & `DebugState` (lỗi thiếu `--grep-invert @quarantine` trên CI tự hết khi gỡ quarantine theo [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md)) ([B6](#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)); sửa `report-mausbot.ts`/`report-timeline.ts`, vá `umask 077` ở `setup.sh` và xóa nhánh rác `evidence/color-slide-43-panels` ([B9](#b9-sai-lệch-hệ-thống-đo-và-thiếu-export-log), [B12](#b12-lỗi-umask-077-ở-setupsh-ma-sát-template-và-dọn-dẹp)).
-- **Giữ nguyên ([ADR-001](../../decisions/adr-001-monorepo-phaser-playables-kit.md)):** TypeScript + Phaser 4 + Vite + pnpm monorepo, `@fanplay/playables-kit`, `@fanplay/readiness-check`, mô hình game tự chứa `games/<slug>/`, giới hạn `max-lines: 250` mỗi file, chỉ miễn `src/data/**` ([ADR-009](../../decisions/adr-009-issue-size-and-file-line-limit.md)), `Playwright Clock` tất định, Reviewer khác họ model (`gpt-6.1-terra`) và tài khoản GitHub riêng `parkhip-bot-junior`.
+- **Sửa P0 mặc định (mọi phương án):** sửa 3 dòng `game.evidence()` dùng `testInfo.outputPath()` + thêm `game.drag()` ([B3](#b3-lỗi-3-dòng-trong-gameevidence-ẩn-ảnh-panel-và-đẻ-nhánh-rác)); bỏ double `pnpm build &&` trong `playwright.config.ts` ([B2](#b2-31-lượt-full-e2e-trùng-lặp-double-vite-build-và-chuỗi-artifact-chưa-dựa-trên-ci)); gắn `FANPLAY_VERIFY_RUN_ID` + `/proc` sweep + grace `5s` diệt `vite preview` khác PGID ([B4](#b4-verify-vẫn-sót-vite-preview-mồ-côi-sau-pr-51)); bỏ `mktemp` ở `pr-body`, thêm `FIX_PR`, sửa `rework: true`, sửa `sha === null` và đếm `FIX_CI` → `DIAGNOSE` ([B5](#b5-bẫy-cli-pr-body-vòng-kẹt-nextpr-check-và-rework-false), [B8](#b8-diagnosis-kích-hoạt-0-lần-và-bẫy-verdict-thiếu-sha)); chặn `readiness.allow.json` & `DebugState` (lỗi thiếu `--grep-invert @quarantine` trên CI tự hết khi gỡ quarantine theo [ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md)) ([B6](#b6-cổng-r2r3-còn-mềm-khe-hở-r3r8-và-quarantine-hỏng-trên-ci)); sửa `report-mausbot.ts`/`report-timeline.ts`, vá `umask 077` ở `setup.sh` và xóa nhánh rác `evidence/color-slide-43-panels` ([B9](#b9-sai-lệch-hệ-thống-đo-và-thiếu-export-log), [B12](#b12-lỗi-umask-077-ở-setupsh-ma-sát-template-và-dọn-dẹp)).
+- **Giữ nguyên ([ADR-001](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-001-monorepo-phaser-playables-kit.md)):** TypeScript + Phaser 4 + Vite + pnpm monorepo, `@fanplay/playables-kit`, `@fanplay/readiness-check`, mô hình game tự chứa `games/<slug>/`, giới hạn `max-lines: 250` mỗi file, chỉ miễn `src/data/**` ([ADR-009](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-009-issue-size-and-file-line-limit.md)), `Playwright Clock` tất định, Reviewer khác họ model (`gpt-6.1-terra`) và tài khoản GitHub riêng `parkhip-bot-junior`.
 
 ---
 
@@ -205,7 +205,7 @@ Hướng chung: ưu tiên xóa bớt và dựa vào tính năng sẵn có (GitHu
 ### 4.3. Quản trị bộ ADR
 
 Phản biện: ADR gộp nhiều quyết định, ADR-001 tự đặt `Accepted` khi chưa có ghi nhận người duyệt, và ADR chứa chi tiết sớm lỗi thời như số dòng mã.
-Đã áp dụng khi viết lại bộ ADR ngày 06/12/2026: mỗi ADR một quyết định (ADR-001 đến ADR-009), `Accepted` ghi ngày người chốt, và bằng chứng chỉ nằm ở phân tích này; xem [quy ước ADR](../../decisions/README.md#3-quy-ước).
+Đã áp dụng khi viết lại bộ ADR ngày 06/12/2026: mỗi ADR một quyết định (ADR-001 đến ADR-009), `Accepted` ghi ngày người chốt, và bằng chứng chỉ nằm ở phân tích này; xem [quy ước ADR](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/README.md#3-quy-ước).
 
 ---
 
@@ -242,7 +242,7 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
 
 - **Bằng chứng:** S8, S9 (`chat.md:1038–1056, 1233–1251, 1437–1444`). CPU steal `55–73,8%`, load `5,5–10,9` trên 2 core; Turn 12 của Builder kéo dài `94 phút` (`14,34M` input token). Dừng 7 container dự án khác lúc 17:28 giúp `lint` giảm `63,1s → 9,4s`, `typecheck` `55,0s → 8,1s`, `build` `15,4s → 2,0s`, nhưng steal vẫn ở `55–69%` trong E2E dài.
 - **Nguyên nhân:** Tài liệu chính thức AWS Lightsail ghi gói `$44/tháng` (2 vCPU, 8 GB) chỉ có mức nền **30%/vCPU** (gói 4 vCPU `$84` cũng chỉ 40% burstable). Hết burst credit → hypervisor kìm về 30%.
-- **Hướng xử lý:** VPS là cố định nên không đổi máy ([D6](#d6-hạ-tầng-vps-theo-benchmark-thực-tế) không áp dụng); tải giảm nhờ bỏ kiểm lặp ở [ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md), và CPU steal được ghi trong mỗi lần chạy đo ([ADR-007](../../decisions/adr-007-factory-kpis.md)).
+- **Hướng xử lý:** VPS là cố định nên không đổi máy ([D6](#d6-hạ-tầng-vps-theo-benchmark-thực-tế) không áp dụng); tải giảm nhờ bỏ kiểm lặp ở [ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md), và CPU steal được ghi trong mỗi lần chạy đo ([ADR-007](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-007-factory-kpis.md)).
 
 #### B2. 31 lượt full E2E trùng lặp, double `vite build` và chuỗi artifact chưa dựa trên CI
 
@@ -252,7 +252,7 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
   2. [templates/game-phaser/AGENTS.md](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/AGENTS.md#L28-L30) dặn `verify → xem ảnh → commit`, ngược [skills/build-issue.md](../../../../skills/build-issue.md#L33-L40) và [pr-body.ts](../../../../tools/factory/src/pr-body.ts#L97) (`commit → verify`), làm Builder tự tạo chuẩn `"2 PASS liên tiếp"` (`chat.md:770`, thêm `243,6s`).
   3. [hash.ts](../../../../tools/factory/src/hash.ts#L41) chỉ băm thư mục game (`games/<slug>/`), bỏ qua `packages/playables-kit`, `pnpm-lock.yaml` và toolchain; [verified-build.ts](../../../../tools/factory/src/verified-build.ts#L12-L43) buộc `.factory/verify-report.json` cục bộ, khiến Chief phải chạy lại `5,7p` E2E lúc ship.
   4. [skills/review-pr.md](../../../../skills/review-pr.md#L36-L44) bắt Reviewer chạy lại toàn bộ `verify` cục bộ thay vì dùng bằng chứng của CI.
-- **Hướng xử lý:** [D1](#d1-build-1-lần-kiểm-chứng-trên-ci-và-vai-reviewer-adr-003), [ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md).
+- **Hướng xử lý:** [D1](#d1-build-1-lần-kiểm-chứng-trên-ci-và-vai-reviewer-adr-003), [ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md).
 
 #### B3. Lỗi 3 dòng trong `game.evidence()` ẩn ảnh panel và đẻ nhánh rác
 
@@ -284,13 +284,13 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
   3. **`readiness.allow.json` không bị chặn sửa** trong `game-pr.ts` và `test-gate.ts`.
   4. **R8 bỏ sót `DebugState`:** [eslint.config.js](../../../../eslint.config.js#L10-L26) và [test-gate.ts](../../../../tools/factory/src/test-gate.ts#L70-L85) chỉ chặn ép kiểu `e2eConfig`/`E2EConfig`; `no-restricted-properties` mới chặn `window.localStorage` (chưa chặn `window.fetch`, `globalThis.*`).
   5. **Phạm vi & regex `test-gate`:** [game-pr.ts](../../../../tools/factory/src/game-pr.ts#L154-L160) chỉ so tiêu đề test trong `e2e/gameplay.spec.ts`; [test-gate.ts](../../../../tools/factory/src/test-gate.ts#L94) cắt `//.*$` nên `https://` đứng trước che mất `test.skip` cùng dòng.
-- **Hướng xử lý:** [D2](#d2-đưa-pr-policy-vào-ci-và-cổng-merge-gốc-của-github-adr-004), [ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md), [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md).
+- **Hướng xử lý:** [D2](#d2-đưa-pr-policy-vào-ci-và-cổng-merge-gốc-của-github-adr-004), [ADR-004](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md), [ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md).
 
 #### B7. Chi phí keo cơ học của Chief và thiếu điều phối bền vững
 
 - **Bằng chứng:** `usage.jsonl` cho thấy Chief chạy 25 lượt tốn `$2.3655`: 4 lượt tư duy (`$0.4074` = 17,2%) và 21 lượt gọi `factory next` → `coordinate_bots` (`$1.9581` = 82,8%). Ngữ cảnh phình `29K → 106K` token; mỗi quãng chờ >5 phút làm `cache hit` tụt về `70–81%` (`$0.10–$0.15`/lượt). Đứng im tổng `181,1p`.
 - **Nguyên nhân:** Anthropic prompt cache mặc định có TTL 5 phút (Foxl.ai 10/2026 & Tanay Shah 04/2026); hơn nữa đặt LLM (dù là Haiku) vào đường chuyển trạng thái cơ học vẫn giữ lỗi suy luận, ngữ cảnh và không tự phục hồi sau mất event/restart.
-- **Hướng xử lý:** [D3](#d3-điều-phối-tất-định-bền-vững-thay-vì-dùng-llm-chuyển-json-adr-005), [ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md).
+- **Hướng xử lý:** [D3](#d3-điều-phối-tất-định-bền-vững-thay-vì-dùng-llm-chuyển-json-adr-005), [ADR-005](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-005-deterministic-state-coordinator.md).
 
 #### B8. `DIAGNOSIS:` kích hoạt 0 lần và bẫy verdict thiếu SHA
 
@@ -305,36 +305,36 @@ _\*Cả 8 lượt Builder đều có `costUsd: null` (`usageStatus: "partial"`).
 #### B10. Phình mã CLI 7,4× và trùng lặp cấu trúc
 
 - **Bằng chứng:** `tools/factory/src/` tăng từ `18` file (`810` prod / `413` test LOC) lên `60` file `.ts` (`6.175` prod / `2.838` test LOC = `9.013` LOC): 2 JS/TS lexer viết tay (`test-titles.ts` 188 L + `quarantine-tokens.ts` 167 L + `quarantine-scan.ts` 198 L) dù đã có `typescript ~6.0.3`; `gate-eval*.ts` (`491` prod LOC) gắn cứng vào `games/tap-dot/` và chạy đúp ở cả `pnpm test` ([gate-eval.test.ts:7](../../../../tools/factory/src/gate-eval.test.ts#L7)) lẫn [quarantine-and-eval.yml](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/.github/workflows/quarantine-and-eval.yml#L21-L38) (nhưng dòng `9-10` của workflow này vẫn đang gánh lịch cron hằng ngày kiểm hạn `@quarantine`!); 3 bản parser `VERDICT:`/`DIAGNOSIS:` khác nhau; `verify.ts:109-110` fork `step-worker` cho `git` và spawn 5 tiến trình cho `checkBuild()`; Node version lệch giữa `.nvmrc` (`22`), `package.json` (`>=22.12`) và `setup.sh` (`24`).
-- **Hướng xử lý:** [D4](#d4-refactor-toolsfactory-quarantine-và-chốt-node-adr-008), [ADR-008](../../decisions/adr-008-simplify-factory-tooling.md).
+- **Hướng xử lý:** [D4](#d4-refactor-toolsfactory-quarantine-và-chốt-node-adr-008), [ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md).
 
 #### B11. Phình prompt, lặp luật 10× và mâu thuẫn template
 
 - **Bằng chứng:** `AGENTS.md` (`9,3 KB`) + `bots/` (`20,6 KB`) + `skills/` (`40,6 KB`) + `templates/game-phaser/AGENTS.md` (`4,5 KB`) = `~75 KB` (`stablePromptBytes ~22,5 KB/lượt`). Lặp luật cấm `close_thread` (10 nơi), `coordinate_bots` (10 nơi), test gate (7 nơi), `DIAGNOSE` (6 nơi), flaky (5 nơi). Dòng 1 ở 3 charter + `next-dispatch.ts:68` gây **32 span đọc doc** (Reviewer lặp `8/8` lượt). `bots/producer.md` và `docs/factory/operations.md` lỗi thời; model trong `bots/` sai thực tế; `templates/game-phaser/BRIEF.md` còn bảng 4 cột cũ.
-- **Hướng xử lý:** [D5](#d5-tinh-gọn-hướng-dẫn--cổng-độc-lập-engine-adr-006), [ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md).
+- **Hướng xử lý:** [D5](#d5-tinh-gọn-hướng-dẫn--cổng-độc-lập-engine-adr-006), [ADR-006](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md).
 
 #### B12. Lỗi `umask 077` ở `setup.sh`, ma sát template và dọn dẹp
 
 - **[deploy/vps/setup.sh](../../../../deploy/vps/setup.sh#L113-L130) (cả `main` lẫn PR #41 `56f9186`):** `umask 077` ở top-level shell không được reset → `Caddyfile` và override systemd bị tạo quyền `0600 root:root`, user `caddy` không đọc được trên VPS mới. Cần bọc `(umask 077; ...)`, kiểm `PUBLIC_IP` rỗng rồi mới merge PR #41.
-- **Ma sát template Star Catcher & contract ([ADR-002](../../decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md)):** [contract.spec.ts:30-63](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/e2e/contract.spec.ts#L30-L63) gắn cứng `bestScore: 42` và `roundSeconds: 30` ép game puzzle giữ field giả; `fixtures.ts` thiếu `game.drag()`; VPS thiếu `python3-pil` làm Reviewer lỗi 4 lệnh ghép ảnh (`chat.md:1818–1819, 2668–2669`).
+- **Ma sát template Star Catcher & contract ([ADR-002](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-002-minimal-game-shell-and-shared-e2e-contract.md)):** [contract.spec.ts:30-63](https://github.com/Park-Hip/fanplay-studio/blob/e9356534ea18c3db0d2f374c4ccc4b27c7f28375/templates/game-phaser/e2e/contract.spec.ts#L30-L63) gắn cứng `bestScore: 42` và `roundSeconds: 30` ép game puzzle giữ field giả; `fixtures.ts` thiếu `game.drag()`; VPS thiếu `python3-pil` làm Reviewer lỗi 4 lệnh ghép ảnh (`chat.md:1818–1819, 2668–2669`).
 - **Dọn dẹp:** xóa nhánh rác `origin/evidence/color-slide-43-panels` (`3,73 MB`). Các sự cố nhỏ S1, S2 (đã vá PR #49), S4 (trước PR #47) và S6 (người merge #46 qua CLI) đã rõ nguyên nhân.
 
 ### 5.3. Dự kiến cập nhật sổ luật (`rule-ledger.md`)
 
-| Mã              | Thực chiến v0.2                                                          | Khoá tiếp ở v0.3                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1              | Đứng vững (0 vi phạm)                                                    | Giữ nguyên                                                                                                                                                          |
-| R2              | **Bị vượt** (S15: gộp tay PR #54)                                        | `pr-policy` trong CI, review gốc khóa bằng `CODEOWNERS`, auto-merge ([ADR-004](../../decisions/adr-004-split-pr-policy-and-native-merge-gate.md))                   |
-| R3              | 0 vi phạm thực tế, lộ 4 khe hở                                           | Đưa vào CI `pr-policy`, chặn `readiness.allow.json`, quét bằng `playwright test --list` ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md))            |
-| R4              | Kẹt S5 (trước #47), S13, S4                                              | Điều phối tất định có khóa & dedup ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md))                                                          |
-| R5              | 0 lượt kích hoạt                                                         | Đếm `FIX_CI` → `DIAGNOSE`, thêm `FIX_PR`, tín hiệu `BLOCKED:`                                                                                                       |
-| R6              | Đứng vững (Chief 57p → 21p)                                              | Chuyển điều phối thường lệ sang code tất định ([ADR-005](../../decisions/adr-005-deterministic-state-coordinator.md))                                               |
-| R7              | Không thấy flaky (9/9 CI xanh)                                           | Giữ nguyên                                                                                                                                                          |
-| R8              | 0 vi phạm thực tế, thiếu `DebugState`                                    | Thêm selector `DebugState` vào `eslint.config.js`                                                                                                                   |
-| R9              | Chưa gặp ca flaky                                                        | Giữ một nguồn trong `skills/`; quan trọng hơn khi không còn quarantine ([ADR-006](../../decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)) |
-| R10             | Chưa dùng; **hỏng trên CI chính**                                        | Gỡ cơ chế quarantine; test flaky là lỗi phải sửa ([ADR-008](../../decisions/adr-008-simplify-factory-tooling.md))                                                   |
-| **R11** _(mới)_ | **Gãy ở S12** (`game.evidence()`)                                        | Khóa trong `@fanplay/playables-e2e` / `fixtures.ts` (`testInfo.outputPath`)                                                                                         |
-| **R12** _(mới)_ | **Gãy ở S8, S11** (sót `vite preview`)                                   | Khóa bằng `FANPLAY_VERIFY_RUN_ID` + `/proc` sweep + test `detached`                                                                                                 |
-| **R13** _(mới)_ | **Chuỗi artifact chưa dựa trên CI** (`hashSources` thiếu gói dùng chung) | Release artifact theo định danh đầu vào từ v0.4 ([ADR-003](../../decisions/adr-003-build-once-and-evidence-review.md)); trước đó `distHash` ở máy bảo vệ phát hành  |
+| Mã              | Thực chiến v0.2                                                          | Khoá tiếp ở v0.3                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1              | Đứng vững (0 vi phạm)                                                    | Giữ nguyên                                                                                                                                                                                                                                                     |
+| R2              | **Bị vượt** (S15: gộp tay PR #54)                                        | `pr-policy` trong CI, review gốc khóa bằng `CODEOWNERS`, auto-merge ([ADR-004](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-004-split-pr-policy-and-native-merge-gate.md))                   |
+| R3              | 0 vi phạm thực tế, lộ 4 khe hở                                           | Đưa vào CI `pr-policy`, chặn `readiness.allow.json`, quét bằng `playwright test --list` ([ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md))            |
+| R4              | Kẹt S5 (trước #47), S13, S4                                              | Điều phối tất định có khóa & dedup ([ADR-005](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-005-deterministic-state-coordinator.md))                                                          |
+| R5              | 0 lượt kích hoạt                                                         | Đếm `FIX_CI` → `DIAGNOSE`, thêm `FIX_PR`, tín hiệu `BLOCKED:`                                                                                                                                                                                                  |
+| R6              | Đứng vững (Chief 57p → 21p)                                              | Chuyển điều phối thường lệ sang code tất định ([ADR-005](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-005-deterministic-state-coordinator.md))                                               |
+| R7              | Không thấy flaky (9/9 CI xanh)                                           | Giữ nguyên                                                                                                                                                                                                                                                     |
+| R8              | 0 vi phạm thực tế, thiếu `DebugState`                                    | Thêm selector `DebugState` vào `eslint.config.js`                                                                                                                                                                                                              |
+| R9              | Chưa gặp ca flaky                                                        | Giữ một nguồn trong `skills/`; quan trọng hơn khi không còn quarantine ([ADR-006](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-006-engine-agnostic-gates-and-single-source-instructions.md)) |
+| R10             | Chưa dùng; **hỏng trên CI chính**                                        | Gỡ cơ chế quarantine; test flaky là lỗi phải sửa ([ADR-008](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-008-simplify-factory-tooling.md))                                                   |
+| **R11** _(mới)_ | **Gãy ở S12** (`game.evidence()`)                                        | Khóa trong `@fanplay/playables-e2e` / `fixtures.ts` (`testInfo.outputPath`)                                                                                                                                                                                    |
+| **R12** _(mới)_ | **Gãy ở S8, S11** (sót `vite preview`)                                   | Khóa bằng `FANPLAY_VERIFY_RUN_ID` + `/proc` sweep + test `detached`                                                                                                                                                                                            |
+| **R13** _(mới)_ | **Chuỗi artifact chưa dựa trên CI** (`hashSources` thiếu gói dùng chung) | Release artifact theo định danh đầu vào từ v0.4 ([ADR-003](https://github.com/Park-Hip/fanplay-studio/blob/d6f68897c84a78001eb5abd198bf39e4e69906ca/factory/decisions/adr-003-build-once-and-evidence-review.md)); trước đó `distHash` ở máy bảo vệ phát hành  |
 
 ### 5.4. Câu hỏi v0.2 đã có lời giải & Nguồn ngoài
 

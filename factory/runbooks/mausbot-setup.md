@@ -1,7 +1,7 @@
 # Dựng đội bot trên MausBot
 
 Hướng dẫn này dùng cho cả máy cá nhân (chạy thử) và VPS.
-Cài đặt máy chủ và systemd timer trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); kiến trúc v0.3 xem [`factory/decisions/README.md`](../archive/decisions/README.md) và [`factory/versions/v0.3/plan.md`](../archive/versions/v0.3/plan.md).
+Cài đặt máy chủ và systemd timer trên VPS xem [`deploy/vps/README.md`](../../deploy/vps/README.md); factory hiện hành xem [`factory/factory.md`](../factory.md), kế hoạch v0.3 xem [`factory/archive/versions/v0.3/plan.md`](../archive/versions/v0.3/plan.md).
 
 MausBot (`openmausbot 0.1.195`) là ứng dụng chat mã nguồn mở (Apache 2.0) chạy trên các CLI agent cài sẵn (Claude Code, Codex, Command Code).
 Tài liệu chính thức: <https://docs.openmausbot.com/docs>.

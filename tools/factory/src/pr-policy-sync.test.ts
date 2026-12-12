@@ -12,7 +12,7 @@ import { RM_TEMP } from "./test-fixtures.ts";
 vi.mock("./github.ts");
 
 /**
- * ADR-010: a `sync/*` PR may only carry content from `main`. Without these rules any actor that
+ * A `sync/*` PR may only carry content from `main`. Without these rules any actor that
  * can push a branch named `sync/x` could merge game changes with a single bot approval.
  */
 
@@ -45,7 +45,7 @@ async function write(root: string, rel: string, text: string): Promise<void> {
   await writeFile(full, text, "utf8");
 }
 
-describe("pr-policy sync PRs carry only content from main (ADR-010)", () => {
+describe("pr-policy sync PRs carry only content from main", () => {
   let work: string;
   let gameTip: string;
 

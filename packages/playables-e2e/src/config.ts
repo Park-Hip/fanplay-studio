@@ -19,7 +19,7 @@ export const PLAYABLES_VIEWPORT_PROJECTS = [
  * Shared Playwright configuration for every Fanplay game.
  *
  * `webServer` serves the prebuilt `dist/` directory via `vite preview` without rebuilding a
- * second time (ADR-002, ADR-003). `pnpm factory verify` passes a free `FANPLAY_E2E_PORT` so
+ * second time. `pnpm factory verify` passes a free `FANPLAY_E2E_PORT` so
  * parallel runs stay isolated.
  */
 export function createPlayablesConfig(options: PlayablesConfigOptions = {}): PlaywrightTestConfig {
