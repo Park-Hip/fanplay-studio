@@ -5,8 +5,8 @@ Ngày: 2026-12-12. Trạng thái: đã viết lại theo ADR-001, chưa chạy v
 ## Đọc nhanh
 
 - Thí nghiệm hỏi: khung blueprint tối thiểu trên GitHub Actions có làm xong một issue thật nhỏ của factory tới `verify` PASS trên đúng SHA của PR, không cần người can thiệp giữa chừng, hay không.
-- Lượt thử chạy sau khi khung hoàn thành, đúng thứ tự đã chốt trong [plan v0.4](../plan.md#quyết-định-thay-đổi-plan), và chỉ gồm một lượt duy nhất trên một issue mới.
-- Kết quả phục vụ [Q-003](../../../answers.md#q-003-kiến-trúc-điều-phối) (kiến trúc điều phối) và cho số đo đầu của [Q-001](../../../answers.md#q-001-đo-factory) (đo factory), không phải mốc so với Builder v0.3 vì mốc đó đã bị ADR-001 thay thế.
+- Lượt thử chạy sau khi khung hoàn thành, đúng thứ tự đã chốt trong [kế hoạch v0.4](../plan.md), và chỉ gồm một lượt duy nhất trên một issue mới.
+- Kết quả phục vụ [Q-001](../../../answers.md#q-001-workflow-tối-giản) (workflow tối giản) và cho số đo đầu, không phải mốc so với Builder v0.3 vì mốc đó đã bị ADR-001 thay thế.
 
 ## Thẻ thử
 
@@ -19,4 +19,4 @@ Ta đo: trạng thái verify trên SHA của PR; PR mở đúng base `game/<slug
 
 Issue thử là issue mới nên không có lỗi đã biết từ trước để đo tần suất lọt như thiết kế cũ trên #90 và #91, và lỗi mới phát hiện sau lượt thử được ghi bằng kênh sự cố thông thường của repo.
 Ngưỡng ngân sách của lượt này cố ý đặt thoáng để đo nhu cầu thật, rồi hạ trần theo p95 của token usage và thời gian đã ghi trước lượt chạy tiếp theo.
-Nếu lượt chạy chạm tiêu chí ghi sự cố trong [kế hoạch](../plan.md#tiêu-chí-ghi-sự-cố), ghi vào `logs/incidents.md` của vòng.
+Nếu lượt chạy chạm tiêu chí ghi sự cố trong [kế hoạch v0.4](../plan.md), ghi vào `logs/incidents.md` của vòng.

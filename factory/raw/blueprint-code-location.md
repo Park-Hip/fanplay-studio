@@ -9,7 +9,7 @@ Ngày: 2026-12-12. Trạng thái: đóng băng; spike một giờ cho phần cà
 - Phương án 3 thua ở khung tối thiểu vì Temporal hay Inngest mạnh nhất khi phải chờ đợi dài ngày và khôi phục sau lỗi, trong khi khung này là một lượt một lần trên một runner dùng một lần.
 - Rủi ro lớn nhất của khuyến nghị là lượt chạy cần chờ CI hay người duyệt qua nhiều giờ hoặc nhiều ngày giữa các nút, hoặc PR nháp mở bằng GITHUB_TOKEN bị đứng ở trạng thái chờ duyệt workflow.
 
-Câu hỏi: Q-003 (kiến trúc điều phối) code của khung blueprint nên nằm trong YAML GitHub Actions, trong tools/factory, hay trong nền tảng điều phối bền vững?
+Câu hỏi: Code của khung blueprint nên nằm trong YAML GitHub Actions, trong tools/factory, hay trong nền tảng điều phối bền vững?
 Quyết định mở khóa: [ADR-001](../decisions/adr-001-blueprint-github-actions.md) phần cài đặt khung tối thiểu.
 Hạn giờ: 1 giờ.
 Điều kiện dừng: mỗi phương án chính có ít nhất hai nguồn cấp B về vị trí đặt logic điều phối, và ràng buộc GitHub Actions được đọc từ tài liệu chính thức.
@@ -164,12 +164,12 @@ SDK này thay lớp agent harness chứ không tự nó quyết định nơi đ�
 
 Bảng này đối chiếu từng phương án với thực tế của repo tại ngày chốt của spike.
 
-| Phương án | Chỗ đặt logic điều phối | Đối chiếu với repo và runner sạch |
-| --- | --- | --- |
-| 1 - YAML tự chứa từng step shell | Toàn bộ trong file dưới .github/workflows | Phải chép lại setup Node 24, pnpm và Playwright Chromium của ci.yml rồi tự viết lại rẽ nhánh gọi agent, verify và mở PR bằng shell |
-| 2 - YAML mỏng gọi TypeScript trong tools/factory | YAML chỉ trigger và cài môi trường còn máy trạng thái nằm trong tools/factory | Dùng lại verify, pr-body, pr-policy và report đã có test, còn YAML chỉ cần lặp lại khối setup đã có trong ci.yml |
-| 3 - Temporal hay Inngest đặt ngoài Actions | Nền tảng bền vững giữ trạng thái run, step và thử lại | Cần thêm dịch vụ điều phối chạy thường trực và một chỗ chạy function lâu dài ngoài runner dùng một lần |
-| 4 - Agent được quản lý sẵn hay SDK agent bên ngoài | Nền tảng của GitHub, Anthropic hay OpenHands giữ agent loop | Copilot và Claude Code Action đổi engine đã khóa trong ADR-001, còn OpenHands thay harness chứ không thay máy trạng thái của factory |
+| Phương án                                          | Chỗ đặt logic điều phối                                                       | Đối chiếu với repo và runner sạch                                                                                                    |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 - YAML tự chứa từng step shell                   | Toàn bộ trong file dưới .github/workflows                                     | Phải chép lại setup Node 24, pnpm và Playwright Chromium của ci.yml rồi tự viết lại rẽ nhánh gọi agent, verify và mở PR bằng shell   |
+| 2 - YAML mỏng gọi TypeScript trong tools/factory   | YAML chỉ trigger và cài môi trường còn máy trạng thái nằm trong tools/factory | Dùng lại verify, pr-body, pr-policy và report đã có test, còn YAML chỉ cần lặp lại khối setup đã có trong ci.yml                     |
+| 3 - Temporal hay Inngest đặt ngoài Actions         | Nền tảng bền vững giữ trạng thái run, step và thử lại                         | Cần thêm dịch vụ điều phối chạy thường trực và một chỗ chạy function lâu dài ngoài runner dùng một lần                               |
+| 4 - Agent được quản lý sẵn hay SDK agent bên ngoài | Nền tảng của GitHub, Anthropic hay OpenHands giữ agent loop                   | Copilot và Claude Code Action đổi engine đã khóa trong ADR-001, còn OpenHands thay harness chứ không thay máy trạng thái của factory |
 
 Các nhu cầu cụ thể của factory map như sau.
 
@@ -203,4 +203,3 @@ Khuyến nghị này sụp ở tầng môi trường nếu Command Code CLI khô
 Đổi sang phương án 4 chỉ khi người vận hành mở lại quyết định khóa engine và model của ADR-001, vì Copilot coding agent và Claude Code Action đều gắn với engine của nhà cung cấp.
 
 Việc đầu tiên trong repo là thêm lệnh blueprint vào tools/factory chạy máy trạng thái tối thiểu cho một issue với unit test bằng executor giả lập cho các trường hợp PASS, FAIL và lệch distHash.
-

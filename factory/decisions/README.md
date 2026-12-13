@@ -1,6 +1,6 @@
 # Quyết định
 
-Ngày: 2026-12-12. Trạng thái: ADR-001, ADR-002, ADR-003, ADR-004 đã chấp nhận ngày 2026-12-12 và ADR-007 đã chấp nhận ngày 2026-12-13; ADR-006 ở trạng thái đề xuất chờ bằng chứng lượt đầu; ADR-005 đã bị xóa ngày 2026-12-13; tất cả chưa đo trên factory.
+Ngày: 2026-12-13. Trạng thái: ADR-001 đã chấp nhận ngày 2026-12-12; các ADR khác đã xóa ngày 2026-12-13 trong lượt dọn dẹp.
 
 ## Đọc nhanh
 
@@ -11,14 +11,9 @@ Ngày: 2026-12-12. Trạng thái: ADR-001, ADR-002, ADR-003, ADR-004 đã chấp
 
 ## Danh mục
 
-| Mã  | Quyết định | Trạng thái |
-| --- | ---------- | ---------- |
-| [ADR-001](adr-001-blueprint-github-actions.md) | Thay toàn bộ điều phối factory bằng blueprint trên GitHub Actions chạy Command Code CLI với DeepSeek | Đã chấp nhận |
-| [ADR-002](adr-002-rebuild-factory-for-mvp.md) | Dựng lại lớp factory cho MVP với cổng được rà soát bằng spike và MausBot chỉ làm mặt planning | Đã chấp nhận |
-| [ADR-003](adr-003-readiness-check.md) | readiness-check đo tải khởi đầu tới gameReady và tách mức Portal khỏi mức factory | Đã chấp nhận |
-| [ADR-004](adr-004-verify-pristine-build.md) | Cổng verify cục bộ chỉ chống sửa đổi tình cờ, server trên head SHA là bằng chứng cứng | Đã chấp nhận |
-| [ADR-006](adr-006-contract-monkey.md) | Contract E2E và monkey giữ có điều kiện với bằng chứng lượt đầu bắt buộc | Đề xuất |
-| [ADR-007](adr-007-vendor-benchmarks.md) | Cấm dùng điểm benchmark của hãng làm thước thắng thay model | Đã chấp nhận |
+| Mã                                             | Quyết định                                              | Trạng thái   |
+| ---------------------------------------------- | ------------------------------------------------------- | ------------ |
+| [ADR-001](adr-001-blueprint-github-actions.md) | Điều phối bằng GitHub Actions, mỗi issue một lượt agent | Đã chấp nhận |
 
 Mỗi dòng có dạng `| [ADR-NNN](adr-NNN-<slug>.md) | <quyết định trong một câu> | <trạng thái> |`.
 Các ADR của giai đoạn trước vòng đã bị xóa và không còn hiệu lực; số đếm lại từ 001, và nội dung cũ chỉ còn trong lịch sử git.
@@ -29,10 +24,15 @@ Khi một quyết định bị thay, viết ADR mới ghi cách cũ trong mục 
 ADR nào không còn đạt ngưỡng ba điều kiện ở trên thì cũng xóa theo cách này.
 Nội dung cũ xem bằng `git log --all -- factory/decisions/<tên file>`.
 
-| Mã  | Quyết định | Vì sao xóa |
-| --- | ---------- | ---------- |
-| ADR-009 | Giữ trần 250 dòng mỗi file và chỉ miễn `src/data/**` | ADR của giai đoạn trước vòng R&D đã bị xóa khi đánh số lại từ ADR-001 ngày 2026-12-12 |
-| ADR-005 | Model và harness từng vai giữ ứng viên mặc định với hợp đồng đo lường cứng | Bị thay bằng ADR-007 hẹp hơn và phần hợp đồng cài đặt chuyển xuống tài liệu cài đặt ngày 2026-12-13 vì dạng cũ không đạt ngưỡng ADR |
+| Mã      | Quyết định                                                                                    | Vì sao xóa                                                                                                                                              |
+| ------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADR-009 | Giữ trần 250 dòng mỗi file và chỉ miễn `src/data/**`                                          | ADR của giai đoạn trước vòng R&D đã bị xóa khi đánh số lại từ ADR-001 ngày 2026-12-12                                                                   |
+| ADR-005 | Model và harness từng vai giữ ứng viên mặc định với hợp đồng đo lường cứng                    | Bị thay bằng ADR-007 hẹp hơn và phần hợp đồng cài đặt chuyển xuống tài liệu cài đặt ngày 2026-12-13 vì dạng cũ không đạt ngưỡng ADR                     |
+| ADR-002 | Dựng lại lớp factory cho MVP với cổng được rà soát bằng spike và MausBot chỉ làm mặt planning | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-003 | readiness-check đo tải khởi đầu tới gameReady và tách mức Portal khỏi mức factory             | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-004 | Cổng verify cục bộ chỉ chống sửa đổi tình cờ, server trên head SHA là bằng chứng cứng         | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-006 | Contract E2E và monkey giữ có điều kiện với bằng chứng lượt đầu bắt buộc                      | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-007 | Cấm dùng điểm benchmark của hãng làm thước thắng thay model                                   | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
 
 ## Trạng thái
 

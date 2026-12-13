@@ -1,6 +1,6 @@
 # Factory hiện hành
 
-Ngày: 2026-12-12. Trạng thái: mô tả factory đang chạy sau v0.3; ADR-001 đã chấp nhận ngày 2026-12-12 nhưng chưa cài vào luồng đang chạy; ADR-002 đã chấp nhận ngày 2026-12-12 thu hẹp vai trò chat của ADR-001.
+Ngày: 2026-12-13. Trạng thái: mô tả factory đang chạy sau v0.3; ADR-001 đã chấp nhận ngày 2026-12-12 nhưng chưa cài vào luồng đang chạy.
 
 ## Đọc nhanh
 
@@ -9,11 +9,7 @@ Ngày: 2026-12-12. Trạng thái: mô tả factory đang chạy sau v0.3; ADR-00
 - Mọi thành phần ở đây có từ v0.1 đến v0.3, trước vòng R&D; các ADR cũ của chúng đã bị xóa và không còn hiệu lực.
 - Mỗi thành phần ghi giả định nó dựa vào, vì mỗi thành phần của harness là một giả định có thể cũ đi khi model mạnh lên.
 - ADR-001 đã quyết thay điều phối bằng blueprint nhưng chưa cài; các thành phần còn lại chưa có ADR và vẫn có thể được giữ, đổi hoặc gỡ bằng một ADR mới.
-- ADR-002 đã chấp nhận dựng lại lớp factory cho MVP và rà soát mọi cổng bằng spike, xem [kế hoạch v0.5](versions/v0.5/plan.md).
-- ADR-003 đã chấp nhận đổi readiness-check sang đo byte tải tới `gameReady()` và tách mức Portal khỏi mức factory, phần còn tranh về biên và runtime chờ bằng chứng Test Suite cùng Portal thật.
-- ADR-004 đã chấp nhận cổng verify cục bộ chỉ chống sửa đổi tình cờ sau PASS, cấm dùng report bẩn cho mở PR và ship, và coi server xanh trên đúng head SHA là bằng chứng cứng duy nhất cho merge.
-- ADR-007 đã chấp nhận cấm dùng điểm benchmark của hãng làm thước thắng thay model, thay cho ADR-005 đã bị xóa vì không đạt ngưỡng ADR và phần hợp đồng model nằm ở tài liệu cài đặt.
-- ADR-006 đang ở trạng thái đề xuất chờ bằng chứng lượt đầu cho việc giữ contract và monkey bắt buộc ở lượt full và CI, gồm ma trận tiêm lỗi, đa seed và bảng lỗi lọt CI xanh.
+- Các ADR-002 đến ADR-007 đã xóa ngày 2026-12-13 trong lượt dọn dẹp; nội dung còn ở nhánh `archive/factory-mvp-research`.
 
 ## Luồng một game
 
@@ -69,4 +65,4 @@ Một game mỗi phiên bản chỉ là một mẫu; so hai phiên bản cần m
 
 - ADR-001 đã chấp nhận thay toàn bộ điều phối bằng blueprint trên GitHub Actions, nhưng luồng ở trên vẫn là cách factory đang chạy cho tới khi workflow đầu chạy thay được.
 - Mọi thành phần trên chạy được qua ba game, nhưng chưa thành phần nào được đo riêng tác dụng của nó.
-- Ba câu hỏi đầu tiên đang được trả lời trong [v0.4](versions/v0.4/plan.md), với log ba game trong [archive](archive/README.md) là bằng chứng có sẵn.
+- Q-001 (workflow tối giản) đang được trả lời trong [v0.4](versions/v0.4/plan.md); log ba game trong [archive](archive/README.md) là bằng chứng có sẵn.

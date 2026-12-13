@@ -72,7 +72,6 @@ Một nhóm pattern tĩnh bị cảnh báo gồm `eval`, Web Worker, WebAssembly
 Allowlist trong factory cho phép thừa nhận từng warning kèm lý do, và lệnh chạy strict sẽ biến warning chưa thừa nhận thành lỗi fail.
 Readiness PASS chỉ là cổng tĩnh ở máy nhà.
 Readiness PASS không đồng nghĩa được YouTube chứng nhận, vì chứng nhận còn xem hành vi lúc chạy, nội dung, xếp hạng tuổi IARC, metadata khi nộp và lịch sử kênh.
-ADR-003 đã chấp nhận đổi cách đo dung lượng tải khởi đầu sang byte tải thật tới lúc gọi `gameReady()` và tách mức của Portal khỏi mức của factory cho từng rule.
 
 ## verify là đường ống kiểm tra tất định
 
@@ -93,9 +92,8 @@ Khi PASS ở chế độ full, báo cáo mang thêm `sourceHash` là hàm băm c
 `sourceHash` bỏ qua các thư mục `node_modules`, `dist`, `test-results`, `playwright-report` và `.factory`.
 Khi một bản dựng sắp rời factory để mở PR, xem trước hoặc đóng ZIP, cổng `assertVerifiedBuild` kiểm tra lại rằng không có lượt verify đang chạy dở, trạng thái gần nhất là PASS, báo cáo là PASS ở chế độ full, mã nguồn không đổi so với `sourceHash`, và thư mục `dist/` không đổi so với `distHash`.
 Nhờ vậy việc sửa code sau khi verify mà không chạy lại sẽ bị cổng từ chối.
-ADR-004 đã chấp nhận sự thật là các hàm băm này công khai và báo cáo tự ghi được trong thư mục game, nên cổng cục bộ chỉ chống sửa đổi tình cờ chứ không chống giả mạo có chủ ý.
 Bằng chứng cứng cho merge là máy chủ GitHub chạy lại kiểm tra trên đúng commit của PR.
-Từ ADR-004, đường mở PR và đóng gói còn phải từ chối khi HEAD khác commit trong báo cáo hoặc khi cây làm việc bẩn.
+Đường mở PR và đóng gói còn phải từ chối khi HEAD khác commit trong báo cáo hoặc khi cây làm việc bẩn.
 
 ## Luồng một game đi qua factory
 

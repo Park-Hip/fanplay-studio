@@ -1,12 +1,12 @@
 # Vòng R&D của factory
 
-Ngày: 2026-12-12. Trạng thái: v0.4 là vòng đầu tiên chạy theo vòng này, đã có [kế hoạch](versions/v0.4/plan.md), ba câu hỏi và ADR-001 đã chấp nhận ngày 2026-12-12, chưa đo trên factory; [v0.5](versions/v0.5/plan.md) là vòng dựng lại cho MVP theo ADR-002 đã chấp nhận.
+Ngày: 2026-12-13. Trạng thái: v0.4 là vòng đầu tiên chạy theo vòng này, đã có [kế hoạch](versions/v0.4/plan.md), một câu hỏi Q-001 (workflow tối giản) và ADR-001 đã chấp nhận ngày 2026-12-12, chưa đo trên factory.
 
 ## Đọc nhanh
 
 - Factory là dự án R&D: một đội bot làm game YouTube Playables, người duyệt và phát hành.
 - Câu hỏi lớn của nó là đội bot có làm ra game đạt chuẩn với ít công người, nhanh, ít lỗi lọt và chi phí rõ ràng hay không.
-- Mỗi phiên bản (v0.4, v0.5...) là một vòng khoảng một tuần: hỏi, quyết, dựng và đo, rút ra, học.
+- Mỗi phiên bản (v0.4...) là một vòng khoảng một tuần: hỏi, quyết, dựng và đo, rút ra, học.
 - Nghiên cứu chỉ mở theo một câu hỏi, khi thiếu một câu trả lời có thể đổi quyết định, và luôn có hạn giờ.
 - Đọc theo thứ tự: [factory hiện hành](factory.md), kế hoạch của vòng đang chạy, [câu hỏi](questions.md).
 
@@ -30,16 +30,16 @@ Chỉ khi cần biết vì sao mới mở [quyết định](decisions/README.md)
 
 ## Tìm gì ở đâu
 
-| Nơi                                    | Giữ gì                                                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [factory.md](factory.md)               | Factory hiện hành; mỗi thành phần link tới ADR nói vì sao, hoặc ghi rõ chưa có quyết định                     |
-| [questions.md](questions.md)           | Mỗi câu hỏi một dòng: phiên bản, trạng thái, câu trả lời hiện tại trong một câu                               |
-| [answers.md](answers.md)               | Câu trả lời đầy đủ của từng câu hỏi: đã tìm hiểu gì, các ý rút ra kèm nguồn, còn mở gì                        |
+| Nơi                                    | Giữ gì                                                                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [factory.md](factory.md)               | Factory hiện hành; mỗi thành phần link tới ADR nói vì sao, hoặc ghi rõ chưa có quyết định                        |
+| [questions.md](questions.md)           | Mỗi câu hỏi một dòng: phiên bản, trạng thái, câu trả lời hiện tại trong một câu                                  |
+| [answers.md](answers.md)               | Câu trả lời đầy đủ của từng câu hỏi: đã tìm hiểu gì, các ý rút ra kèm nguồn, còn mở gì                           |
 | [decisions/](decisions/README.md)      | Mỗi quyết định lớn một file ADR ngắn: một đoạn quyết định và lý do, cộng Phương án đã xét và Hệ quả khi đáng ghi |
-| `versions/vX.Y/`                       | Mỗi phiên bản một thư mục: `plan.md`, `experiments/`, `logs/`, `review.md`                                    |
-| [raw/](raw/README.md)                  | Mỗi lượt nghiên cứu một file; mục của từng nguồn là phát hiện; đây là hồ sơ để kiểm lại                       |
-| [archive/](archive/README.md)          | Giai đoạn trước vòng: kế hoạch, log, báo cáo và sự cố của v0.1 đến v0.3; đóng băng, là bằng chứng để link tới |
-| [runbooks/](runbooks/mausbot-setup.md) | Cài và vận hành MausBot                                                                                       |
+| `versions/vX.Y/`                       | Mỗi phiên bản một thư mục: `plan.md`, `experiments/`, `logs/`, `review.md`                                       |
+| [raw/](raw/README.md)                  | Mỗi lượt nghiên cứu một file; mục của từng nguồn là phát hiện; đây là hồ sơ để kiểm lại                          |
+| [archive/](archive/README.md)          | Giai đoạn trước vòng: kế hoạch, log, báo cáo và sự cố của v0.1 đến v0.3; đóng băng, là bằng chứng để link tới    |
+| [runbooks/](runbooks/mausbot-setup.md) | Cài và vận hành MausBot                                                                                          |
 
 Code và cấu hình của factory nằm ngoài thư mục này: [`bots/`](../bots/README.md), [`skills/`](../skills/README.md), `tools/factory/` (CLI `pnpm factory`) và [`deploy/`](../deploy/vps/README.md).
 Luật chung cho agent nằm ở [`AGENTS.md`](../AGENTS.md).

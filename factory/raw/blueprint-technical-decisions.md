@@ -9,7 +9,7 @@ Ngày: 2026-12-12. Trạng thái: đóng băng; nghiên cứu tám câu hỏi k�
 - Verify chạy ở job riêng trên đúng SHA đã đẩy, PR mở bằng GitHub App token mint theo job và bật auto-merge kèm chốt SHA, vì PR nháp và `GITHUB_TOKEN` mặc định đều phá vòng tự động không người.
 - Nghiên cứu này lật hai quyết định trước đó: token PAT của bot junior bị thay bằng GitHub App token, và PR nháp bị thay bằng PR thường mở sau khi verify đã đạt.
 
-Câu hỏi: Q-003 (kiến trúc điều phối) tám quyết định kỹ thuật của khung blueprint tối thiểu nên chọn phương án nào khi không tính đồ đã build là lợi thế mặc định?
+Câu hỏi: Tám quyết định kỹ thuật của khung blueprint tối thiểu nên chọn phương án nào khi không tính đồ đã build là lợi thế mặc định?
 Quyết định mở khóa: [ADR-001](../decisions/adr-001-blueprint-github-actions.md) phần cài đặt khung tối thiểu.
 Hạn giờ: 2 giờ.
 Điều kiện dừng: mỗi câu hỏi T1 đến T8 có khuyến nghị chọn một phương án, phương án bị loại kèm lý do, và bằng chứng từ nguồn chính thống đã mở toàn văn.
@@ -17,7 +17,7 @@ Hạn giờ: 2 giờ.
 ## Cách thu
 
 Bốn agent con nghiên cứu song song, mỗi agent phụ trách hai câu hỏi theo góc kiến trúc điều phối, ranh giới agent, verify và PR, bảo mật và quan sát.
-TinyFish MCP không có trong catalog của phiên làm việc này, nên các agent dùng công cụ websearch và webfetch của harness, vốn là đường tìm kiếm qua TinyFish, Tavily và Firecrawl đã ghi ở [lượt quét rộng](how-teams-build-coding-agent-systems.md#cách-thu), và không dùng automation trả phí để đọc trang.
+TinyFish MCP không có trong catalog của phiên làm việc này, nên các agent dùng công cụ websearch và webfetch của harness, vốn là đường tìm kiếm qua TinyFish, Tavily và Firecrawl đã ghi ở lượt quét rộng trong nhánh `archive/factory-mvp-research`, và không dùng automation trả phí để đọc trang.
 Tiêu chí chấm phương án xếp trước khi đọc kết quả là độ tin cậy khi hỏng giữa chừng, an toàn, kiểm chứng và gỡ lỗi tại nhà, chi phí vận hành, và cuối cùng mới là tiện lợi chuyển đổi, nên code đã có sẵn trong repo không mặc định thắng.
 Danh sách nguồn mỗi agent đã xem gồm 126, 83, 28 và 122 URL trước khi khử trùng lặp giữa các agent, và chỉ các nguồn được trích trong file này mới dùng làm bằng chứng.
 
