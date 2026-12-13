@@ -30,18 +30,15 @@ pnpm factory verify <slug|template> [--fast] [--spec <f>] [--timeout <s>] # --fa
 pnpm factory verify-status <slug|template> [--json]                # tiến độ và đường dẫn log verify
 pnpm factory verify-stop <slug|template>                           # hủy verify và chờ dọn cây tiến trình
 pnpm factory blueprint <slug> --issue <n> --summary "<câu>" --prompt-file <f> [--max-turns <n>] [--json] # máy trạng thái blueprint một issue: agent, verify, PR
-pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]                                      # Planner trên VPS: từ issue nhãn idea lập BRIEF, tạo nhánh game, chia việc
 pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code của main)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--replaced-test "<cũ>=><mới>"] [--output <f> | --stdout]
 pnpm factory pr-check <pr> [--allow-merged]                        # kiểm PR + CI cho Reviewer
-pnpm factory review --pr <n> [--sha <s>] [--run-id <id>] [--dry-run] [--force] [--json] # Reviewer trên VPS: đọc BRIEF, diff, ảnh CI rồi approve hoặc yêu cầu sửa
 pnpm factory tick <slug|--all> [--thread <id>] [--dry-run] [--json]# đối soát GitHub và giao việc (timer 60s)
 pnpm factory next <slug> [--timeout <s>] [--interval <s>] [--json] # tra cứu / chờ CI thủ công
 pnpm factory preview <slug>                                        # đăng bản đã PASS lên trang chơi thử
 pnpm factory package <slug>                                        # đóng ZIP bản đã PASS khớp distHash
 pnpm factory report <slug> [--mausbot-log <p>] [--pause "<s..e>"] [--json]
 pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <d>] [--out-dir <d>]
-pnpm factory webhook-serve [--port 8810] [--checkout <dir>] [--reconcile-minutes 15] # dịch vụ webhook VPS chạy Planner và Reviewer
 pnpm factory list                                                  # danh sách game và kết quả verify gần nhất
 pnpm factory docs-check                                            # kiểm link, tên lệnh và luật vòng R&D trong factory/
 pnpm check                                                         # toàn bộ kiểm tra giống CI

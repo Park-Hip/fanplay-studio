@@ -12,17 +12,13 @@ import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
 import { createGame } from "./new-game.ts";
 import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
-import { formatPlannerResult, runPlanner } from "./planner.ts";
-import { createPlannerDepsFromEnv } from "./planner-real.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { buildPrBody, issueRef, writePrBody } from "./pr-body.ts";
 import { checkPrPolicy } from "./pr-policy.ts";
 import { runReport } from "./report.ts";
-import { runReviewFromEnv } from "./reviewer-env.ts";
 import { runStep } from "./run.ts";
 import { formatTickAllOutput, formatTickOutput, runTick, runTickAll } from "./tick.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
-import { runWebhookServeCli } from "./webhook-serve.ts";
 import {
   formatVerifyStatus,
   readVerifyStatus,
@@ -126,25 +122,6 @@ async function main(): Promise<number> {
         console.log(`Blueprint FAIL at ${result.stage}: ${result.reason ?? "unknown"}`);
       }
       return result.status === "passed" ? 0 : 1;
-    }
-    case "plan": {
-      const idea = Number(values.idea);
-      if (!values.idea || !Number.isInteger(idea) || idea <= 0) {
-        throw new UsageError("--idea must be a positive integer (the idea issue number).");
-      }
-      if (!values.sender) {
-        throw new UsageError(
-          "Usage: pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]",
-        );
-      }
-      const deps = await createPlannerDepsFromEnv();
-      const result = await runPlanner(
-        { idea, sender: values.sender, dryRun: values["dry-run"] === true },
-        deps,
-      );
-      // Compact single-line JSON so stdout stays machine-parseable after model-call logs.
-      console.log(values.json === true ? JSON.stringify(result) : formatPlannerResult(result));
-      return 0;
     }
     case "verify":
     case "verify-status":
@@ -314,43 +291,6 @@ async function main(): Promise<number> {
       );
       return 0;
     }
-    case "review": {
-      const prRaw = values.pr ?? target;
-      const prNumber = prRaw === undefined ? NaN : Number(prRaw);
-      if (prRaw === undefined || !Number.isSafeInteger(prNumber) || prNumber <= 0) {
-        throw new UsageError(
-          "Usage: pnpm factory review --pr <n> [--sha <40-hex>] [--run-id <id>] [--dry-run] [--force] [--json]",
-        );
-      }
-      if (values.sha !== undefined && !/^[0-9a-fA-F]{40}$/.test(values.sha)) {
-        throw new UsageError("--sha must be a 40-hex commit sha.");
-      }
-      const runId = values["run-id"] === undefined ? undefined : Number(values["run-id"]);
-      if (runId !== undefined && (!Number.isSafeInteger(runId) || runId <= 0)) {
-        throw new UsageError("--run-id must be a positive integer.");
-      }
-      const outcome = await runReviewFromEnv({
-        pr: prNumber,
-        ...(values.sha !== undefined ? { sha: values.sha } : {}),
-        ...(runId !== undefined ? { runId } : {}),
-        ...(values["dry-run"] === true ? { dryRun: true } : {}),
-        ...(values.force === true ? { force: true } : {}),
-      });
-      if (values.json === true) {
-        console.log(JSON.stringify(outcome, null, 2));
-      } else if (outcome.status === "error") {
-        console.error(`Review error PR #${outcome.pr}: ${outcome.reason ?? "unknown"}`);
-      } else if (outcome.status === "dry_run") {
-        console.log(
-          `Review dry-run PR #${outcome.pr} @ ${outcome.sha ?? "?"} verdict=${outcome.verdict ?? "?"} findings=${outcome.findingsCount}\n${outcome.summary ?? ""}`,
-        );
-      } else {
-        console.log(
-          `Review ${outcome.status} PR #${outcome.pr} @ ${outcome.sha ?? "?"} verdict=${outcome.verdict ?? "none"} findings=${outcome.findingsCount}`,
-        );
-      }
-      return outcome.status === "error" ? 1 : 0;
-    }
     case "report": {
       if (target === undefined) {
         throw new UsageError(
@@ -436,30 +376,6 @@ async function main(): Promise<number> {
       });
       console.log(formatTickOutput(result, values.json === true));
       return 0;
-    }
-    case "webhook-serve": {
-      if (target !== undefined) {
-        throw new UsageError(
-          "Usage: pnpm factory webhook-serve [--port 8810] [--checkout <dir>] [--reconcile-minutes 15]",
-        );
-      }
-      const port = values.port === undefined ? undefined : Number(values.port);
-      if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65_535)) {
-        throw new UsageError("--port must be an integer between 0 and 65535.");
-      }
-      const reconcileMinutes =
-        values["reconcile-minutes"] === undefined ? undefined : Number(values["reconcile-minutes"]);
-      if (
-        reconcileMinutes !== undefined &&
-        (!Number.isFinite(reconcileMinutes) || reconcileMinutes < 0)
-      ) {
-        throw new UsageError("--reconcile-minutes must be a non-negative number.");
-      }
-      return await runWebhookServeCli({
-        ...(port !== undefined ? { port } : {}),
-        ...(values.checkout ? { checkout: values.checkout } : {}),
-        ...(reconcileMinutes !== undefined ? { reconcileMinutes } : {}),
-      });
     }
     default:
       throw new UsageError(`Unknown command "${command}".\n\n${USAGE}`);
