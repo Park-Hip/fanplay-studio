@@ -81,6 +81,42 @@ export interface SaveProbeHooks {
   writeSampleSave(): Promise<unknown>;
 }
 
+/** A point in CSS pixels relative to the page viewport, where a player would tap. */
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Turn-based playthrough hook registered by a game scene so the shared playthrough contract can
+ * clear the first levels by tapping the real UI. `solution` reads the level data file; it must
+ * never be computed by a solver at runtime. `pointFor` and `nextLevelPoint` are layout lookups
+ * only (screen position of a cell or button), not rule checks.
+ */
+export interface LevelPlaythroughHook<TStep = unknown> {
+  /** Total number of levels in the game (>= 3 for v0.4 games). */
+  levelCount(): number;
+  /** Current level, 1-based, from the observed game state. */
+  currentLevel(): number;
+  /** Observed state of the current level. */
+  status(): "playing" | "won" | "lost";
+  /** The stored solution steps for `level`, read from the level data file. */
+  solution(level: number): readonly TStep[];
+  /** Where a player taps for this step, from the current layout (CSS pixels in the viewport). */
+  pointFor(step: TStep): ScreenPoint;
+  /** The visible "next level" button when `status() === "won"`, otherwise `null`. */
+  nextLevelPoint(): ScreenPoint | null;
+}
+
+export interface LevelPlaythroughProbeHooks {
+  levelCount(): number;
+  currentLevel(): number;
+  status(): string;
+  solution(level: number): unknown;
+  pointFor(step: unknown): ScreenPoint;
+  nextLevelPoint(): ScreenPoint | null;
+}
+
 export interface InvariantProbeHooks {
   checkInvariants(): string[];
 }
@@ -100,12 +136,14 @@ declare global {
   var __fanplayRunner: TestRunnerHooks | undefined;
   var __fanplaySave: SaveProbeHooks | undefined;
   var __fanplayInvariants: InvariantProbeHooks | undefined;
+  var __fanplayPlaythrough: LevelPlaythroughProbeHooks | undefined;
   interface Window {
     __FANPLAY_E2E__?: E2EConfig;
     __fanplay?: DebugState;
     __fanplayRunner?: TestRunnerHooks;
     __fanplaySave?: SaveProbeHooks;
     __fanplayInvariants?: InvariantProbeHooks;
+    __fanplayPlaythrough?: LevelPlaythroughProbeHooks;
   }
 }
 
@@ -206,6 +244,22 @@ export function registerSaveRoundTrip<TSave>(hook: SaveRoundTripHook<TSave>): vo
   };
 }
 
+/**
+ * Registers the turn-based playthrough hook the shared playthrough contract taps through.
+ * Call this after `publishDebugState(...)`, which clears any previous playthrough hook.
+ */
+export function registerLevelPlaythrough<TStep>(hook: LevelPlaythroughHook<TStep>): void {
+  if (!activeConfig()) return;
+  globalThis.__fanplayPlaythrough = {
+    levelCount: () => hook.levelCount(),
+    currentLevel: () => hook.currentLevel(),
+    status: () => hook.status(),
+    solution: (level: number) => hook.solution(level),
+    pointFor: (step: unknown) => hook.pointFor(step as TStep),
+    nextLevelPoint: () => hook.nextLevelPoint(),
+  };
+}
+
 /** Registers game-specific invariant checks evaluated after every deterministic monkey step. */
 export function registerInvariants(hook: InvariantCheckHook | readonly GameInvariant[]): void {
   if (!activeConfig()) return;
@@ -229,6 +283,7 @@ export function publishDebugState<TSave = unknown>(
   globalThis.__fanplay = state;
   globalThis.__fanplayRunner = undefined;
   globalThis.__fanplaySave = undefined;
+  globalThis.__fanplayPlaythrough = undefined;
 
   const options =
     gameOrOptions !== undefined && !isStepControllableGame(gameOrOptions)
