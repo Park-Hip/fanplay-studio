@@ -9,6 +9,11 @@ export {
   type PlayablesContractOptions,
 } from "./contract.ts";
 export {
+  DEFAULT_PLAYTHROUGH_LEVELS,
+  definePlaythroughContract,
+  type PlaythroughContractOptions,
+} from "./playthrough.ts";
+export {
   fakeSdkScript,
   installFakeYtgame,
   type FakeSdkCall,
