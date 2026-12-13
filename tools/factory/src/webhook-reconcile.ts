@@ -1,9 +1,9 @@
 import { selectLatestCiRun } from "./game-pr.ts";
 import {
   LABELS,
-  STATE_MARKER,
   isValidSlug,
   parseTaskBranch,
+  pickStateComment,
   reviewMarker,
 } from "./pipeline-contract.ts";
 import type { ReconcileClient } from "./webhook-github.ts";
@@ -24,9 +24,10 @@ function errorText(error: unknown): string {
 }
 
 /**
- * Rebuilds missing work from GitHub: idea issues with no state comment from
- * the App bot, and game PRs whose latest CI run succeeded with no reviewer
- * review marker for the head SHA. A failure on one item does not stop the rest.
+ * Rebuilds missing work from GitHub: idea issues with no picked state comment
+ * from the App bot or still in the planning state, and game PRs whose latest
+ * CI run succeeded with no reviewer review marker for the head SHA. A failure
+ * on one item does not stop the rest.
  */
 export async function reconcileOpenWork(options: ReconcileOptions): Promise<WebhookJob[]> {
   const logger =
@@ -50,10 +51,8 @@ export async function reconcileOpenWork(options: ReconcileOptions): Promise<Webh
     for (const issue of [...issues].sort((a, b) => a.number - b.number)) {
       try {
         const comments = await options.client.listIssueComments(issue.number);
-        const planned = comments.some(
-          (comment) => comment.authorLogin === botLogin && comment.body.includes(STATE_MARKER),
-        );
-        if (planned) continue;
+        const picked = pickStateComment([...comments], botLogin);
+        if (picked && picked.state.status !== "planning") continue;
         const events = await options.client.listIssueEvents(issue.number);
         let sender: string | null = null;
         for (let index = events.length - 1; index >= 0; index--) {

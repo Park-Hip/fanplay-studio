@@ -3,6 +3,7 @@ import { headCiRunsEndpoint, type WorkflowRun } from "./game-pr.ts";
 import { LABELS } from "./pipeline-contract.ts";
 
 export interface ReconcileIssueComment {
+  id: number;
   authorLogin: string;
   body: string;
 }
@@ -114,6 +115,7 @@ export class HttpReconcileClient implements ReconcileClient {
   async listIssueComments(issue: number): Promise<readonly ReconcileIssueComment[]> {
     const rows = await this.getPaged(`repos/${this.repository}/issues/${issue}/comments`);
     return rows.map((row) => ({
+      id: typeof row.id === "number" && Number.isSafeInteger(row.id) ? row.id : 0,
       authorLogin: loginOf(row.user),
       body: typeof row.body === "string" ? row.body : "",
     }));

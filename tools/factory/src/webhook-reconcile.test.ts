@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { WorkflowRun } from "./game-pr.ts";
 import type { WebhookJob } from "./webhook-events.ts";
 import type { ReconcileClient } from "./webhook-github.ts";
-import { STATE_MARKER, reviewMarker } from "./pipeline-contract.ts";
+import {
+  formatStateComment,
+  reviewMarker,
+  type LuotState,
+  type LuotStatus,
+} from "./pipeline-contract.ts";
 import { reconcileOpenWork } from "./webhook-reconcile.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -20,9 +25,28 @@ function ciRun(overrides: Partial<WorkflowRun> = {}): WorkflowRun {
   };
 }
 
+function stateComment(
+  idea: number,
+  status: LuotStatus,
+  authorLogin = "fanplay-studio-app[bot]",
+  id = 1,
+): { id: number; authorLogin: string; body: string } {
+  const state: LuotState = {
+    version: 1,
+    idea,
+    slug: "demo-game",
+    luot: 1,
+    status,
+    luotStartedAt: "2026-12-13T00:00:00.000Z",
+    tasks: [],
+    handledCommentIds: [],
+  };
+  return { id, authorLogin, body: formatStateComment(state) };
+}
+
 class FakeClient implements ReconcileClient {
   issues: { number: number }[] = [];
-  comments = new Map<number, { authorLogin: string; body: string }[]>();
+  comments = new Map<number, { id: number; authorLogin: string; body: string }[]>();
   events = new Map<
     number,
     { event: string; labelName: string | null; actorLogin: string | null }[]
@@ -54,9 +78,7 @@ class FakeClient implements ReconcileClient {
 function setup(): { client: FakeClient; jobs: WebhookJob[] } {
   const client = new FakeClient();
   client.issues = [{ number: 11 }, { number: 12 }, { number: 13 }];
-  client.comments.set(11, [
-    { authorLogin: "fanplay-studio-app[bot]", body: `${STATE_MARKER} đã lập kế hoạch` },
-  ]);
+  client.comments.set(11, [stateComment(11, "building")]);
   client.events.set(12, [
     { event: "labeled", labelName: "idea", actorLogin: "first-labeler" },
     { event: "labeled", labelName: "other", actorLogin: "someone" },
@@ -92,6 +114,53 @@ describe("reconcileOpenWork", () => {
     expect(jobs).toContainEqual({ kind: "plan", idea: 12, sender: "parkhip" });
     expect(jobs.some((job) => job.kind === "plan" && job.idea === 11)).toBe(false);
     expect(jobs.some((job) => job.kind === "plan" && job.idea === 13)).toBe(false);
+  });
+
+  it("enqueues a plan job for an idea still in planning", async () => {
+    const { client, jobs } = setup();
+    client.comments.set(12, [stateComment(12, "planning")]);
+    await reconcileOpenWork({
+      client,
+      appSlug: "fanplay-studio-app",
+      enqueue: (job) => {
+        jobs.push(job);
+        return true;
+      },
+      logger: () => undefined,
+    });
+    expect(jobs).toContainEqual({ kind: "plan", idea: 12, sender: "parkhip" });
+  });
+
+  it("does not enqueue plan jobs for building or stopped ideas", async () => {
+    const { client, jobs } = setup();
+    client.comments.set(12, [stateComment(12, "building")]);
+    client.comments.set(13, [stateComment(13, "stopped")]);
+    client.events.set(13, [{ event: "labeled", labelName: "idea", actorLogin: "parkhip" }]);
+    await reconcileOpenWork({
+      client,
+      appSlug: "fanplay-studio-app",
+      enqueue: (job) => {
+        jobs.push(job);
+        return true;
+      },
+      logger: () => undefined,
+    });
+    expect(jobs.some((job) => job.kind === "plan")).toBe(false);
+  });
+
+  it("enqueues a plan job when the only state comment is from another login", async () => {
+    const { client, jobs } = setup();
+    client.comments.set(12, [stateComment(12, "building", "mallory")]);
+    await reconcileOpenWork({
+      client,
+      appSlug: "fanplay-studio-app",
+      enqueue: (job) => {
+        jobs.push(job);
+        return true;
+      },
+      logger: () => undefined,
+    });
+    expect(jobs).toContainEqual({ kind: "plan", idea: 12, sender: "parkhip" });
   });
 
   it("enqueues review only for green game PRs with no reviewer marker on the head SHA", async () => {

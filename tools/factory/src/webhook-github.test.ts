@@ -77,7 +77,9 @@ describe("HttpReconcileClient", () => {
           ok: true,
           status: 200,
           json: () =>
-            Promise.resolve([{ user: { login: "fanplay-studio-app[bot]" }, body: "state" }]),
+            Promise.resolve([
+              { id: 4242, user: { login: "fanplay-studio-app[bot]" }, body: "state" },
+            ]),
         });
       }
       if (url.includes("/issues/12/events")) {
@@ -146,7 +148,7 @@ describe("HttpReconcileClient", () => {
     });
     expect(await client.listOpenIdeaIssues()).toEqual([{ number: 12 }]);
     expect(await client.listIssueComments(12)).toEqual([
-      { authorLogin: "fanplay-studio-app[bot]", body: "state" },
+      { id: 4242, authorLogin: "fanplay-studio-app[bot]", body: "state" },
     ]);
     expect(await client.listIssueEvents(12)).toEqual([
       { event: "labeled", labelName: "idea", actorLogin: "parkhip" },
