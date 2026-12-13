@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { pathToFileURL } from "node:url";
 import { runBlueprint } from "./blueprint.ts";
 import { RealBlueprintExecutor } from "./blueprint-executor.ts";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
@@ -39,9 +40,10 @@ import {
   UsageError,
 } from "./workspace.ts";
 
-async function main(): Promise<number> {
-  const { positionals, values } = parseArgs({
+export function parseCliArgs(args: string[]) {
+  return parseArgs({
     allowPositionals: true,
+    args,
     options: {
       title: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -90,6 +92,10 @@ async function main(): Promise<number> {
       "reconcile-minutes": { type: "string" },
     },
   });
+}
+
+async function main(): Promise<number> {
+  const { positionals, values } = parseCliArgs(process.argv.slice(2));
   const [command, target] = positionals;
 
   if (values.help === true || command === undefined) {
@@ -515,20 +521,26 @@ async function main(): Promise<number> {
   }
 }
 
-main().then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof VerifyBusyError) {
-      console.error(error.message);
-      process.exitCode = 3;
-    } else if (error instanceof UsageError) {
-      console.error(error.message);
-      process.exitCode = 2;
-    } else {
-      console.error(error);
-      process.exitCode = 1;
-    }
-  },
-);
+const isCliEntryPoint =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isCliEntryPoint) {
+  main().then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      if (error instanceof VerifyBusyError) {
+        console.error(error.message);
+        process.exitCode = 3;
+      } else if (error instanceof UsageError) {
+        console.error(error.message);
+        process.exitCode = 2;
+      } else {
+        console.error(error);
+        process.exitCode = 1;
+      }
+    },
+  );
+}

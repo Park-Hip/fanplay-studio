@@ -97,7 +97,7 @@ export function spawnCommand(
   });
 }
 
-function jobArgv(job: WebhookJob): string[] {
+export function jobArgv(job: WebhookJob): string[] {
   if (job.kind === "plan") {
     return [
       "pnpm",

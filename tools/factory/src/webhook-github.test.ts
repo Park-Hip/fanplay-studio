@@ -1,76 +1,11 @@
-import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { mintInstallationToken, type FetchFn } from "./webhook-app-token.ts";
+import type { GitHubFetchFn } from "./github-app-token.ts";
 import { HttpReconcileClient } from "./webhook-github.ts";
-
-const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const privatePem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-
-interface RecordedFetch {
-  url: string;
-  method?: string | undefined;
-  body?: string | undefined;
-  authorization?: string | undefined;
-}
-
-describe("mintInstallationToken", () => {
-  it("exchanges an App JWT for a repository installation token", async () => {
-    const calls: RecordedFetch[] = [];
-    const fetchFn: FetchFn = (url, init) => {
-      calls.push({
-        url,
-        method: init?.method,
-        body: init?.body,
-        authorization: init?.headers?.Authorization,
-      });
-      if (url.endsWith("/installation")) {
-        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: 777 }) });
-      }
-      return Promise.resolve({
-        ok: true,
-        status: 201,
-        json: () => Promise.resolve({ token: "ghs_test_token" }),
-      });
-    };
-    const token = await mintInstallationToken({
-      clientId: "Iv23testclient",
-      privateKey: privatePem,
-      repository: "Park-Hip/fanplay-studio",
-      fetchFn,
-      now: () => 1_700_000_000_000,
-    });
-    expect(token).toBe("ghs_test_token");
-    expect(calls).toHaveLength(2);
-    expect(calls[0]?.url).toBe("https://api.github.com/repos/Park-Hip/fanplay-studio/installation");
-    expect(calls[0]?.authorization).toMatch(/^Bearer .+\..+\..+$/);
-    expect(calls[1]?.url).toBe("https://api.github.com/app/installations/777/access_tokens");
-    expect(calls[1]?.method).toBe("POST");
-    expect(JSON.parse(calls[1]?.body ?? "{}") as Record<string, unknown>).toMatchObject({
-      repositories: ["fanplay-studio"],
-      permissions: {
-        contents: "read",
-        actions: "read",
-        issues: "read",
-        "pull-requests": "read",
-      },
-    });
-  });
-
-  it("fails without credentials and never puts the key in the error", async () => {
-    await expect(
-      mintInstallationToken({
-        clientId: "",
-        privateKey: privatePem,
-        fetchFn: () => Promise.reject(new Error("unused")),
-      }),
-    ).rejects.toThrow(/APP_CLIENT_ID/);
-  });
-});
 
 describe("HttpReconcileClient", () => {
   it("maps issues, comments, events, pulls, runs, and reviews from the REST API", async () => {
     const urls: string[] = [];
-    const fetchFn: FetchFn = (url) => {
+    const fetchFn: GitHubFetchFn = (url) => {
       urls.push(url);
       if (url.includes("/issues/12/comments")) {
         return Promise.resolve({

@@ -6,7 +6,7 @@ import type {
   OpenPrRequest,
   VerifyOutcome,
 } from "./blueprint.ts";
-import { mintGitHubAppToken } from "./github-app-token.ts";
+import { mintInstallationToken } from "./github-app-token.ts";
 import { writePrBody } from "./pr-body.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import { gameDir, ROOT, UsageError } from "./workspace.ts";
@@ -186,10 +186,11 @@ export class RealBlueprintExecutor implements BlueprintExecutor {
     if (this.cachedToken && this.cachedToken.expiresAtMs > this.nowFn() + 60_000) {
       return this.cachedToken.token;
     }
-    const minted = await mintGitHubAppToken({
+    const minted = await mintInstallationToken({
       clientId,
       privateKey: privateKeyRaw,
       ownerRepo: this.ownerRepo(),
+      permissions: { contents: "write", "pull-requests": "write" },
       fetchFn: this.fetchFn,
       nowFn: this.nowFn,
     });

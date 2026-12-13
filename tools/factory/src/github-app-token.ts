@@ -25,13 +25,13 @@ export function normalizePrivateKey(raw: string): string {
   return raw.includes("\\n") ? raw.replaceAll("\\n", "\n") : raw;
 }
 
-export interface MintAppTokenOptions {
+export interface MintInstallationTokenOptions {
   clientId: string;
   privateKey: string;
   ownerRepo: string;
+  permissions: Record<string, string>;
   fetchFn?: GitHubFetchFn;
   nowFn?: () => number;
-  permissions?: Record<string, string>;
 }
 
 export interface MintedAppToken {
@@ -39,18 +39,26 @@ export interface MintedAppToken {
   expiresAtMs: number;
 }
 
+function required(value: string, envName: string): string {
+  if (!value) {
+    throw new Error(`${envName} is required to mint a GitHub App installation token`);
+  }
+  return value;
+}
+
 /**
  * Exchanges the App JWT for an installation token scoped to one repository.
+ * Callers pass the exact permissions they need; nothing is widened here.
  * This is the only minting path for App tokens; callers must never print the token.
  */
-export async function mintGitHubAppToken(options: MintAppTokenOptions): Promise<MintedAppToken> {
+export async function mintInstallationToken(
+  options: MintInstallationTokenOptions,
+): Promise<MintedAppToken> {
+  const clientId = required(options.clientId, "APP_CLIENT_ID");
+  const privateKey = required(options.privateKey, "APP_PRIVATE_KEY");
+  const ownerRepo = required(options.ownerRepo, "GITHUB_REPOSITORY");
   const nowFn = options.nowFn ?? Date.now;
-  const permissions = options.permissions ?? { contents: "write", "pull-requests": "write" };
-  const jwt = createAppJwt(
-    options.clientId,
-    normalizePrivateKey(options.privateKey),
-    Math.floor(nowFn() / 1000),
-  );
+  const jwt = createAppJwt(clientId, normalizePrivateKey(privateKey), Math.floor(nowFn() / 1000));
   const headers = {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${jwt}`,
@@ -65,23 +73,23 @@ export async function mintGitHubAppToken(options: MintAppTokenOptions): Promise<
         json: () => response.json(),
       })));
   const installationResponse = await fetchFn(
-    `https://api.github.com/repos/${options.ownerRepo}/installation`,
+    `https://api.github.com/repos/${ownerRepo}/installation`,
     { headers },
   );
   if (!installationResponse.ok) {
     throw new Error(
-      `cannot read GitHub App installation for ${options.ownerRepo} (HTTP ${installationResponse.status})`,
+      `cannot read GitHub App installation for ${ownerRepo} (HTTP ${installationResponse.status})`,
     );
   }
   const installation = (await installationResponse.json()) as { id?: number };
   if (!installation.id) throw new Error("GitHub App installation response has no id");
-  const repoName = options.ownerRepo.split("/").pop() ?? options.ownerRepo;
+  const repoName = ownerRepo.split("/").pop() ?? ownerRepo;
   const tokenResponse = await fetchFn(
     `https://api.github.com/app/installations/${installation.id}/access_tokens`,
     {
       method: "POST",
       headers,
-      body: JSON.stringify({ repositories: [repoName], permissions }),
+      body: JSON.stringify({ repositories: [repoName], permissions: options.permissions }),
     },
   );
   if (!tokenResponse.ok) {

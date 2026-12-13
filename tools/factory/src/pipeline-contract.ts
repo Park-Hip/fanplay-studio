@@ -29,6 +29,9 @@ export const MODELS = {
   builder: "opencode/muse-ember-1.1-free",
 } as const;
 
+// GitHub login of the Reviewer bot, shared by the Reviewer command and webhook reconcile.
+export const REVIEWER_LOGIN = "parkhip-bot-junior";
+
 // Reasoning effort for Planner and Reviewer model calls. Never raise this to a high level.
 export const REASONING_EFFORT = "medium";
 

@@ -1,4 +1,4 @@
-import type { FetchFn } from "./webhook-app-token.ts";
+import type { GitHubFetchFn } from "./github-app-token.ts";
 import { headCiRunsEndpoint, type WorkflowRun } from "./game-pr.ts";
 import { LABELS } from "./pipeline-contract.ts";
 
@@ -39,7 +39,7 @@ export interface ReconcileClient {
 export interface HttpReconcileClientOptions {
   token: string;
   repository: string;
-  fetchFn?: FetchFn | undefined;
+  fetchFn?: GitHubFetchFn | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,7 +58,7 @@ function loginOf(value: unknown): string {
 export class HttpReconcileClient implements ReconcileClient {
   private readonly token: string;
   private readonly repository: string;
-  private readonly fetchFn: FetchFn;
+  private readonly fetchFn: GitHubFetchFn;
 
   constructor(options: HttpReconcileClientOptions) {
     this.token = options.token;

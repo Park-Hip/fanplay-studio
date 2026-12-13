@@ -1,8 +1,9 @@
 import type { ModelCallInput, ModelCallResult } from "./model-call.ts";
+import { REVIEWER_LOGIN } from "./pipeline-contract.ts";
 import type { ReviewerGitHub } from "./reviewer-github.ts";
 import type { ReviewVerdictName, ReviewVerdictValue } from "./reviewer-prompt.ts";
 
-export const REVIEWER_LOGIN = "parkhip-bot-junior";
+export { REVIEWER_LOGIN };
 export const MAX_DIFF_CHARS = 300_000;
 export const MAX_ERROR_ATTEMPTS = 2;
 export const SHA_RE = /^[0-9a-fA-F]{40}$/;

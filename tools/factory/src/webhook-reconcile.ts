@@ -1,6 +1,7 @@
 import { selectLatestCiRun } from "./game-pr.ts";
 import {
   LABELS,
+  REVIEWER_LOGIN,
   isValidSlug,
   parseTaskBranch,
   pickStateComment,
@@ -8,8 +9,6 @@ import {
 } from "./pipeline-contract.ts";
 import type { ReconcileClient } from "./webhook-github.ts";
 import type { WebhookJob } from "./webhook-events.ts";
-
-export const REVIEWER_LOGIN = "parkhip-bot-junior";
 const SHA_RE = /^[0-9a-fA-F]{40}$/;
 
 export interface ReconcileOptions {

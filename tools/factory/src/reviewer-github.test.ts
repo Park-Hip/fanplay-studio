@@ -1,6 +1,4 @@
-import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { mintInstallationToken } from "./reviewer-app-token.ts";
 import { createGitHubClient, type FetchLike, type FetchResponseLike } from "./reviewer-github.ts";
 import { TEST_SHA } from "./reviewer-test-fakes.ts";
 
@@ -126,34 +124,5 @@ describe("createGitHubClient", () => {
       fetchFn: missing.fetchFn,
     });
     await expect(client2.getFileAtSha("games/test-game/BRIEF.md", TEST_SHA)).resolves.toBeNull();
-  });
-});
-
-describe("mintInstallationToken", () => {
-  it("exchanges an app JWT for a read-scoped installation token", async () => {
-    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-    const { fetchFn, calls } = recordingFetch((call) =>
-      call.url.includes("/access_tokens")
-        ? jsonResponse({ token: "minted-token" }, 201)
-        : jsonResponse({ id: 7 }),
-    );
-    const token = await mintInstallationToken({
-      clientId: "Iv23test",
-      privateKey: pem,
-      repo: "Park-Hip/fanplay-studio",
-      fetchFn,
-      nowFn: () => 1_700_000_000_000,
-    });
-    expect(token).toBe("minted-token");
-    expect(calls).toHaveLength(2);
-    expect(calls[0]?.init?.headers?.Authorization).toMatch(/^Bearer eyJ/);
-    const body = JSON.parse(calls[1]?.init?.body ?? "{}") as {
-      repositories?: string[];
-      permissions?: Record<string, string>;
-    };
-    expect(body.repositories).toEqual(["fanplay-studio"]);
-    expect(body.permissions?.actions).toBe("read");
-    expect(body.permissions?.contents).toBe("read");
   });
 });

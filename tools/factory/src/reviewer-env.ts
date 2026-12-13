@@ -1,4 +1,4 @@
-import { mintInstallationToken } from "./reviewer-app-token.ts";
+import { mintInstallationToken } from "./github-app-token.ts";
 import { createGitHubClient } from "./reviewer-github.ts";
 import { runReview } from "./reviewer.ts";
 import type { ReviewOptions, ReviewOutcome } from "./reviewer-types.ts";
@@ -21,7 +21,13 @@ export async function runReviewFromEnv(
   let mintedToken = "";
   const readToken = async (): Promise<string> => {
     if (!mintedToken) {
-      mintedToken = await mintInstallationToken({ clientId, privateKey, repo });
+      const minted = await mintInstallationToken({
+        clientId,
+        privateKey,
+        ownerRepo: repo,
+        permissions: { contents: "read", "pull-requests": "read", actions: "read" },
+      });
+      mintedToken = minted.token;
     }
     return mintedToken;
   };

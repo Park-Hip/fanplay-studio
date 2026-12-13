@@ -2,9 +2,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parseCliArgs } from "./cli.ts";
 import { CAPS } from "./pipeline-contract.ts";
 import {
   createWebhookJobRunner,
+  jobArgv,
   jobTimeoutMs,
   spawnCommand,
   type SpawnCommandFn,
@@ -44,6 +46,34 @@ function recordingSpawn(failInstall = false): { calls: Call[]; spawn: SpawnComma
   };
   return { calls, spawn };
 }
+
+describe("jobArgv against the real CLI parser", () => {
+  it("parses the plan argv without a usage error", () => {
+    const argv = jobArgv({ kind: "plan", idea: 42, sender: "parkhip" });
+    expect(argv.slice(0, 2)).toEqual(["pnpm", "factory"]);
+    const parsed = parseCliArgs(argv.slice(2));
+    expect(parsed.positionals).toEqual(["plan"]);
+    expect(parsed.values.idea).toBe("42");
+    expect(parsed.values.sender).toBe("parkhip");
+    expect(parsed.values.json).toBe(true);
+  });
+
+  it("parses the review argv with sha and run-id without a usage error", () => {
+    const argv = jobArgv({ kind: "review", pr: 101, sha: SHA, runId: "98765" });
+    expect(argv.slice(0, 2)).toEqual(["pnpm", "factory"]);
+    const parsed = parseCliArgs(argv.slice(2));
+    expect(parsed.positionals).toEqual(["review"]);
+    expect(parsed.values.pr).toBe("101");
+    expect(parsed.values.sha).toBe(SHA);
+    expect(parsed.values["run-id"]).toBe("98765");
+    expect(parsed.values.json).toBe(true);
+    const bare = parseCliArgs(jobArgv({ kind: "review", pr: 101 }).slice(2));
+    expect(bare.positionals).toEqual(["review"]);
+    expect(bare.values.pr).toBe("101");
+    expect(bare.values.sha).toBeUndefined();
+    expect(bare.values["run-id"]).toBeUndefined();
+  });
+});
 
 describe("createWebhookJobRunner", () => {
   it("refreshes main, installs once per lockfile, then runs plan with the cap plus 15 minutes", async () => {

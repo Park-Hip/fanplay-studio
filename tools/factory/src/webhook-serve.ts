@@ -1,4 +1,4 @@
-import { mintInstallationToken, type FetchFn } from "./webhook-app-token.ts";
+import { mintInstallationToken, type GitHubFetchFn } from "./github-app-token.ts";
 import { HttpReconcileClient } from "./webhook-github.ts";
 import { WebhookQueue } from "./webhook-queue.ts";
 import { reconcileOpenWork } from "./webhook-reconcile.ts";
@@ -17,7 +17,7 @@ export interface WebhookServeOptions {
   env?: NodeJS.ProcessEnv | undefined;
   secret?: string | undefined;
   spawnCommand?: SpawnCommandFn | undefined;
-  fetchFn?: FetchFn | undefined;
+  fetchFn?: GitHubFetchFn | undefined;
   logger?: ((line: string) => void) | undefined;
   now?: (() => number) | undefined;
   shutdownGraceMs?: number | undefined;
@@ -79,9 +79,19 @@ export async function startWebhookService(
 
   const defaultReconcile = async (): Promise<void> => {
     const repository = env.GITHUB_REPOSITORY ?? "Park-Hip/fanplay-studio";
-    const token = await mintInstallationToken({
+    const minted = await mintInstallationToken({
+      clientId: env.APP_CLIENT_ID ?? "",
+      privateKey: env.APP_PRIVATE_KEY ?? "",
+      ownerRepo: repository,
+      permissions: {
+        contents: "read",
+        actions: "read",
+        issues: "read",
+        "pull-requests": "read",
+      },
       ...(options.fetchFn ? { fetchFn: options.fetchFn } : {}),
     });
+    const token = minted.token;
     const client = new HttpReconcileClient({
       token,
       repository,

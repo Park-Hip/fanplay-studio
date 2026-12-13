@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { mintGitHubAppToken, normalizePrivateKey } from "./github-app-token.ts";
+import { mintInstallationToken, normalizePrivateKey } from "./github-app-token.ts";
 import { RealPlannerGitHub } from "./planner-github.ts";
 import { createPlannerModelCall } from "./planner-model.ts";
 import { createRealScaffoldBranch } from "./planner-scaffold.ts";
@@ -33,7 +33,7 @@ export async function createPlannerDepsFromEnv(
     );
   }
   const privateKey = normalizePrivateKey(privateKeyRaw);
-  const minted = await mintGitHubAppToken({
+  const minted = await mintInstallationToken({
     clientId,
     privateKey,
     ownerRepo,
