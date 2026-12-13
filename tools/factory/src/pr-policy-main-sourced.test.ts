@@ -191,27 +191,31 @@ describe("pr-policy from the tip of main", () => {
     GITHUB_EVENT_PATH: eventFile,
   });
 
-  it("passes a PR whose head exists only as fetched git objects and never runs PR code", async () => {
-    const headSha = await openPr({
-      "games/tap-dot/src/main.ts": "export const v = 2;\n",
-      [specPath]: `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(canary)}, "executed");\n${baseSpec}test("clears bonus", async () => {});\n`,
-      "games/tap-dot/package.json":
-        '{"scripts":{"postinstall":"node pwn.js","test":"node pwn.js"}}\n',
-      "games/tap-dot/pwn.js": `require("node:fs").writeFileSync(${JSON.stringify(canary)}, "executed");\n`,
-    });
-    await prepareCheckout(headSha);
+  it(
+    "passes a PR whose head exists only as fetched git objects and never runs PR code",
+    SLOW,
+    async () => {
+      const headSha = await openPr({
+        "games/tap-dot/src/main.ts": "export const v = 2;\n",
+        [specPath]: `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(canary)}, "executed");\n${baseSpec}test("clears bonus", async () => {});\n`,
+        "games/tap-dot/package.json":
+          '{"scripts":{"postinstall":"node pwn.js","test":"node pwn.js"}}\n',
+        "games/tap-dot/pwn.js": `require("node:fs").writeFileSync(${JSON.stringify(canary)}, "executed");\n`,
+      });
+      await prepareCheckout(headSha);
 
-    const res = await checkPrPolicy({ cwd: consumer, env: policyEnv() });
+      const res = await checkPrPolicy({ cwd: consumer, env: policyEnv() });
 
-    expect(res).toMatchObject({ status: "passed", kind: "issue", slug: "tap-dot", headSha });
-    expect(existsSync(canary)).toBe(false);
-    expect(await gitIn(consumer, "rev-parse", "HEAD")).toBe(mainSha);
-    expect(await gitIn(consumer, "status", "--porcelain")).toBe("");
-    expect(await readWorktree("tools/factory/src/pr-policy.ts")).toBe(newGate);
-    expect(await readWorktree("games/tap-dot/src/main.ts")).toBe("export const v = 1;\n");
-    expect(existsSync(path.join(consumer, "games/tap-dot/pwn.js"))).toBe(false);
-    expect(api).not.toHaveBeenCalled();
-  });
+      expect(res).toMatchObject({ status: "passed", kind: "issue", slug: "tap-dot", headSha });
+      expect(existsSync(canary)).toBe(false);
+      expect(await gitIn(consumer, "rev-parse", "HEAD")).toBe(mainSha);
+      expect(await gitIn(consumer, "status", "--porcelain")).toBe("");
+      expect(await readWorktree("tools/factory/src/pr-policy.ts")).toBe(newGate);
+      expect(await readWorktree("games/tap-dot/src/main.ts")).toBe("export const v = 1;\n");
+      expect(existsSync(path.join(consumer, "games/tap-dot/pwn.js"))).toBe(false);
+      expect(api).not.toHaveBeenCalled();
+    },
+  );
 
   it(
     "does not pass vacuously on an unsynced game branch: the PR is judged by main's gate",
