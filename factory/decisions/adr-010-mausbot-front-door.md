@@ -3,7 +3,7 @@
 Ngày: 2026-12-13. Trạng thái: đã chấp nhận ngày 2026-12-13; người vận hành chốt qua lượt grill cùng ngày, chưa chạy thật.
 
 Người vận hành muốn mọi giao tiếp với factory diễn ra trong chat MausBot, trong khi ở v0.1 đến v0.3 việc giữ trạng thái và giao việc qua chat là nguồn chờ đợi chính ([ADR-001](adr-001-blueprint-github-actions.md)).
-Ta cho MausBot đúng một bot là Chief of Staff làm cửa vào và cửa ra: nó đổi lời người vận hành thành issue và comment trên GitHub, đọc GitHub để trả lời, và nhận sự kiện qua webhook của repo để báo vào chat, còn Planner, Builder và Reviewer chạy trên GitHub Actions.
+Ta cho MausBot đúng một bot là Chief of Staff làm cửa vào và cửa ra: nó đổi lời người vận hành thành issue và comment trên GitHub, đọc GitHub để trả lời, và nhận sự kiện qua webhook của repo để báo vào chat, còn Planner và Reviewer chạy trên dịch vụ webhook của factory trên VPS, Builder chạy trên GitHub Actions.
 Ranh giới này được thi hành bằng token GitHub của Chief of Staff chỉ có quyền đọc code và đọc ghi issue, không bằng lời dặn trong prompt.
 
 ## Phương án đã xét
