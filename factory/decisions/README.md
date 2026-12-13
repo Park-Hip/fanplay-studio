@@ -1,30 +1,40 @@
 # Quyết định
 
-Ngày: 2026-12-11. Trạng thái: chưa có quyết định; ADR đầu tiên mang số 001.
+Ngày: 2026-12-13. Trạng thái: ADR-001 đã chấp nhận ngày 2026-12-12; ADR-008 và ADR-010 đã chấp nhận ngày 2026-12-13; các ADR khác đã xóa ngày 2026-12-13 trong lượt dọn dẹp.
 
 ## Đọc nhanh
 
-- Mỗi quyết định lớn của factory là một file ADR (bản ghi quyết định, architecture decision record) trong thư mục này.
-- Quyết định lớn là quyết định khó đảo ngược, hoặc đổi luồng, vai trò, cổng hay cách đo của factory; lựa chọn nhỏ hơn chỉ là một dòng trong `plan.md`.
-- Mỗi ADR có bảng căn cứ: mỗi lý do trỏ tới bằng chứng, một ràng buộc của dự án, hoặc ghi thẳng là suy luận của ta.
-- Cột "Căn cứ yếu nhất" cho biết lý do yếu nhất mà kết luận dựa vào, để thấy ngay quyết định nào còn đứng trên suy luận.
-- ADR giữ lý do; factory hiện hành nằm ở [factory.md](../factory.md).
+- Mỗi quyết định lớn của factory là một file ADR (bản ghi quyết định, architecture decision record) trong thư mục này, theo [format ADR của Matt Pocock](https://github.com/mattpocock/skills) đã điều chỉnh cho repo này.
+- Thân bài của ADR gồm một đoạn 1 đến 3 câu nói bối cảnh, quyết định và lý do, cộng hai mục tùy chọn là Phương án đã xét và Hệ quả khi chúng thật sự đáng ghi.
+- Chỉ mở ADR khi cả ba điều kiện cùng đúng: khó đảo ngược, người đọc sau này sẽ ngạc nhiên nếu thiếu bối cảnh, và là kết quả của một đánh đổi thật giữa các phương án.
+- ADR giữ lý do của quyết định; factory hiện hành nằm ở [factory.md](../factory.md).
 
 ## Danh mục
 
-| Mã  | Quyết định | Căn cứ yếu nhất | Trạng thái |
-| --- | ---------- | --------------- | ---------- |
+| Mã                                             | Quyết định                                                         | Trạng thái   |
+| ---------------------------------------------- | ------------------------------------------------------------------ | ------------ |
+| [ADR-001](adr-001-blueprint-github-actions.md) | Điều phối bằng GitHub Actions, mỗi issue một lượt agent            | Đã chấp nhận |
+| [ADR-008](adr-008-two-touches-ai-reviewer.md)  | Người vận hành chỉ chạm hai lần, Reviewer duyệt từng PR thay người | Đã chấp nhận |
+| [ADR-010](adr-010-mausbot-front-door.md)       | MausBot chỉ là cửa giao tiếp, mọi trạng thái nằm ở GitHub          | Đã chấp nhận |
 
-Mỗi dòng có dạng `| [ADR-NNN](adr-NNN-<slug>.md) | <quyết định trong một câu> | <độ tin> | <trạng thái> |`.
+Mỗi dòng có dạng `| [ADR-NNN](adr-NNN-<slug>.md) | <quyết định trong một câu> | <trạng thái> |`.
 Các ADR của giai đoạn trước vòng đã bị xóa và không còn hiệu lực; số đếm lại từ 001, và nội dung cũ chỉ còn trong lịch sử git.
 
 ## Đã xóa
 
-ADR bị thay hoặc không còn là quyết định lớn thì được xóa; số của nó được giữ ở bảng dưới và không dùng lại.
+Khi một quyết định bị thay, viết ADR mới ghi cách cũ trong mục Phương án đã xét, xóa file ADR cũ và giữ số của nó ở bảng dưới để không dùng lại.
+ADR nào không còn đạt ngưỡng ba điều kiện ở trên thì cũng xóa theo cách này.
 Nội dung cũ xem bằng `git log --all -- factory/decisions/<tên file>`.
 
-| Mã  | Quyết định | Vì sao xóa |
-| --- | ---------- | ---------- |
+| Mã      | Quyết định                                                                                    | Vì sao xóa                                                                                                                                              |
+| ------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADR-009 | Giữ trần 250 dòng mỗi file và chỉ miễn `src/data/**`                                          | ADR của giai đoạn trước vòng R&D đã bị xóa khi đánh số lại từ ADR-001 ngày 2026-12-12                                                                   |
+| ADR-005 | Model và harness từng vai giữ ứng viên mặc định với hợp đồng đo lường cứng                    | Bị thay bằng ADR-007 hẹp hơn và phần hợp đồng cài đặt chuyển xuống tài liệu cài đặt ngày 2026-12-13 vì dạng cũ không đạt ngưỡng ADR                     |
+| ADR-002 | Dựng lại lớp factory cho MVP với cổng được rà soát bằng spike và MausBot chỉ làm mặt planning | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-003 | readiness-check đo tải khởi đầu tới gameReady và tách mức Portal khỏi mức factory             | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-004 | Cổng verify cục bộ chỉ chống sửa đổi tình cờ, server trên head SHA là bằng chứng cứng         | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-006 | Contract E2E và monkey giữ có điều kiện với bằng chứng lượt đầu bắt buộc                      | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
+| ADR-007 | Cấm dùng điểm benchmark của hãng làm thước thắng thay model                                   | Xóa trong lượt dọn dẹp 2026-12-13: không đạt ngưỡng ba điều kiện hoặc là kế hoạch cho code chưa có; nội dung còn ở nhánh `archive/factory-mvp-research` |
 
 ## Trạng thái
 
@@ -35,66 +45,27 @@ Nội dung cũ xem bằng `git log --all -- factory/decisions/<tên file>`.
 
 Dòng trạng thái của file và cột trạng thái ở bảng trên phải khớp nhau.
 
-## Căn cứ
-
-Mỗi dòng của bảng căn cứ có mã `C1`, `C2`..., một điều ta dựa vào, bằng chứng và độ tin.
-Cột bằng chứng là một trong ba loại:
-
-| Loại       | Cột bằng chứng ghi                                                                                                            | Độ tin                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Bằng chứng | Link tới một ý trong [answers.md](../answers.md), mục nguồn trong `raw/`, thẻ học, sự cố hoặc mục có tiêu đề trong `archive/` | Không cao hơn bằng chứng: cao với thẻ học, vừa với một ý, thấp với một phát hiện đơn lẻ |
-| Ràng buộc  | `Ràng buộc:` kèm link tới yêu cầu của dự án, kế hoạch vòng, câu hỏi hoặc ADR khác                                             | Ràng buộc                                                                               |
-| Suy luận   | `Suy luận của ta`                                                                                                             | Thấp                                                                                    |
-
-Bảng tổng hợp hay đề xuất của ta trong `raw/` không phải bằng chứng; cần ý nào thì link tới mục nguồn hoặc ý trong `answers.md` chứa ý đó.
-Ô "Được" của phương án chọn và ô "Mất" của mỗi phương án bị loại nêu lý do bằng mã C.
-Dòng "Kết luận" nêu các mã C mà lựa chọn dựa vào; căn cứ yếu nhất trong các mã đó là giá trị của cột "Căn cứ yếu nhất".
-Thứ tự từ mạnh tới yếu là ràng buộc, cao, vừa, thấp.
-Một ADR có kết luận dựa vào suy luận vẫn được duyệt, nhưng dòng trạng thái ghi rõ "chưa đo".
-
 ## Cách viết
 
-Tên file là `adr-NNN-<slug>.md`, số tăng dần và không dùng lại.
-Mỗi file theo khung:
+Tên file là `adr-NNN-<slug>.md`; quét thư mục này tìm số cao nhất rồi tăng một, và không dùng lại số đã xóa.
+Thân bài theo format của Matt Pocock, giữ riêng dòng Ngày và Trạng thái của vòng ngay dưới tiêu đề:
 
 ```markdown
 # ADR-NNN: <Quyết định trong một câu>
 
 Ngày: YYYY-MM-DD. Trạng thái: đề xuất; <đang chờ gì>.
 
-## Đọc nhanh
+<1 đến 3 câu: bối cảnh là gì, ta quyết định gì, và vì sao.>
 
-- Vấn đề, quyết định, hệ quả và việc tiếp theo, mỗi ý một câu.
-- Căn cứ: <độ mạnh của các lý do trong một câu, nói rõ ý nào là suy luận>.
+## Phương án đã xét
 
-## 1. Bối cảnh
-
-Quyết định này phục vụ Q-NNN (tên ngắn).
-
-## 2. Căn cứ
-
-| Mã  | Điều ta dựa vào | Bằng chứng                       | Độ tin    |
-| --- | --------------- | -------------------------------- | --------- |
-| C1  | <một ý>         | [<tên ý>](../answers.md#<tên-ý>) | Vừa       |
-| C2  | <một ý>         | Ràng buộc: <link>                | Ràng buộc |
-| C3  | <một ý>         | Suy luận của ta                  | Thấp      |
-
-## 3. Phương án đã xét
-
-| Phương án | Được       | Mất        | Kết quả  |
-| --------- | ---------- | ---------- | -------- |
-| A. <...>  | <...> (C1) | <...> (C3) | **Chọn** |
-| B. <...>  | <...>      | <...> (C2) | Loại     |
-
-**Kết luận:** chọn A vì <...> (C1, C3).
-
-## 4. Quyết định
-
-## 5. Hệ quả
-
-## 6. Xem lại khi
+## Hệ quả
 ```
 
+Đoạn quyết định gồm 1 đến 3 câu như trên là đủ cho phần lớn ADR, kể cả khi chỉ có một đoạn.
+Mục Phương án đã xét chỉ thêm khi phương án bị loại đáng để nhớ, và mục Hệ quả chỉ thêm khi hệ quả phía sau không hiển nhiên.
+Giá trị của ADR nằm ở việc ghi rằng quyết định đã được đưa ra và vì sao, không nằm ở việc điền đủ mục.
+
 Khi một quyết định được duyệt, sửa dòng trạng thái thành `Trạng thái: đã chấp nhận ngày YYYY-MM-DD; <lý do, kèm số đo nếu có>.` và sửa cột ở bảng trên.
-Khi một quyết định bị thay, ADR mới ghi trong phần bối cảnh nó thay ADR nào; ADR cũ được xóa và thêm vào bảng "Đã xóa".
+Khi một quyết định dựa vào suy luận chưa đo trên factory, dòng trạng thái ghi rõ "chưa đo".
 PR nào đổi cách factory chạy thì sửa cả [factory.md](../factory.md).

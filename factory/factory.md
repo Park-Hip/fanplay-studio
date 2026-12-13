@@ -1,6 +1,6 @@
 # Factory hiện hành
 
-Ngày: 2026-12-11. Trạng thái: mô tả factory đang chạy sau v0.3; chưa thành phần nào có ADR trong vòng R&D mới.
+Ngày: 2026-12-13. Trạng thái: mô tả factory đang chạy sau v0.3; kế hoạch v0.4 từ ý tưởng tới bản chơi thử đã duyệt ngày 2026-12-13 nhưng chưa dựng, nên luồng dưới đây vẫn là luồng đang chạy.
 
 ## Đọc nhanh
 
@@ -8,7 +8,8 @@ Ngày: 2026-12-11. Trạng thái: mô tả factory đang chạy sau v0.3; chưa 
 - Ba bot làm việc trên GitHub: Chief lập kế hoạch, Builder viết code, Reviewer duyệt; người duyệt kế hoạch, gộp vào `main` và phát hành.
 - Mọi thành phần ở đây có từ v0.1 đến v0.3, trước vòng R&D; các ADR cũ của chúng đã bị xóa và không còn hiệu lực.
 - Mỗi thành phần ghi giả định nó dựa vào, vì mỗi thành phần của harness là một giả định có thể cũ đi khi model mạnh lên.
-- Chưa thành phần nào có ADR, nên thành phần nào cũng có thể được giữ, đổi hoặc gỡ bằng một ADR mới.
+- ADR-001 đã quyết thay điều phối bằng blueprint nhưng chưa cài; các thành phần còn lại chưa có ADR và vẫn có thể được giữ, đổi hoặc gỡ bằng một ADR mới.
+- Các ADR-002 đến ADR-007 đã xóa ngày 2026-12-13 trong lượt dọn dẹp; nội dung còn ở nhánh `archive/factory-mvp-research`.
 
 ## Luồng một game
 
@@ -62,5 +63,7 @@ Một game mỗi phiên bản chỉ là một mẫu; so hai phiên bản cần m
 
 ## Còn mở
 
+- ADR-001 đã chấp nhận thay toàn bộ điều phối bằng blueprint trên GitHub Actions, nhưng luồng ở trên vẫn là cách factory đang chạy cho tới khi workflow đầu chạy thay được.
+- Kế hoạch v0.4 từ ý tưởng tới bản chơi thử đã duyệt ngày 2026-12-13 nhưng chưa dựng; ADR-008 và ADR-010 đã chấp nhận cùng ngày và chưa cài vào luồng đang chạy.
 - Mọi thành phần trên chạy được qua ba game, nhưng chưa thành phần nào được đo riêng tác dụng của nó.
-- Chưa có câu hỏi nào trong [questions.md](questions.md); vòng nghiên cứu bắt đầu lại từ đầu, với log ba game trong [archive](archive/README.md) là bằng chứng có sẵn.
+- Q-001 (factory tự chạy) đang được trả lời trong [v0.4](versions/v0.4/plan.md); log ba game trong [archive](archive/README.md) là bằng chứng có sẵn.

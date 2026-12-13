@@ -1,5 +1,8 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { runBlueprint } from "./blueprint.ts";
+import { RealBlueprintExecutor } from "./blueprint-executor.ts";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
 import { USAGE } from "./cli-usage.ts";
 import { checkDocs, formatDocsReport } from "./docs-check.ts";
@@ -68,6 +71,10 @@ async function main(): Promise<number> {
       fast: { type: "boolean" },
       spec: { type: "string", multiple: true },
       "dry-run": { type: "boolean" },
+      "prompt-file": { type: "string" },
+      "max-turns": { type: "string" },
+      phase: { type: "string" },
+      sha: { type: "string" },
       all: { type: "boolean" },
       json: { type: "boolean" },
     },
@@ -99,6 +106,64 @@ async function main(): Promise<number> {
         `\nNext: fill in ${path.relative(ROOT, path.join(dir, "BRIEF.md"))}, then build the game.`,
       );
       return 0;
+    }
+    case "blueprint": {
+      if (target === undefined) {
+        throw new UsageError(
+          'Usage: pnpm factory blueprint <slug> --issue <n> --summary "<change>" --prompt-file <path> [--max-turns <n>] [--json]',
+        );
+      }
+      assertSlug(target);
+      await readManifest(target);
+      const issue = Number(values.issue);
+      if (!values.issue || !Number.isInteger(issue) || issue <= 0) {
+        throw new UsageError("--issue must be a positive integer.");
+      }
+      const phase = values.phase ?? "full";
+      if (phase !== "full" && phase !== "build" && phase !== "verify" && phase !== "open-pr") {
+        throw new UsageError("--phase must be one of full, build, verify, open-pr.");
+      }
+      const summary = values.summary?.trim() ?? "";
+      if (phase !== "verify" && !summary) throw new UsageError('--summary "<change>" is required.');
+      const needsPrompt = phase === "full" || phase === "build";
+      const maxTurns = values["max-turns"] === undefined ? undefined : Number(values["max-turns"]);
+      if (
+        maxTurns !== undefined &&
+        (!Number.isInteger(maxTurns) || maxTurns < 1 || maxTurns > 1000)
+      ) {
+        throw new UsageError("--max-turns must be an integer between 1 and 1000.");
+      }
+      let prompt = "";
+      if (needsPrompt) {
+        const promptFilePath = values["prompt-file"];
+        if (!promptFilePath) throw new UsageError("--prompt-file <path> is required.");
+        try {
+          prompt = await readFile(path.resolve(ROOT, promptFilePath), "utf8");
+        } catch (error) {
+          throw new UsageError(
+            `cannot read --prompt-file ${promptFilePath}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
+      const result = await runBlueprint(new RealBlueprintExecutor(), {
+        slug: target,
+        issue,
+        prompt,
+        summary,
+        phase,
+        ...(values.sha ? { sha: values.sha } : {}),
+        ...(maxTurns !== undefined ? { maxTurns } : {}),
+      });
+      if (values.json === true) {
+        console.log(JSON.stringify(result, null, 2));
+      } else if (result.status === "passed") {
+        console.log(
+          `Blueprint PASS issue #${issue} ${result.branch} @ ${result.sha} -> ${result.prUrl}`,
+        );
+      } else {
+        console.log(`Blueprint FAIL at ${result.stage}: ${result.reason ?? "unknown"}`);
+      }
+      return result.status === "passed" ? 0 : 1;
     }
     case "verify":
     case "verify-status":
