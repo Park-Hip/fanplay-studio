@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { parseArgs } from "node:util";
-import { pathToFileURL } from "node:url";
 import { runBlueprint } from "./blueprint.ts";
 import { RealBlueprintExecutor } from "./blueprint-executor.ts";
 import { resolveCiScope, runCiScope } from "./ci-scope.ts";
+import { parseCliArgs } from "./cli-args.ts";
 import { USAGE } from "./cli-usage.ts";
 import { checkDocs, formatDocsReport } from "./docs-check.ts";
 import { exportMausbotLogs } from "./export-log.ts";
@@ -39,60 +38,6 @@ import {
   TEMPLATE_DIR,
   UsageError,
 } from "./workspace.ts";
-
-export function parseCliArgs(args: string[]) {
-  return parseArgs({
-    allowPositionals: true,
-    args,
-    options: {
-      title: { type: "string" },
-      help: { type: "boolean", short: "h" },
-      event: { type: "string" },
-      base: { type: "string" },
-      head: { type: "string" },
-      "base-ref": { type: "string" },
-      "head-ref": { type: "string" },
-      "pr-body-file": { type: "string" },
-      pr: { type: "string" },
-      repo: { type: "string" },
-      run: { type: "boolean" },
-      issue: { type: "string" },
-      idea: { type: "string" },
-      sender: { type: "string" },
-      summary: { type: "string" },
-      output: { type: "string" },
-      stdout: { type: "boolean" },
-      "allow-merged": { type: "boolean" },
-      "replaced-test": { type: "string", multiple: true },
-      "mausbot-log": { type: "string" },
-      pause: { type: "string", multiple: true },
-      thread: { type: "string" },
-      "mausbot-dir": { type: "string" },
-      "out-dir": { type: "string" },
-      usage: { type: "string", multiple: true },
-      spans: { type: "string", multiple: true },
-      "messages-db": { type: "string" },
-      chat: { type: "string" },
-      operator: { type: "string", multiple: true },
-      timeout: { type: "string" },
-      interval: { type: "string" },
-      fast: { type: "boolean" },
-      spec: { type: "string", multiple: true },
-      "dry-run": { type: "boolean" },
-      force: { type: "boolean" },
-      "prompt-file": { type: "string" },
-      "max-turns": { type: "string" },
-      phase: { type: "string" },
-      sha: { type: "string" },
-      "run-id": { type: "string" },
-      all: { type: "boolean" },
-      json: { type: "boolean" },
-      port: { type: "string" },
-      checkout: { type: "string" },
-      "reconcile-minutes": { type: "string" },
-    },
-  });
-}
 
 async function main(): Promise<number> {
   const { positionals, values } = parseCliArgs(process.argv.slice(2));
@@ -521,26 +466,20 @@ async function main(): Promise<number> {
   }
 }
 
-const isCliEntryPoint =
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-
-if (isCliEntryPoint) {
-  main().then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error: unknown) => {
-      if (error instanceof VerifyBusyError) {
-        console.error(error.message);
-        process.exitCode = 3;
-      } else if (error instanceof UsageError) {
-        console.error(error.message);
-        process.exitCode = 2;
-      } else {
-        console.error(error);
-        process.exitCode = 1;
-      }
-    },
-  );
-}
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    if (error instanceof VerifyBusyError) {
+      console.error(error.message);
+      process.exitCode = 3;
+    } else if (error instanceof UsageError) {
+      console.error(error.message);
+      process.exitCode = 2;
+    } else {
+      console.error(error);
+      process.exitCode = 1;
+    }
+  },
+);

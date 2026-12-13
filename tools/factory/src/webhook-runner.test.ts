@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseCliArgs } from "./cli.ts";
+import { parseCliArgs } from "./cli-args.ts";
 import { CAPS } from "./pipeline-contract.ts";
 import {
   createWebhookJobRunner,
