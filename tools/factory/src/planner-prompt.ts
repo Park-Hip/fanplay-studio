@@ -192,6 +192,22 @@ export function parseDefaultsSection(brief: string): string {
   return lines.join("\n");
 }
 
+/** Keeps only the comparison table section from the design-decisions research file. */
+export function extractDefaultsTable(markdown: string): string {
+  const lines = markdown.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === "## Bảng so sánh");
+  if (start < 0)
+    throw new Error("Thiếu mục ## Bảng so sánh trong bảng mặc định thiết kế game nhỏ.");
+  const section: string[] = [];
+  for (let index = start; index < lines.length; index++) {
+    const line = lines[index] ?? "";
+    if (index > start && line.trim().startsWith("## ")) break;
+    section.push(line);
+  }
+  while (section.length > 0 && (section[section.length - 1] ?? "").trim() === "") section.pop();
+  return section.join("\n");
+}
+
 /** Re-derives tasks from the rendered "## Việc" list of a finished BRIEF. */
 export function parseBriefTasks(brief: string): PlannerTask[] {
   const tasks: PlannerTask[] = [];

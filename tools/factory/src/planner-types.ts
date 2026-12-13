@@ -2,6 +2,12 @@ import type { PlannerGitHub } from "./planner-github.ts";
 import type { PlannerPlan } from "./planner-prompt.ts";
 import type { ScaffoldBranchFn } from "./planner-scaffold.ts";
 
+/** Maximum unexpected Planner failures on one idea before the Planner stops retrying it. */
+export const MAX_PLAN_ERRORS = 2;
+
+/** Marker on bot comments posted for an unexpected Planner failure. */
+export const PLAN_ERROR_MARKER = "<!-- fanplay:plan-error -->";
+
 export interface PlannerDeps {
   github: PlannerGitHub;
   botLogin: string;

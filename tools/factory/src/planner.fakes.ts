@@ -216,6 +216,7 @@ export function makeWorld(
     senderPermission?: string;
     ideaLabels?: string[];
     scaffoldBranch?: PlannerDeps["scaffoldBranch"];
+    callModelError?: Error;
   } = {},
 ): FakeWorld {
   const github = new FakePlannerGitHub();
@@ -234,9 +235,24 @@ export function makeWorld(
     ownerRepo: OWNER_REPO,
     secretsToGuard: [FAKE_TOKEN, FAKE_KEY],
     now: () => new Date("2026-12-13T00:00:00.000Z"),
-    readDefaultsText: () => Promise.resolve("FAKE-DEFAULTS-TABLE"),
+    readDefaultsText: () =>
+      Promise.resolve(
+        [
+          "# Phần mở đầu không dùng đến",
+          "",
+          "## Bảng so sánh",
+          "",
+          "| Quyết định | Chọn |",
+          "| FAKE-DEFAULTS-TABLE | mặc định giả |",
+          "",
+          "## Phần khác không dùng đến",
+          "",
+          "OTHER-DEFAULTS-SECTION",
+        ].join("\n"),
+      ),
     callModel: (prompt: string) => {
       prompts.push(prompt);
+      if (options.callModelError !== undefined) return Promise.reject(options.callModelError);
       const next = queue.shift();
       if (!next) return Promise.reject(new Error("fake model has no more plans queued"));
       return Promise.resolve(next);
