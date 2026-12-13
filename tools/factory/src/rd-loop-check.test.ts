@@ -191,16 +191,16 @@ describe("ADR rules", () => {
   });
 
   it("keeps the body to a decision paragraph plus the optional sections", () => {
-    expect(
-      issues(adr("Ta sẽ thử một quyết định vì nó gỡ được việc đang kẹt.", "")),
-    ).toEqual([`${ADR_FILE}: ADR has no decision paragraph`]);
+    expect(issues(adr("Ta sẽ thử một quyết định vì nó gỡ được việc đang kẹt.", ""))).toEqual([
+      `${ADR_FILE}: ADR has no decision paragraph`,
+    ]);
     expect(issues(adr("## Phương án đã xét", "## Bối cảnh"))).toEqual([
       `${ADR_FILE}: section "Bối cảnh" is not part of the ADR format`,
     ]);
     expect(issues(adr("## Hệ quả\n\nTốn thêm một lượt chạy.\n", ""))).toEqual([]);
-    expect(issues(adr("## Phương án đã xét\n\n- Không làm: giữ nguyên trạng thái hiện tại.\n", ""))).toEqual(
-      [],
-    );
+    expect(
+      issues(adr("## Phương án đã xét\n\n- Không làm: giữ nguyên trạng thái hiện tại.\n", "")),
+    ).toEqual([]);
   });
 });
 

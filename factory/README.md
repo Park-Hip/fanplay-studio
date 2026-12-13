@@ -1,6 +1,6 @@
 # Vòng R&D của factory
 
-Ngày: 2026-12-13. Trạng thái: v0.4 là vòng đầu tiên chạy theo vòng này, đã có [kế hoạch](versions/v0.4/plan.md), một câu hỏi Q-001 (workflow tối giản) và ADR-001 đã chấp nhận ngày 2026-12-12, chưa đo trên factory.
+Ngày: 2026-12-13. Trạng thái: v0.4 đã duyệt kế hoạch từ ý tưởng tới bản chơi thử, chưa dựng, hạn 2026-12-27; Q-001 (factory tự chạy) và ADR-001, ADR-008, ADR-010 đã chấp nhận, chưa đo trên factory.
 
 ## Đọc nhanh
 
@@ -40,6 +40,7 @@ Chỉ khi cần biết vì sao mới mở [quyết định](decisions/README.md)
 | [raw/](raw/README.md)                  | Mỗi lượt nghiên cứu một file; mục của từng nguồn là phát hiện; đây là hồ sơ để kiểm lại                          |
 | [archive/](archive/README.md)          | Giai đoạn trước vòng: kế hoạch, log, báo cáo và sự cố của v0.1 đến v0.3; đóng băng, là bằng chứng để link tới    |
 | [runbooks/](runbooks/mausbot-setup.md) | Cài và vận hành MausBot                                                                                          |
+| [GLOSSARY.md](GLOSSARY.md)             | Thuật ngữ của factory; tài liệu factory dùng đúng các từ này                                                     |
 
 Code và cấu hình của factory nằm ngoài thư mục này: [`bots/`](../bots/README.md), [`skills/`](../skills/README.md), `tools/factory/` (CLI `pnpm factory`) và [`deploy/`](../deploy/vps/README.md).
 Luật chung cho agent nằm ở [`AGENTS.md`](../AGENTS.md).

@@ -15,12 +15,12 @@ Chạy lại wizard là an toàn, các giá trị công khai đã lưu được 
 
 ## Giá trị được tạo
 
-| Tên | Loại | Nơi lưu | Cho bước nào dùng |
-| --- | ---- | ------- | ----------------- |
-| `APP_CLIENT_ID` | Biến công khai | GitHub variable của repo, thêm một bản trong `.env` cục bộ | Đầu vào `client-id` của `actions/create-github-app-token` |
-| `APP_SLUG` | Biến công khai | GitHub variable của repo, thêm một bản trong `.env` cục bộ | Danh tính bot khi ký commit do workflow tạo |
-| `APP_PRIVATE_KEY` | Bí mật | GitHub secret của repo | Đầu vào `private-key` của `actions/create-github-app-token` |
-| `COMMAND_CODE_API_KEY` | Bí mật | GitHub secret của repo | Đăng nhập Command Code CLI headless trong job agent |
+| Tên                    | Loại           | Nơi lưu                                                    | Cho bước nào dùng                                           |
+| ---------------------- | -------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `APP_CLIENT_ID`        | Biến công khai | GitHub variable của repo, thêm một bản trong `.env` cục bộ | Đầu vào `client-id` của `actions/create-github-app-token`   |
+| `APP_SLUG`             | Biến công khai | GitHub variable của repo, thêm một bản trong `.env` cục bộ | Danh tính bot khi ký commit do workflow tạo                 |
+| `APP_PRIVATE_KEY`      | Bí mật         | GitHub secret của repo                                     | Đầu vào `private-key` của `actions/create-github-app-token` |
+| `COMMAND_CODE_API_KEY` | Bí mật         | GitHub secret của repo                                     | Đăng nhập Command Code CLI headless trong job agent         |
 
 Cả hai secret không được ghi vào `.env` cục bộ và không được commit dưới dạng file trong repo.
 Chỉ slug của app và Client ID được wizard ghi vào `.env` cục bộ để nhớ giữa các lần chạy lại.

@@ -1,6 +1,6 @@
 # Bản nghiên cứu thô
 
-Ngày: 2026-12-13. Trạng thái: các lượt nghiên cứu cho bản đồ MVP đã xóa ngày 2026-12-13 trong lượt dọn dẹp, nội dung còn ở nhánh `archive/factory-mvp-research`; thư mục này chỉ giữ [spike dựng vòng](rd-loop-for-agent-factory.md) và bốn file nghiên cứu blueprint còn dùng.
+Ngày: 2026-12-13. Trạng thái: các lượt nghiên cứu cho bản đồ MVP đã xóa ngày 2026-12-13 trong lượt dọn dẹp, nội dung còn ở nhánh `archive/factory-mvp-research`; thư mục này giữ [spike dựng vòng](rd-loop-for-agent-factory.md), bốn file nghiên cứu blueprint còn dùng và bốn lượt nghiên cứu cho lượt grill v0.4 ngày 2026-12-13.
 
 ## Đọc nhanh
 
@@ -26,6 +26,10 @@ Khi nghiên cứu tiếp cùng câu hỏi trong hạn giờ, cập nhật file h
 
 ## Mục lục
 
-| Lượt nghiên cứu                                           | Loại                                                                  | Nội dung lưu                                                                                                                                                    |
-| --------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Dựng vòng R&D cho factory](rd-loop-for-agent-factory.md) | Spike đã đóng băng; đề xuất vào thẳng [README của vòng](../README.md) | Vòng của `intern/rd`, hiện trạng tri thức của factory, Anthropic evals và harness, OpenAI harness engineering, Google SRE postmortem, bảng đối chiếu và đề xuất |
+| Lượt nghiên cứu                                                                                          | Loại                                                                  | Nội dung lưu                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Dựng vòng R&D cho factory](rd-loop-for-agent-factory.md)                                                | Spike đã đóng băng; đề xuất vào thẳng [README của vòng](../README.md) | Vòng của `intern/rd`, hiện trạng tri thức của factory, Anthropic evals và harness, OpenAI harness engineering, Google SRE postmortem, bảng đối chiếu và đề xuất |
+| [Sản phẩm biến ý tưởng thành game chơi được](idea-to-game-products.md)                                   | Lượt nghiên cứu cho lượt grill v0.4 ngày 2026-12-13                   | Đầu vào, số lần người dùng phải chạm, điểm dừng, cỡ game và chất lượng thật của các sản phẩm biến ý tưởng thành game                                            |
+| [Hệ thống agent tự chạy từ yêu cầu tới sản phẩm](autonomous-agent-pipelines.md)                          | Lượt nghiên cứu cho lượt grill v0.4 ngày 2026-12-13                   | Cách hệ thống agent tự lập kế hoạch, chia việc, tự review, đặt trần chi phí và gọi người khi kẹt                                                                |
+| [Một game nhỏ cần những quyết định thiết kế nào](small-game-design-decisions.md)                         | Lượt nghiên cứu cho lượt grill v0.4 ngày 2026-12-13                   | Quyết định thiết kế của một game casual nhỏ trên điện thoại và quyết định nào máy tự chọn mặc định được                                                         |
+| [Game nào sống được trên YouTube Playables và máy chấm chơi được ra sao](playables-and-auto-playtest.md) | Lượt nghiên cứu cho lượt grill v0.4 ngày 2026-12-13                   | Thể loại và cỡ game trên YouTube Playables, và cách hệ thống tự động đánh giá một game là chơi được                                                             |

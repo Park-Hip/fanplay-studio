@@ -1,6 +1,6 @@
 # Quyết định
 
-Ngày: 2026-12-13. Trạng thái: ADR-001 đã chấp nhận ngày 2026-12-12; các ADR khác đã xóa ngày 2026-12-13 trong lượt dọn dẹp.
+Ngày: 2026-12-13. Trạng thái: ADR-001 đã chấp nhận ngày 2026-12-12; ADR-008 và ADR-010 đã chấp nhận ngày 2026-12-13; các ADR khác đã xóa ngày 2026-12-13 trong lượt dọn dẹp.
 
 ## Đọc nhanh
 
@@ -11,9 +11,11 @@ Ngày: 2026-12-13. Trạng thái: ADR-001 đã chấp nhận ngày 2026-12-12; c
 
 ## Danh mục
 
-| Mã                                             | Quyết định                                              | Trạng thái   |
-| ---------------------------------------------- | ------------------------------------------------------- | ------------ |
-| [ADR-001](adr-001-blueprint-github-actions.md) | Điều phối bằng GitHub Actions, mỗi issue một lượt agent | Đã chấp nhận |
+| Mã                                             | Quyết định                                                         | Trạng thái   |
+| ---------------------------------------------- | ------------------------------------------------------------------ | ------------ |
+| [ADR-001](adr-001-blueprint-github-actions.md) | Điều phối bằng GitHub Actions, mỗi issue một lượt agent            | Đã chấp nhận |
+| [ADR-008](adr-008-two-touches-ai-reviewer.md)  | Người vận hành chỉ chạm hai lần, Reviewer duyệt từng PR thay người | Đã chấp nhận |
+| [ADR-010](adr-010-mausbot-front-door.md)       | MausBot chỉ là cửa giao tiếp, mọi trạng thái nằm ở GitHub          | Đã chấp nhận |
 
 Mỗi dòng có dạng `| [ADR-NNN](adr-NNN-<slug>.md) | <quyết định trong một câu> | <trạng thái> |`.
 Các ADR của giai đoạn trước vòng đã bị xóa và không còn hiệu lực; số đếm lại từ 001, và nội dung cũ chỉ còn trong lịch sử git.

@@ -105,6 +105,7 @@ Reviewer là một bot khác model xem diff và ảnh ba khung hình rồi duy�
 Đủ các issue thì Chief mở pull request phát hành vào `main` và người vận hành duyệt gộp.
 Người đóng gói ZIP khớp `distHash` đã PASS và nộp lên Developer Portal bằng tay.
 Nộp Portal thành công là mốc cuối của MVP vì đó là cổng ngoài hệ thống mà factory không tự chấm được.
+Kế hoạch v0.4 sẽ thay luồng trên bằng luồng từ ý tưởng trong chat MausBot tới bản chơi thử theo [kế hoạch v0.4](versions/v0.4/plan.md), nhưng kế hoạch chưa dựng nên luồng trên vẫn là luồng hiện hành.
 Các luật như không sửa file contract trong game hay không làm yếu kiểm tra được thi hành bằng cổng trên máy chủ chứ không chỉ bằng lời dặn.
 
 ## Thuật ngữ hay gặp

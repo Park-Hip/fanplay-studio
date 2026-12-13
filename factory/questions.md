@@ -1,6 +1,6 @@
 # Danh mục câu hỏi
 
-Ngày: 2026-12-13. Trạng thái: chỉ còn Q-001 (workflow tối giản) ở v0.4; workflow chưa chạy lượt nào.
+Ngày: 2026-12-13. Trạng thái: chỉ còn Q-001 (factory tự chạy) ở v0.4; chưa chạy lượt nào.
 
 ## Đọc nhanh
 
@@ -11,9 +11,9 @@ Ngày: 2026-12-13. Trạng thái: chỉ còn Q-001 (workflow tối giản) ở v
 
 ## Danh mục
 
-| Mã                        | Câu hỏi                                                                                                     | Phiên bản | Trạng thái | Trả lời hiện tại                                         | Bước tiếp theo                                                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------- | --------- | ---------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Q-001 (workflow tối giản) | Workflow tối giản có đưa được việc thật từ issue tới PR được gộp mà người chỉ viết issue và duyệt PR không? | v0.4      | Mở         | [Chưa chạy lượt nào](answers.md#q-001-workflow-tối-giản) | Theo [kế hoạch v0.4](versions/v0.4/plan.md): chạy thử một issue nhỏ trên game `color-slide`, rồi chạy năm issue thật |
+| Mã                      | Câu hỏi                                                                                                    | Phiên bản | Trạng thái | Trả lời hiện tại                                       | Bước tiếp theo                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- | --------- | ---------- | ------------------------------------------------------ | ------------------------------------------ |
+| Q-001 (factory tự chạy) | Factory có đưa được một ý tưởng từ chat MausBot tới bản chơi thử mà người vận hành chỉ chạm hai lần không? | v0.4      | Mở         | [Chưa chạy lượt nào](answers.md#q-001-factory-tự-chạy) | Đọc [kế hoạch v0.4](versions/v0.4/plan.md) |
 
 Mỗi dòng có dạng `| Q-NNN (tên ngắn) | <câu hỏi>? | vX.Y hoặc Chưa xếp | <trạng thái> | [<câu trả lời trong một câu>](answers.md#<tiêu-đề>) | <một việc> |`.
 Trạng thái và cách đánh mã nằm ở [README của vòng](README.md#mã-và-trạng-thái-câu-hỏi).
