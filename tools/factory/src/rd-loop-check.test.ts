@@ -174,8 +174,8 @@ describe("ADR rules", () => {
     expect(issues(adr("# ADR-001:", "# ADR-11:"))).toEqual([
       `${ADR_FILE}: title must start with "# ADR-001: "`,
     ]);
-    expect(issues(adr("## 5. Hệ quả", "## 5. Kết quả"))).toEqual([
-      `${ADR_FILE}: missing section "Hệ quả"`,
+    expect(issues(adr("## Hệ quả", "## Kết quả"))).toEqual([
+      `${ADR_FILE}: section "Kết quả" is not part of the ADR format`,
     ]);
     expect(
       issues(adr("Trạng thái: đề xuất;", "Trạng thái: đã chấp nhận ngày 2026-12-12;")),
@@ -190,36 +190,17 @@ describe("ADR rules", () => {
     );
   });
 
-  it("limits each reason's confidence to what its evidence allows", () => {
-    const overclaim = adr(
-      "[Nguồn A](../raw/try-spike.md#nguồn-a) | Thấp",
-      "[Nguồn A](../raw/try-spike.md#nguồn-a) | Vừa",
-    );
-    expect(issues(overclaim)).toEqual([
-      `${ADR_FILE}: C1 claims more confidence than its evidence allows`,
-      `${ADR_FILE}: catalog says weakest ground "thấp" but the conclusion rests on "vừa"`,
-    ]);
-    expect(issues(adr("Suy luận của ta | Thấp", "Suy luận của ta | Cao"))).toEqual([
-      `${ADR_FILE}: C3 claims more confidence than its evidence allows`,
-    ]);
-    expect(issues(adr("Ràng buộc: [câu hỏi](../questions.md)", "Ràng buộc: người nói"))).toEqual([
-      `${ADR_FILE}: constraint without a link: | C2 | Một ràng buộc | Ràng buộc: người nói | Ràng buộc |`,
-    ]);
+  it("keeps the body to a decision paragraph plus the optional sections", () => {
     expect(
-      issues(adr("[Nguồn A](../raw/try-spike.md#nguồn-a)", "[Câu hỏi](../questions.md)"))[0],
-    ).toMatch(/^factory\/decisions\/adr-001-try-it\.md: evidence is not a finding/);
-  });
-
-  it("requires options and the conclusion to cite defined reasons and the catalog to name the weakest", () => {
-    expect(issues(adr("| Chậm (C3) | Loại |", "| Chậm | Loại |"))).toEqual([
-      `${ADR_FILE}: option row cites no reason code: | B. Không làm | Rẻ | Chậm | Loại |`,
+      issues(adr("Ta sẽ thử một quyết định vì nó gỡ được việc đang kẹt.", "")),
+    ).toEqual([`${ADR_FILE}: ADR has no decision paragraph`]);
+    expect(issues(adr("## Phương án đã xét", "## Bối cảnh"))).toEqual([
+      `${ADR_FILE}: section "Bối cảnh" is not part of the ADR format`,
     ]);
-    expect(issues(adr("(C1, C2).", "(C1, C9)."))).toEqual([
-      `${ADR_FILE}: conclusion cites undefined C9`,
-    ]);
-    expect(issues(adr("(C1, C2).", "(C2)."))).toEqual([
-      `${ADR_FILE}: catalog says weakest ground "thấp" but the conclusion rests on "ràng buộc"`,
-    ]);
+    expect(issues(adr("## Hệ quả\n\nTốn thêm một lượt chạy.\n", ""))).toEqual([]);
+    expect(issues(adr("## Phương án đã xét\n\n- Không làm: giữ nguyên trạng thái hiện tại.\n", ""))).toEqual(
+      [],
+    );
   });
 });
 
