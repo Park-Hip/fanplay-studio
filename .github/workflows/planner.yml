@@ -31,6 +31,11 @@ jobs:
           permission-contents: write
           permission-issues: write
 
+      - name: Expose the App token as GH_TOKEN
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: echo "GH_TOKEN=$APP_TOKEN" >> "$GITHUB_ENV"
+
       - name: Check out main
         uses: actions/checkout@v7
         with:
@@ -58,8 +63,6 @@ jobs:
 
       - name: Run Planner agent
         uses: anthropics/claude-code-action@v1
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app-token.outputs.token }}

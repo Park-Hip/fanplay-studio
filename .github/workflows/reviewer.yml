@@ -1,7 +1,9 @@
 # Reviewer: CI success on an issue/* PR -> prepare inputs -> Claude reads and
 # writes review.json -> a plain shell step validates it and posts the review.
-# Prompts live in .github/prompts/reviewer.md. The agent gets no Bash and no
-# GitHub tools, and never holds the token that posts the review.
+# The workspace is checked out from the default branch; PR content lands only
+# as data under review-input/. Prompts live in .github/prompts/reviewer.md.
+# The agent gets no Bash and no GitHub tools, and never holds the token that
+# posts the review.
 name: Reviewer
 
 on:
@@ -74,11 +76,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Reviewing PR #$pr_number (issue #$issue_number, game $slug) at $HEAD_SHA."
 
-      - name: Check out the PR head (files only, nothing runs)
+      - name: Check out the default branch
         if: ${{ steps.resolve.outputs.skip != 'true' }}
         uses: actions/checkout@v7
         with:
-          ref: ${{ steps.resolve.outputs.head_sha }}
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -88,26 +90,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
           PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
           ISSUE_NUMBER: ${{ steps.resolve.outputs.issue_number }}
           SLUG: ${{ steps.resolve.outputs.slug }}
         run: |
           set -euo pipefail
-          mkdir -p review-input .github/prompts
-          # The reviewer prompt must be the trusted copy from the default branch,
-          # never a copy that happens to sit in the PR head.
-          gh api "repos/$REPO/contents/.github/prompts/reviewer.md?ref=$DEFAULT_BRANCH" -H "Accept: application/vnd.github.raw+json" > .github/prompts/reviewer.md
+          mkdir -p review-input
           gh run download "$RUN_ID" --repo "$REPO" --name e2e-evidence --dir review-input/evidence
           gh pr diff "$PR_NUMBER" --repo "$REPO" > review-input/diff.patch
           gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json title,body --jq '"# \(.title)\n\n\(.body // "")"' > review-input/task.md
           gh pr view "$PR_NUMBER" --repo "$REPO" --json files --jq '.files[].path' > review-input/changed-files.txt
-          if [ ! -f "games/$SLUG/BRIEF.md" ]; then
+          if ! gh api "repos/$REPO/contents/games/$SLUG/BRIEF.md?ref=$HEAD_SHA" -H "Accept: application/vnd.github.raw+json" > review-input/brief.md; then
             echo "::error::games/$SLUG/BRIEF.md is missing at the PR head; cannot review." >&2
             exit 1
           fi
           printf 'games/%s/BRIEF.md\n' "$SLUG" > review-input/brief-path.txt
-          cp "games/$SLUG/BRIEF.md" review-input/brief.md
           find review-input/evidence -type f -name '*.png' | sort > review-input/screenshots.txt || true
           echo "Prepared review-input/ for PR #$PR_NUMBER."
 
