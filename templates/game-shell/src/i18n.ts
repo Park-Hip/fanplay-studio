@@ -4,12 +4,20 @@ const STRINGS = {
   en: {
     title: "Game Shell",
     loading: "Loading…",
-    ready: "Ready - implement gameplay from BRIEF.md",
+    level: "Level",
+    instruction: "Tap the glowing cell",
+    won: "You win!",
+    nextLevel: "Next level",
+    allClear: "All levels clear!",
   },
   vi: {
     title: "Game Shell",
     loading: "Đang tải…",
-    ready: "Sẵn sàng - triển khai gameplay theo BRIEF.md",
+    level: "Màn",
+    instruction: "Chạm vào ô đang phát sáng",
+    won: "Thắng rồi!",
+    nextLevel: "Màn tiếp theo",
+    allClear: "Qua hết các màn!",
   },
 } satisfies Record<Language, unknown>;
 
