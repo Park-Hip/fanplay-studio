@@ -1,6 +1,6 @@
 # Kế hoạch v0.4: từ ý tưởng tới bản chơi thử
 
-Ngày: 2026-12-13. Trạng thái: đã duyệt ngày 2026-12-13 sau lượt grill, chưa dựng; hạn vòng 2026-12-27.
+Ngày: 2026-12-13. Trạng thái: đã duyệt ngày 2026-12-13 sau lượt grill; việc 1 xong ngày 2026-12-13; kế hoạch cập nhật cùng ngày từ [so sánh luồng factory](../../raw/factory-flow-comparison.md) và [hướng dẫn làm game tự động](../../raw/game-building-guide.md); chưa dựng; hạn vòng 2026-12-27.
 
 ## Đọc nhanh
 
@@ -11,13 +11,13 @@ Ngày: 2026-12-13. Trạng thái: đã duyệt ngày 2026-12-13 sau lượt gril
 
 ## Luồng
 
-1. Người vận hành bàn ý tưởng với Chief of Staff trong chat MausBot bao lâu tùy ý; khi người vận hành nói rõ "làm đi", Chief of Staff mở issue nhãn `idea` (người vận hành cũng có thể tự mở issue này trên GitHub).
-2. Planner (Claude Opus 5.5, chạy trên GitHub Actions) lập BRIEF theo bảng quyết định thiết kế ở [khảo sát thiết kế game nhỏ](../../raw/small-game-design-decisions.md), tự quyết mọi chỗ bỏ ngỏ bằng mặc định ghi rõ, tạo game từ template, chia việc; ý tưởng ngoài phạm vi thì báo và dừng.
+1. Người vận hành bàn ý tưởng với Chief of Staff trong chat MausBot bao lâu tùy ý; khi người vận hành nói rõ "làm đi", Chief of Staff mở issue nhãn `idea` chứa bản chốt đã thống nhất trong chat (mục tiêu, ràng buộc và những gì đã thống nhất) thay vì một câu ngắn, để Planner không phải đoán lại các quyết định đã có (người vận hành cũng có thể tự mở issue này trên GitHub).
+2. Planner (Claude Opus 5.5, chạy trên GitHub Actions) lập BRIEF gồm ba phần tách rõ: yêu cầu người vận hành đã nêu, mặc định Planner tự chọn và tiêu chí nghiệm thu Reviewer đối chiếu khi duyệt, theo bảng quyết định thiết kế ở [khảo sát thiết kế game nhỏ](../../raw/small-game-design-decisions.md), tự quyết mọi chỗ bỏ ngỏ bằng mặc định ghi rõ, tạo game từ template, chia việc theo thứ tự: trước hết một bản chơi thử thô bằng hình khối đơn giản chạy được vòng lặp chính, rồi các màn, rồi trình bày (hình, âm thanh, hiệu ứng), với luật game, dữ liệu màn và tham số độ khó nằm ở các file riêng; ý tưởng ngoài phạm vi thì báo và dừng.
 3. Builder (Command Code với DeepSeek) làm từng việc lần lượt: việc trước merge xong thì việc sau mới chạy.
 4. Reviewer (Claude Sonnet 5.5) đọc diff, ảnh ba khung hình và BRIEF, approve qua tài khoản bot hoặc yêu cầu sửa; CI `check` và `policy` là cổng cứng.
-5. Mọi bước chuyển do sự kiện GitHub đẩy (gắn nhãn, mở PR, merge PR); trạng thái của lượt nằm trong issue ý tưởng dưới dạng danh sách việc.
+5. Mọi bước chuyển do sự kiện GitHub đẩy (gắn nhãn, mở PR, merge PR), nhưng sự kiện chỉ đánh thức bước tiếp theo; mỗi lần chạy workflow đều đọc lại trạng thái trên GitHub và kiểm tra điều kiện đi tiếp trước khi hành động, trạng thái của lượt nằm trong issue ý tưởng dưới dạng danh sách việc; mọi bước chuyển phải kích hoạt một workflow khác (gắn nhãn, mở PR, merge PR) đều dùng GitHub App token hoặc `workflow_dispatch` tường minh vì hành động bằng `GITHUB_TOKEN` mặc định không kích hoạt workflow khác ([so sánh luồng factory](../../raw/factory-flow-comparison.md)); một workflow đối soát ngắn chạy theo lịch trên Actions mỗi 15 phút đọc lại các lượt đang mở, kích hoạt lại bước bị bỏ sót sau một lần chạy bị hủy hoặc thất bại và ép trần 24 giờ, thay vì một daemon thường trực trên VPS.
 6. Khi hết việc: game được đăng lên GitHub Pages của repo, factory mở PR phát hành, rồi comment có dấu `<!-- fanplay:notify -->` để Chief of Staff báo link vào chat.
-7. Trả lại: người vận hành góp ý trong chat, Chief of Staff đăng góp ý lên issue kèm nhãn `revise`, Planner sửa BRIEF và thêm việc trên cùng game.
+7. Trả lại: người vận hành góp ý trong chat, Chief of Staff giúp người vận hành viết góp ý theo mẫu "Ở trạng thái A, tôi làm B, tưởng sẽ thấy C, nhưng game làm D" ([hướng dẫn làm game tự động](../../raw/game-building-guide.md)) rồi đăng góp ý lên issue kèm nhãn `revise`, Planner sửa BRIEF và thêm việc trên cùng game; góp ý mới đến khi một lượt `revise` đang chạy thì xếp hàng thành comment chờ lượt sau xử lý chứ không gộp vào lượt đang chạy.
 8. Báo tin: các sự kiện có bản chơi thử, BRIEF vừa lập, chạm trần, ngoài phạm vi và PR phát hành chờ merge đều đi qua comment có dấu ẩn, webhook của repo gửi tới Chief of Staff, Chief of Staff chuyển vào chat; comment trên GitHub là bản ghi chính thức và không gắn `@` người vận hành.
 
 ## Phạm vi game
@@ -29,7 +29,7 @@ Ngày: 2026-12-13. Trạng thái: đã duyệt ngày 2026-12-13 sau lượt gril
 ## Thước đo chơi được
 
 - Giữ nguyên các cổng hiện có (verify ba khung hình, đủ `en` và `vi`, readiness, contract, monkey, CI).
-- Thêm một test tự động chứng minh qua được màn 1 đến 3 bằng đường chơi thật, dựa trên trạng thái game phơi ra qua test hooks.
+- Thêm một test tự động chứng minh qua được màn 1 đến 3 bằng đường chơi thật: test chạm vào giao diện thật theo lời giải lưu trong dữ liệu màn và không gọi hàm luật của game để quyết định thành công, dựa trên trạng thái game phơi ra qua test hooks.
 - Không dùng AI chấm ảnh làm cổng; "có vui không" do người vận hành đánh giá khi chơi thử.
 
 ## Trần
@@ -42,25 +42,25 @@ Chạm trần thì lượt dừng và báo người vận hành.
 
 ## Việc trong vòng
 
-| Việc                                                                                                                                                                                    | Ai                                     | Trạng thái |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
-| Kiểm bản MausBot trên VPS có webhook trigger không và web server nào đang chạy để mở `/hooks/`                                                                                          | Agent qua SSH, người vận hành theo dõi | Lên dốc    |
-| Planner: job khi gắn nhãn `idea`, viết BRIEF, tạo game từ template, tạo các việc, báo ngoài phạm vi                                                                                     | Agent                                  | Lên dốc    |
-| Test tự qua màn: game phơi màn và trạng thái qua test hooks, test chứng minh qua màn 1 đến 3 (việc riêng cho `templates/game-shell` và `@fanplay/playables-e2e`)                        | Agent                                  | Lên dốc    |
-| Reviewer: job khi PR việc mở, approve qua tài khoản bot hoặc yêu cầu sửa                                                                                                                | Agent                                  | Lên dốc    |
-| Chuỗi sự kiện và trần: merge PR thì chạy việc sau, áp các trần, gộp `blueprint.yml` thành job Builder                                                                                   | Agent                                  | Lên dốc    |
-| Kết lượt: đăng GitHub Pages, mở PR phát hành, comment có dấu ẩn                                                                                                                         | Agent                                  | Lên dốc    |
-| Trả lại bằng nhãn `revise`                                                                                                                                                              | Agent                                  | Lên dốc    |
-| Chief of Staff trên VPS: instructions, token GitHub chỉ đọc code và đọc ghi issue, webhook trigger; tắt Builder, Reviewer và timer `tick`; mở `/hooks/` ra HTTPS; khai webhook của repo | Agent qua SSH, người vận hành theo dõi | Lên dốc    |
-| Secret: chạy wizard `factory/runbooks/setup-blueprint-secrets.sh`, thêm khóa Anthropic                                                                                                  | Người vận hành                         | Lên dốc    |
-| Đưa các workflow lên `main` qua PR                                                                                                                                                      | Agent mở, người vận hành merge         | Lên dốc    |
-| Cập nhật `AGENTS.md`, `bots/`, `skills/` và `factory/factory.md` theo luồng mới                                                                                                         | Agent                                  | Lên dốc    |
-| Viết thẻ thử rồi chạy 3 ý tưởng từ chat tới bản chơi thử                                                                                                                                | Người vận hành đưa ý tưởng             | Lên dốc    |
-| Viết `review.md`, cập nhật `questions.md` và `answers.md`                                                                                                                               | Agent                                  | Lên dốc    |
+| Việc                                                                                                                                                                                                                                                                                                                    | Ai                                     | Trạng thái |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
+| Kiểm bản MausBot trên VPS có webhook trigger không và web server nào đang chạy để mở `/hooks/`: MausBot 0.1.195 có GitHub webhook ký sẵn nên không cần routine dự phòng; Caddy cùng Tailscale Funnel sẽ phục vụ `/hooks/`; bot Lab cũ, Egg Bot và các bot Fanplay cũ, timer `tick` và trang chơi thử cũ đã xóa khỏi VPS | Agent qua SSH, người vận hành theo dõi | Xong       |
+| Planner: job khi gắn nhãn `idea`, viết BRIEF, tạo game từ template, tạo các việc, báo ngoài phạm vi                                                                                                                                                                                                                     | Agent                                  | Lên dốc    |
+| Test tự qua màn: game phơi màn và trạng thái qua test hooks, test chứng minh qua màn 1 đến 3 (việc riêng cho `templates/game-shell` và `@fanplay/playables-e2e`)                                                                                                                                                        | Agent                                  | Lên dốc    |
+| Reviewer: job khi PR việc mở, approve qua tài khoản bot hoặc yêu cầu sửa                                                                                                                                                                                                                                                | Agent                                  | Lên dốc    |
+| Chuỗi sự kiện và trần: merge PR thì chạy việc sau, áp các trần, gộp `blueprint.yml` thành job Builder, dùng GitHub App token cho mọi bước chuyển phải kích hoạt workflow khác, đọc lại trạng thái mỗi lần chạy workflow và thêm workflow đối soát chạy theo lịch trên Actions mỗi 15 phút                               | Agent                                  | Lên dốc    |
+| Kết lượt: đăng GitHub Pages, mở PR phát hành, comment có dấu ẩn                                                                                                                                                                                                                                                         | Agent                                  | Lên dốc    |
+| Trả lại bằng nhãn `revise`                                                                                                                                                                                                                                                                                              | Agent                                  | Lên dốc    |
+| Chief of Staff trên VPS: instructions, bản chốt ý tưởng trong issue và mẫu góp ý, token GitHub chỉ đọc code và đọc ghi issue, webhook trigger; mở `/hooks/` ra HTTPS; khai webhook của repo                                                                                                                             | Agent qua SSH, người vận hành theo dõi | Lên dốc    |
+| Secret: chạy wizard `factory/runbooks/setup-blueprint-secrets.sh`, thêm khóa Anthropic                                                                                                                                                                                                                                  | Người vận hành                         | Lên dốc    |
+| Đưa các workflow lên `main` qua PR                                                                                                                                                                                                                                                                                      | Agent mở, người vận hành merge         | Lên dốc    |
+| Cập nhật `AGENTS.md`, `bots/`, `skills/`, `factory/factory.md`, `deploy/vps/README.md` và `factory/runbooks/mausbot-setup.md` theo luồng mới vì hai file cuối mô tả thiết lập VPS đã xóa                                                                                                                                | Agent                                  | Lên dốc    |
+| Viết thẻ thử rồi chạy 3 ý tưởng từ chat tới bản chơi thử                                                                                                                                                                                                                                                                | Người vận hành đưa ý tưởng             | Lên dốc    |
+| Viết `review.md` ghi một vài số lấy từ comment và log của Actions (ý tưởng tới bản chơi thử, số lần gỡ kẹt, số lượt trả lại, chi phí mỗi game), cập nhật `questions.md` và `answers.md`                                                                                                                                 | Agent                                  | Lên dốc    |
 
 ## Ngoài phạm vi
 
-Developer Portal; game phản xạ; AI chấm ảnh làm cổng; duyệt BRIEF trước khi làm; chạy việc song song; gỡ hẳn MausBot; tự merge vào `main`; hệ thống đo lường riêng ngoài comment và log của Actions.
+Developer Portal; game phản xạ; AI chấm ảnh làm cổng; duyệt BRIEF trước khi làm; chạy việc song song; gỡ hẳn MausBot; tự merge vào `main`; hệ thống đo lường riêng ngoài comment và log của Actions; bộ thay đổi cài sẵn lỗi để đo Reviewer; so sánh bộ model theo từng vai; kiểm tra nội dung trùng lặp và chứng nhận của YouTube.
 
 ## Xong khi
 
