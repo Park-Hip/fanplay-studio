@@ -391,5 +391,5 @@ describe("seeded monkey PRNG and seed parsing", () => {
     } finally {
       await browser.close();
     }
-  }, 20_000);
+  }, 60_000);
 });

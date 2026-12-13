@@ -30,6 +30,7 @@ pnpm factory verify <slug|template> [--fast] [--spec <f>] [--timeout <s>] # --fa
 pnpm factory verify-status <slug|template> [--json]                # tiến độ và đường dẫn log verify
 pnpm factory verify-stop <slug|template>                           # hủy verify và chờ dọn cây tiến trình
 pnpm factory blueprint <slug> --issue <n> --summary "<câu>" --prompt-file <f> [--max-turns <n>] [--json] # máy trạng thái blueprint một issue: agent, verify, PR
+pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]                                      # Planner trên VPS: từ issue nhãn idea lập BRIEF, tạo nhánh game, chia việc
 pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code của main)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--replaced-test "<cũ>=><mới>"] [--output <f> | --stdout]
 pnpm factory pr-check <pr> [--allow-merged]                        # kiểm PR + CI cho Reviewer

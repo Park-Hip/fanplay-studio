@@ -12,6 +12,8 @@ import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
 import { createGame } from "./new-game.ts";
 import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
+import { formatPlannerResult, runPlanner } from "./planner.ts";
+import { createPlannerDepsFromEnv } from "./planner-real.ts";
 import { previewSiteFromEnv, publishPreview } from "./preview.ts";
 import { buildPrBody, issueRef, writePrBody } from "./pr-body.ts";
 import { checkPrPolicy } from "./pr-policy.ts";
@@ -51,6 +53,8 @@ async function main(): Promise<number> {
       repo: { type: "string" },
       run: { type: "boolean" },
       issue: { type: "string" },
+      idea: { type: "string" },
+      sender: { type: "string" },
       summary: { type: "string" },
       output: { type: "string" },
       stdout: { type: "boolean" },
@@ -164,6 +168,25 @@ async function main(): Promise<number> {
         console.log(`Blueprint FAIL at ${result.stage}: ${result.reason ?? "unknown"}`);
       }
       return result.status === "passed" ? 0 : 1;
+    }
+    case "plan": {
+      const idea = Number(values.idea);
+      if (!values.idea || !Number.isInteger(idea) || idea <= 0) {
+        throw new UsageError("--idea must be a positive integer (the idea issue number).");
+      }
+      if (!values.sender) {
+        throw new UsageError(
+          "Usage: pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]",
+        );
+      }
+      const deps = await createPlannerDepsFromEnv();
+      const result = await runPlanner(
+        { idea, sender: values.sender, dryRun: values["dry-run"] === true },
+        deps,
+      );
+      // Compact single-line JSON so stdout stays machine-parseable after model-call logs.
+      console.log(values.json === true ? JSON.stringify(result) : formatPlannerResult(result));
+      return 0;
     }
     case "verify":
     case "verify-status":

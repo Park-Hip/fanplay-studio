@@ -8,6 +8,8 @@ export const USAGE = `Fanplay game factory
   pnpm factory verify-stop <slug|template>     Cancel that target's run and wait for process cleanup
   pnpm factory blueprint <slug> --issue <n> --summary "<change>" --prompt-file <path> [--max-turns <n>] [--phase <p>] [--sha <s>] [--json]
                                                Run the blueprint machine for one issue (agent, verify, PR)
+  pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]
+                                               Planner (VPS): idea issue -> BRIEF, game branch, task issues
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory eval-gates                     Run the anti-cheating gate regression eval suite
