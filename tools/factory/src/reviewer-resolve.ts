@@ -34,8 +34,7 @@ export async function resolveCiRun(
   sha: string,
   runId: number | undefined,
 ): Promise<CiRunSummary> {
-  const isWorkflowRun = (run: CiRunSummary): boolean =>
-    run.name === undefined || run.name === "CI" || run.path === ".github/workflows/ci.yml";
+  const isWorkflowRun = (run: CiRunSummary): boolean => run.path === ".github/workflows/ci.yml";
   const isUsable = (run: CiRunSummary): boolean =>
     run.head_sha.toLowerCase() === sha &&
     run.event === "pull_request" &&

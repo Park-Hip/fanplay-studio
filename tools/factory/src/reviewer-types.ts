@@ -4,13 +4,19 @@ import type { ReviewVerdictName, ReviewVerdictValue } from "./reviewer-prompt.ts
 
 export const REVIEWER_LOGIN = "parkhip-bot-junior";
 export const MAX_DIFF_CHARS = 300_000;
+export const MAX_ERROR_ATTEMPTS = 2;
 export const SHA_RE = /^[0-9a-fA-F]{40}$/;
+
+export function reviewErrorMarker(sha: string): string {
+  return `<!-- fanplay:review-error sha=${sha.toLowerCase()} -->`;
+}
 
 export interface ReviewOptions {
   pr: number;
   sha?: string | undefined;
   runId?: number | undefined;
   dryRun?: boolean | undefined;
+  force?: boolean | undefined;
 }
 
 export type ReviewStatus =

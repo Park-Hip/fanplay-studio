@@ -5,15 +5,22 @@ import { effectiveVerdict, formatReviewBody, type ReviewVerdictValue } from "./r
 import { errorReason, resolveCiRun, resolveSecrets, scrubSecrets } from "./reviewer-resolve.ts";
 import {
   MAX_DIFF_CHARS,
+  MAX_ERROR_ATTEMPTS,
   REVIEWER_LOGIN,
   SHA_RE,
+  reviewErrorMarker,
   type ReviewModelFn,
   type ReviewOptions,
   type ReviewOutcome,
   type ReviewerDeps,
 } from "./reviewer-types.ts";
 
-export { MAX_DIFF_CHARS, REVIEWER_LOGIN } from "./reviewer-types.ts";
+export {
+  MAX_DIFF_CHARS,
+  MAX_ERROR_ATTEMPTS,
+  REVIEWER_LOGIN,
+  reviewErrorMarker,
+} from "./reviewer-types.ts";
 export type {
   ReviewModelFn,
   ReviewOptions,
@@ -32,6 +39,7 @@ export async function runReview(
   let knownSha: string | null =
     options.sha !== undefined && SHA_RE.test(options.sha) ? options.sha.toLowerCase() : null;
   let knownRunId: number | null = options.runId ?? null;
+  let errorAttemptsBefore = 0;
   const finish = (outcome: Omit<ReviewOutcome, "durationMs">): ReviewOutcome => ({
     ...outcome,
     durationMs: Math.max(0, Date.now() - startedAt),
@@ -44,9 +52,16 @@ export async function runReview(
       throw new Error("--sha must be a 40-hex commit sha");
     }
     const pr = await deps.github.getPr(options.pr);
-    const parsed = parseTaskBranch(pr.head.ref);
-    if (pr.state !== "open" || pr.draft === true || pr.merged === true || !parsed) {
-      throw new Error(`PR #${options.pr} is not an open task PR`);
+    if (pr.state !== "open" || pr.draft === true || pr.merged === true) {
+      return finish({
+        status: "skipped",
+        pr: options.pr,
+        sha: pr.head.sha.toLowerCase(),
+        verdict: null,
+        findingsCount: 0,
+        runId: knownRunId,
+        reason: "not open",
+      });
     }
     const headSha = pr.head.sha.toLowerCase();
     if (options.sha !== undefined && headSha !== options.sha.toLowerCase()) {
@@ -61,6 +76,27 @@ export async function runReview(
       });
     }
     knownSha = headSha;
+    const comments = await deps.github.listComments(options.pr);
+    errorAttemptsBefore = comments.filter(
+      (comment) =>
+        comment.user?.login?.toLowerCase() === reviewerLogin &&
+        (comment.body ?? "").includes(reviewErrorMarker(headSha)),
+    ).length;
+    if (errorAttemptsBefore >= MAX_ERROR_ATTEMPTS && options.force !== true) {
+      return finish({
+        status: "skipped",
+        pr: options.pr,
+        sha: headSha,
+        verdict: null,
+        findingsCount: 0,
+        runId: knownRunId,
+        reason: "error cap reached",
+      });
+    }
+    const parsed = parseTaskBranch(pr.head.ref);
+    if (!parsed) {
+      throw new Error(`PR #${options.pr} is not an open task PR`);
+    }
     if (pr.base.ref !== gameBranch(parsed.slug)) {
       throw new Error(`PR #${options.pr} must target ${gameBranch(parsed.slug)}`);
     }
@@ -159,7 +195,15 @@ export async function runReview(
     if (options.dryRun !== true) {
       try {
         const lines = [notifyMarker("error"), "", reason];
-        if (knownSha) lines.push("", `Commit: ${knownSha}`);
+        if (knownSha) {
+          lines.push("", `Commit: ${knownSha}`, reviewErrorMarker(knownSha));
+          if (errorAttemptsBefore === MAX_ERROR_ATTEMPTS - 1) {
+            lines.push(
+              "",
+              `Reviewer sẽ không tự động thử lại cho commit này nữa; hãy tạo commit mới hoặc chạy thủ công \`pnpm factory review --pr ${options.pr} --force\` trên VPS để thử lại.`,
+            );
+          }
+        }
         await deps.github.postComment(options.pr, lines.join("\n"));
       } catch (commentError) {
         const detail = commentError instanceof Error ? commentError.message : String(commentError);

@@ -27,6 +27,11 @@ export interface ReviewEntry {
   commit_id?: string | undefined;
 }
 
+export interface CommentEntry {
+  user?: { login?: string | undefined } | undefined;
+  body?: string | null | undefined;
+}
+
 export interface TaskIssueSummary {
   title: string;
   body?: string | null | undefined;
@@ -41,6 +46,7 @@ export interface PostReviewPayload {
 export interface ReviewerGitHub {
   getPr(pr: number): Promise<PullRequestSummary>;
   listReviews(pr: number): Promise<ReviewEntry[]>;
+  listComments(pr: number): Promise<CommentEntry[]>;
   getDiff(pr: number): Promise<string>;
   getFileAtSha(filePath: string, ref: string): Promise<string | null>;
   getIssue(issue: number): Promise<TaskIssueSummary>;
@@ -139,6 +145,7 @@ export function createGitHubClient(input: ClientInput): ReviewerGitHub {
   return {
     getPr: (pr) => requestJson<PullRequestSummary>(`pulls/${pr}`),
     listReviews: (pr) => paged<ReviewEntry>(`pulls/${pr}/reviews`),
+    listComments: (pr) => paged<CommentEntry>(`issues/${pr}/comments`),
     getDiff: async (pr) => {
       const response = await request(`pulls/${pr}`, {
         kind: "read",

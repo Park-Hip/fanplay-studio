@@ -34,7 +34,7 @@ pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]              
 pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code của main)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--replaced-test "<cũ>=><mới>"] [--output <f> | --stdout]
 pnpm factory pr-check <pr> [--allow-merged]                        # kiểm PR + CI cho Reviewer
-pnpm factory review --pr <n> [--sha <s>] [--run-id <id>] [--dry-run] [--json] # Reviewer trên VPS: đọc BRIEF, diff, ảnh CI rồi approve hoặc yêu cầu sửa
+pnpm factory review --pr <n> [--sha <s>] [--run-id <id>] [--dry-run] [--force] [--json] # Reviewer trên VPS: đọc BRIEF, diff, ảnh CI rồi approve hoặc yêu cầu sửa
 pnpm factory tick <slug|--all> [--thread <id>] [--dry-run] [--json]# đối soát GitHub và giao việc (timer 60s)
 pnpm factory next <slug> [--timeout <s>] [--interval <s>] [--json] # tra cứu / chờ CI thủ công
 pnpm factory preview <slug>                                        # đăng bản đã PASS lên trang chơi thử

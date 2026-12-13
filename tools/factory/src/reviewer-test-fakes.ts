@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import type {
   ArtifactSummary,
   CiRunSummary,
+  CommentEntry,
   PostReviewPayload,
   PullRequestSummary,
   ReviewEntry,
@@ -46,7 +47,9 @@ export class FakeGitHub implements ReviewerGitHub {
   headRef = `issue/7-${TEST_SLUG}`;
   state = "open";
   draft = false;
+  merged = false;
   reviews: ReviewEntry[] = [];
+  comments: CommentEntry[] = [];
   diffText = "diff --git a/games/test-game/src/main.ts b/games/test-game/src/main.ts\n+code";
   brief: string | null = "# BRIEF test-game\n- criterion one";
   issueTitle = "[test-game] #1: build the thing";
@@ -68,7 +71,7 @@ export class FakeGitHub implements ReviewerGitHub {
     return Promise.resolve({
       state: this.state,
       draft: this.draft,
-      merged: false,
+      merged: this.merged,
       base: { ref: this.baseRef },
       head: { ref: this.headRef, sha },
     });
@@ -76,6 +79,10 @@ export class FakeGitHub implements ReviewerGitHub {
 
   listReviews(): Promise<ReviewEntry[]> {
     return Promise.resolve(this.reviews);
+  }
+
+  listComments(): Promise<CommentEntry[]> {
+    return Promise.resolve(this.comments);
   }
 
   getDiff(): Promise<string> {

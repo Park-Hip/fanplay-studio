@@ -4,6 +4,7 @@ import { ModelTimeoutError, type ModelCallInput } from "./model-call.ts";
 import { CAPS, MODELS, notifyMarker, reviewMarker } from "./pipeline-contract.ts";
 import { MAX_DIFF_CHARS, runReview, type ReviewModelFn, type ReviewerDeps } from "./reviewer.ts";
 import type { ReviewVerdictValue } from "./reviewer-prompt.ts";
+import { reviewErrorMarker } from "./reviewer-types.ts";
 import { FakeGitHub, OTHER_SHA, successfulRun, TEST_SHA } from "./reviewer-test-fakes.ts";
 
 const APPROVE: ReviewVerdictValue = { verdict: "approve", summary: "Ổn rồi.", findings: [] };
@@ -39,6 +40,10 @@ function harness(overrides: { value?: ReviewVerdictValue; error?: Error } = {}):
     secretsToGuard: ["app-token", "reviewer-token", "test-private-key"],
   };
   return { gh, seen, deps };
+}
+
+function errorComment(sha: string = TEST_SHA, login = "parkhip-bot-junior") {
+  return { user: { login }, body: `${notifyMarker("error")}\n${reviewErrorMarker(sha)}` };
 }
 
 describe("runReview", () => {
@@ -173,5 +178,88 @@ describe("runReview", () => {
     expect(seen.calls).toBe(1);
     expect(gh.postedReviews).toHaveLength(0);
     expect(gh.postedComments).toHaveLength(0);
+  });
+
+  it("stops at the error cap for this sha without calling the model or posting", async () => {
+    const { gh, seen, deps } = harness();
+    gh.comments = [errorComment(), errorComment(TEST_SHA, "ParkHip-Bot-Junior")];
+    const outcome = await runReview({ pr: 5 }, deps);
+    expect(outcome.status).toBe("skipped");
+    expect(outcome.reason).toBe("error cap reached");
+    expect(seen.calls).toBe(0);
+    expect(gh.postedComments).toHaveLength(0);
+    expect(gh.postedReviews).toHaveLength(0);
+  });
+
+  it("proceeds past the error cap when --force is given", async () => {
+    const { gh, seen, deps } = harness();
+    gh.comments = [errorComment(), errorComment()];
+    const outcome = await runReview({ pr: 5, force: true }, deps);
+    expect(outcome.status).toBe("approved");
+    expect(seen.calls).toBe(1);
+    expect(gh.postedReviews).toHaveLength(1);
+  });
+
+  it("does not count error comments for a different sha toward the cap", async () => {
+    const { gh, deps } = harness();
+    gh.comments = [errorComment(OTHER_SHA), errorComment(OTHER_SHA)];
+    const outcome = await runReview({ pr: 5 }, deps);
+    expect(outcome.status).toBe("approved");
+  });
+
+  it("does not count error comments by another login toward the cap", async () => {
+    const { gh, deps } = harness();
+    gh.comments = [errorComment(TEST_SHA, "someone-else"), errorComment(TEST_SHA, "someone-else")];
+    const outcome = await runReview({ pr: 5 }, deps);
+    expect(outcome.status).toBe("approved");
+  });
+
+  it("adds the will-not-retry line only on the attempt that reaches the cap", async () => {
+    const first = harness();
+    first.gh.artifacts = [];
+    const firstOutcome = await runReview({ pr: 5 }, first.deps);
+    expect(firstOutcome.status).toBe("error");
+    const firstBody = first.gh.postedComments[0]?.body ?? "";
+    expect(firstBody.split("\n")).toContain(reviewErrorMarker(TEST_SHA));
+    expect(firstBody).toContain(`Commit: ${TEST_SHA}`);
+    expect(firstBody).toContain(notifyMarker("error"));
+    expect(firstBody).not.toContain("không tự động thử lại");
+    const second = harness();
+    second.gh.artifacts = [];
+    second.gh.comments = [errorComment()];
+    const secondOutcome = await runReview({ pr: 5 }, second.deps);
+    expect(secondOutcome.status).toBe("error");
+    const secondBody = second.gh.postedComments[0]?.body ?? "";
+    expect(secondBody.split("\n")).toContain(reviewErrorMarker(TEST_SHA));
+    expect(secondBody).toContain("không tự động thử lại cho commit này");
+    expect(secondBody).toContain("pnpm factory review --pr 5 --force");
+  });
+
+  it("skips closed, merged and draft PRs without posting", async () => {
+    const mutations: Partial<FakeGitHub>[] = [
+      { state: "closed" },
+      { merged: true },
+      { draft: true },
+    ];
+    for (const mutation of mutations) {
+      const { gh, seen, deps } = harness();
+      Object.assign(gh, mutation);
+      const outcome = await runReview({ pr: 5 }, deps);
+      expect(outcome.status).toBe("skipped");
+      expect(outcome.reason).toBe("not open");
+      expect(seen.calls).toBe(0);
+      expect(gh.postedComments).toHaveLength(0);
+      expect(gh.postedReviews).toHaveLength(0);
+    }
+  });
+
+  it("rejects a CI run named CI whose path is not the ci workflow", async () => {
+    const { gh, seen, deps } = harness();
+    gh.runs = [{ ...successfulRun(), name: "CI", path: ".github/workflows/other.yml" }];
+    const outcome = await runReview({ pr: 5 }, deps);
+    expect(outcome.status).toBe("error");
+    expect(seen.calls).toBe(0);
+    expect(gh.postedReviews).toHaveLength(0);
+    expect(gh.postedComments[0]?.body).toContain(reviewErrorMarker(TEST_SHA));
   });
 });

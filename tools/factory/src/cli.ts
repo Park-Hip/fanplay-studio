@@ -76,6 +76,7 @@ async function main(): Promise<number> {
       fast: { type: "boolean" },
       spec: { type: "string", multiple: true },
       "dry-run": { type: "boolean" },
+      force: { type: "boolean" },
       "prompt-file": { type: "string" },
       "max-turns": { type: "string" },
       phase: { type: "string" },
@@ -363,7 +364,7 @@ async function main(): Promise<number> {
       const prNumber = prRaw === undefined ? NaN : Number(prRaw);
       if (prRaw === undefined || !Number.isSafeInteger(prNumber) || prNumber <= 0) {
         throw new UsageError(
-          "Usage: pnpm factory review --pr <n> [--sha <40-hex>] [--run-id <id>] [--dry-run] [--json]",
+          "Usage: pnpm factory review --pr <n> [--sha <40-hex>] [--run-id <id>] [--dry-run] [--force] [--json]",
         );
       }
       if (values.sha !== undefined && !/^[0-9a-fA-F]{40}$/.test(values.sha)) {
@@ -378,6 +379,7 @@ async function main(): Promise<number> {
         ...(values.sha !== undefined ? { sha: values.sha } : {}),
         ...(runId !== undefined ? { runId } : {}),
         ...(values["dry-run"] === true ? { dryRun: true } : {}),
+        ...(values.force === true ? { force: true } : {}),
       });
       if (values.json === true) {
         console.log(JSON.stringify(outcome, null, 2));

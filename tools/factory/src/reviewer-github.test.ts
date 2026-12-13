@@ -71,6 +71,21 @@ describe("createGitHubClient", () => {
     expect(calls[0]?.url).toContain("/actions/runs/4242/artifacts");
   });
 
+  it("lists issue comments with the read token, paginated", async () => {
+    const comments = [{ user: { login: "parkhip-bot-junior" }, body: "error" }];
+    const { fetchFn, calls } = recordingFetch(() => jsonResponse(comments));
+    const client = createGitHubClient({
+      repo: "Park-Hip/fanplay-studio",
+      readToken: "read-token",
+      writeToken: "write-token",
+      fetchFn,
+    });
+    await expect(client.listComments(5)).resolves.toEqual(comments);
+    expect(calls[0]?.url).toContain("/repos/Park-Hip/fanplay-studio/issues/5/comments");
+    expect(calls[0]?.url).toContain("per_page=100&page=1");
+    expect(calls[0]?.init?.headers?.Authorization).toBe("Bearer read-token");
+  });
+
   it("posts reviews with the write token and the exact payload", async () => {
     const { fetchFn, calls } = recordingFetch(() => jsonResponse({ id: 1 }, 201));
     const client = createGitHubClient({
