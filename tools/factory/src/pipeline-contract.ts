@@ -1,16 +1,20 @@
 /**
  * The v0.4 pipeline contract: one idea issue drives one game through a sequence of "luot" rounds.
+ * Planner and Reviewer run on the operator's VPS: a small webhook service there receives GitHub
+ * events and runs them one at a time through the Codex CLI (`pnpm factory plan` / `review`) using
+ * the operator's ChatGPT/Codex subscription login, which lives only on that trusted machine.
+ * Builder and CI run on GitHub Actions; state lives on GitHub, never on the VPS.
  * A maintainer or the Chief of Staff labels an idea issue `idea`, which starts the Planner.
- * The Planner (Opus) writes the BRIEF, scaffolds the game, and files one `task` issue per unit of work.
- * The workflow labels exactly one task issue `blueprint` at a time; Builder turns it into a PR on
+ * The Planner writes the BRIEF, scaffolds the game, and files one `task` issue per unit of work.
+ * Exactly one task issue is labelled `blueprint` at a time; Builder turns it into a PR on
  * `issue/<taskIssue>-<slug>` against `game/<slug>`, then CI `check` and `policy` gate the merge.
- * The Reviewer (Sonnet) approves the PR or asks for a fix; fixes per task are capped (see CAPS).
+ * The Reviewer approves the PR or asks for a fix; fixes per task are capped (see CAPS).
  * A merged task issues the next queued task; when no task remains the luot moves to `playtest`,
  * publishes the playable build, and notifies through a hidden marker comment on the idea issue.
  * The operator plays the build and sends feedback; the `revise` label starts a new luot on the same
  * game, with the Planner amending the BRIEF and filing fresh tasks. State lives in a marker comment
- * on the idea issue (STATE_MARKER), re-read and re-validated on every workflow run because issue and
- * comment bodies are untrusted input. Caps stop a runaway luot: fixes, tasks, hours, and per-call spend.
+ * on the idea issue (STATE_MARKER), re-read and re-validated on every run because issue and comment
+ * bodies are untrusted input. Caps stop a runaway luot: fixes, tasks, hours, and per-call minutes.
  */
 export const LABELS = {
   idea: "idea",
@@ -20,22 +24,21 @@ export const LABELS = {
 } as const;
 
 export const MODELS = {
-  planner: "claude-opus-5-5",
-  reviewer: "claude-sonnet-5-5",
+  planner: "gpt-6.1-sol",
+  reviewer: "gpt-6.1-terra",
+  builder: "opencode/muse-ember-1.1-free",
 } as const;
 
-// USD per million tokens, used for the per-call spend cap.
-export const PRICES_PER_MTOK: Record<string, { input: number; output: number }> = {
-  "claude-opus-5-5": { input: 4, output: 20 },
-  "claude-sonnet-5-5": { input: 2, output: 10 },
-};
+// Reasoning effort for Planner and Reviewer model calls. Never raise this to a high level.
+export const REASONING_EFFORT = "medium";
 
+// Wall-clock minutes allowed per model call, Planner and Reviewer alike.
 export const CAPS = {
   fixesPerTask: 2,
   tasksPerLuot: 15,
   hoursPerLuot: 24,
-  plannerCallUsd: 3,
-  reviewerCallUsd: 1,
+  plannerCallMinutes: 20,
+  reviewerCallMinutes: 10,
 } as const;
 
 export type LuotStatus = "planning" | "building" | "finishing" | "playtest" | "stopped";
@@ -57,7 +60,6 @@ export interface LuotState {
   stopReason?: string;
   luotStartedAt: string;
   tasks: TaskState[];
-  spentUsd: number;
   handledCommentIds: number[];
 }
 
@@ -158,7 +160,6 @@ const LUOT_KEYS = [
   "stopReason",
   "luotStartedAt",
   "tasks",
-  "spentUsd",
   "handledCommentIds",
 ] as const;
 
@@ -183,8 +184,6 @@ function parseLuotState(value: unknown): LuotState | null {
   if (value.stopReason !== undefined && typeof value.stopReason !== "string") return null;
   if (typeof value.luotStartedAt !== "string" || !ISO_RE.test(value.luotStartedAt)) return null;
   if (Number.isNaN(Date.parse(value.luotStartedAt))) return null;
-  if (typeof value.spentUsd !== "number" || !Number.isFinite(value.spentUsd) || value.spentUsd < 0)
-    return null;
   if (!Array.isArray(value.tasks) || !Array.isArray(value.handledCommentIds)) return null;
   if (!value.handledCommentIds.every(isPositiveInt)) return null;
   const tasks: TaskState[] = [];
@@ -201,7 +200,6 @@ function parseLuotState(value: unknown): LuotState | null {
     status: value.status as LuotStatus,
     luotStartedAt: value.luotStartedAt,
     tasks,
-    spentUsd: value.spentUsd,
     handledCommentIds: [...value.handledCommentIds],
   };
   if (value.stopReason !== undefined) state.stopReason = value.stopReason;

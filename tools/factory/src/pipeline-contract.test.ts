@@ -3,7 +3,7 @@ import {
   CAPS,
   LABELS,
   MODELS,
-  PRICES_PER_MTOK,
+  REASONING_EFFORT,
   STATE_MARKER,
   formatStateComment,
   gameBranch,
@@ -34,7 +34,6 @@ function validState(): LuotState {
       { issue: 101, title: "vòng lặp chính", status: "done", fixes: 1 },
       { issue: 102, title: "ba màn", status: "running", fixes: 0 },
     ],
-    spentUsd: 0.42,
     handledCommentIds: [9001],
   };
 }
@@ -46,17 +45,20 @@ function stateBody(value: unknown): string {
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
 describe("pipeline constants", () => {
-  it("pins labels, models, prices and caps", () => {
+  it("pins labels, models, reasoning effort and caps", () => {
     expect(LABELS).toEqual({ idea: "idea", revise: "revise", task: "task", build: "blueprint" });
-    expect(MODELS).toEqual({ planner: "claude-opus-5-5", reviewer: "claude-sonnet-5-5" });
-    expect(PRICES_PER_MTOK["claude-opus-5-5"]).toEqual({ input: 4, output: 20 });
-    expect(PRICES_PER_MTOK["claude-sonnet-5-5"]).toEqual({ input: 2, output: 10 });
+    expect(MODELS).toEqual({
+      planner: "gpt-6.1-sol",
+      reviewer: "gpt-6.1-terra",
+      builder: "opencode/muse-ember-1.1-free",
+    });
+    expect(REASONING_EFFORT).toBe("medium");
     expect(CAPS).toEqual({
       fixesPerTask: 2,
       tasksPerLuot: 15,
       hoursPerLuot: 24,
-      plannerCallUsd: 3,
-      reviewerCallUsd: 1,
+      plannerCallMinutes: 20,
+      reviewerCallMinutes: 10,
     });
   });
 });
@@ -134,8 +136,6 @@ describe("state comment", () => {
       { stopReason: 3 },
       { luotStartedAt: "13/12/2026" },
       { luotStartedAt: "2026-13-01T00:00:00Z" },
-      { spentUsd: -0.1 },
-      { spentUsd: "0.4" },
       { tasks: "none" },
       { tasks: [{ issue: 1, title: "x", status: "queued" }] },
       { tasks: [{ issue: 1, title: "x", status: "sleeping", fixes: 0 }] },

@@ -10,3 +10,5 @@ Ta chọn cách này vì các hệ thống agent đang chạy thật đều đi�
 
 - Giữ MausBot và `tick`, vá tiếp từng lỗi: bỏ vì ba phiên bản vá liên tục mà nút chờ qua chat vẫn còn.
 - Claude Code Action hoặc Copilot coding agent của GitHub: bỏ vì phải đổi engine và model của Builder đang chạy là Command Code với DeepSeek.
+
+Từ ngày 2026-12-13, Builder chạy OpenCode CLI với Muse Ember 1.1 miễn phí, còn Planner và Reviewer chạy trên VPS (ADR-010).

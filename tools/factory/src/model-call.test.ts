@@ -1,51 +1,31 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   callModel,
-  ModelRefusalError,
-  SpendCapError,
-  type ClientLike,
-  type CountTokensParamsLike,
-  type FinalMessageLike,
+  ModelTimeoutError,
+  SecretLeakError,
   type ModelCallInput,
-  type StreamParamsLike,
+  type RunCodex,
 } from "./model-call.ts";
 import { MODELS } from "./pipeline-contract.ts";
+
+const RM_OPTS = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
+const ALLOWED_ENV_KEYS = ["PATH", "HOME", "CODEX_HOME", "LANG"];
 
 interface Answer {
   answer: number;
 }
 
-class FakeClient implements ClientLike {
-  inputTokensToCount = 1_000;
-  finalMessage: FinalMessageLike = {
-    content: [{ type: "text", text: JSON.stringify({ answer: 42 }) }],
-    model: MODELS.planner,
-    stop_reason: "end_turn",
-    stop_details: null,
-    usage: { input_tokens: 1_200, output_tokens: 300 },
-  };
-  countParams: CountTokensParamsLike | undefined;
-  streamParams: StreamParamsLike | undefined;
-  streamCalls = 0;
-
-  messages = {
-    countTokens: (params: CountTokensParamsLike): Promise<{ input_tokens: number }> => {
-      this.countParams = params;
-      return Promise.resolve({ input_tokens: this.inputTokensToCount });
-    },
-  };
-
-  beta = {
-    messages: {
-      stream: (params: StreamParamsLike) => {
-        this.streamCalls += 1;
-        this.streamParams = params;
-        return {
-          finalMessage: (): Promise<FinalMessageLike> => Promise.resolve(this.finalMessage),
-        };
-      },
-    },
-  };
+interface Captured {
+  args: string[];
+  stdin: string;
+  env: Record<string, string>;
+  timeoutMs: number;
+  tempDir: string;
+  answerPath: string;
 }
 
 function validateAnswer(value: unknown): Answer {
@@ -63,8 +43,7 @@ function validateAnswer(value: unknown): Answer {
 function input(overrides: Partial<ModelCallInput<Answer>> = {}): ModelCallInput<Answer> {
   return {
     model: MODELS.planner,
-    system: "system prompt",
-    content: [{ type: "text", text: "user prompt" }],
+    prompt: "invented prompt text",
     schema: {
       type: "object",
       properties: { answer: { type: "number" } },
@@ -72,128 +51,202 @@ function input(overrides: Partial<ModelCallInput<Answer>> = {}): ModelCallInput<
       additionalProperties: false,
     },
     validate: validateAnswer,
-    maxTokens: 500,
-    capUsd: 3,
+    timeoutMinutes: 20,
+    secretsToGuard: [],
     ...overrides,
   };
 }
 
-afterEach(() => {
-  vi.restoreAllMocks();
+let fakeCodexHome: string;
+const extraDirs: string[] = [];
+
+beforeEach(async () => {
+  fakeCodexHome = await mkdtemp(path.join(tmpdir(), "fanplay-codex-home-"));
+  vi.stubEnv("CODEX_HOME", fakeCodexHome);
 });
 
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  await rm(fakeCodexHome, RM_OPTS);
+  for (const dir of extraDirs.splice(0)) await rm(dir, RM_OPTS);
+});
+
+function fakeRunner(
+  write: (captured: Captured) => Promise<void>,
+  result: { code: number; stderr: string } = { code: 0, stderr: "" },
+): { run: RunCodex; seen: Partial<Captured> } {
+  const seen: Partial<Captured> = {};
+  const run: RunCodex = async (args, stdin, env, timeoutMs) => {
+    const captured: Captured = {
+      args: [...args],
+      stdin,
+      env: { ...env },
+      timeoutMs,
+      tempDir: args[args.indexOf("-C") + 1] ?? "",
+      answerPath: args[args.indexOf("-o") + 1] ?? "",
+    };
+    Object.assign(seen, captured);
+    await write(captured);
+    return result;
+  };
+  return { run, seen };
+}
+
+const writesAnswer =
+  (text: string) =>
+  async (captured: Captured): Promise<void> => {
+    await writeFile(captured.answerPath, text, "utf8");
+  };
+
 describe("callModel", () => {
-  it("happy path: counts, streams with structured output, validates and prices actual usage", async () => {
+  it("passes the exact codex args, scrubs the env, copies images and removes the temp dir", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const client = new FakeClient();
-    const result = await callModel(input(), client);
+    vi.stubEnv("APP_PRIVATE_KEY", "must-not-reach-codex");
+    vi.stubEnv("GITHUB_TOKEN", "ghp_must-not-reach-codex");
+    const imageDir = await mkdtemp(path.join(tmpdir(), "fanplay-codex-image-"));
+    extraDirs.push(imageDir);
+    const image = path.join(imageDir, "screen.png");
+    await writeFile(image, "PNGDATA", "utf8");
+    let schemaText = "";
+    let copiedImageText = "";
+    const { run, seen } = fakeRunner(async (captured) => {
+      const schemaPath = captured.args[captured.args.indexOf("--output-schema") + 1] ?? "";
+      schemaText = await readFile(schemaPath, "utf8");
+      const copiedImage = captured.args[captured.args.indexOf("-i") + 1] ?? "";
+      copiedImageText = await readFile(copiedImage, "utf8");
+      await writeFile(captured.answerPath, JSON.stringify({ answer: 42 }), "utf8");
+    });
+
+    const result = await callModel(input({ prompt: "PROMPT-MARKER-123", images: [image] }), run);
+
     expect(result.value).toEqual({ answer: 42 });
-    expect(result.inputTokens).toBe(1_200);
-    expect(result.outputTokens).toBe(300);
-    // Opus prices: 1200 x $4/Mtok + 300 x $20/Mtok = $0.0108.
-    expect(result.costUsd).toBeCloseTo(0.0108, 10);
     expect(result.model).toBe(MODELS.planner);
-    expect(client.countParams).toEqual({
-      model: MODELS.planner,
-      system: "system prompt",
-      messages: [{ role: "user", content: [{ type: "text", text: "user prompt" }] }],
-    });
-    expect(client.streamCalls).toBe(1);
-    expect(client.streamParams).toEqual({
-      model: MODELS.planner,
-      max_tokens: 500,
-      system: "system prompt",
-      messages: [{ role: "user", content: [{ type: "text", text: "user prompt" }] }],
-      output_config: {
-        effort: "high",
-        format: {
-          type: "json_schema",
-          schema: {
-            type: "object",
-            properties: { answer: { type: "number" } },
-            required: ["answer"],
-            additionalProperties: false,
-          },
-        },
-      },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    });
-    expect(client.streamParams).not.toHaveProperty("thinking");
-    expect(client.streamParams).not.toHaveProperty("tool_choice");
+    expect(typeof result.durationMs).toBe("number");
+    const tempDir = seen.tempDir ?? "";
+    expect(seen.args).toEqual([
+      "exec",
+      "--ephemeral",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--skip-git-repo-check",
+      "-s",
+      "read-only",
+      "-C",
+      tempDir,
+      "-m",
+      MODELS.planner,
+      "-c",
+      "model_reasoning_effort=medium",
+      "--output-schema",
+      path.join(tempDir, "schema.json"),
+      "-o",
+      path.join(tempDir, "answer.json"),
+      "-i",
+      path.join(tempDir, "image-0-screen.png"),
+      "-",
+      "--color",
+      "never",
+    ]);
+    expect(seen.stdin).toBe("PROMPT-MARKER-123");
+    expect(seen.timeoutMs).toBe(20 * 60_000);
+    expect(seen.env?.APP_PRIVATE_KEY).toBeUndefined();
+    expect(seen.env?.GITHUB_TOKEN).toBeUndefined();
+    expect(seen.env?.CODEX_HOME).toBe(fakeCodexHome);
+    expect(Object.keys(seen.env ?? {}).every((key) => ALLOWED_ENV_KEYS.includes(key))).toBe(true);
+    expect(JSON.parse(schemaText) as unknown).toEqual(input().schema);
+    expect(copiedImageText).toBe("PNGDATA");
     const logged = log.mock.calls.map((call) => call.join(" ")).join("\n");
     expect(logged).toContain(`model=${MODELS.planner}`);
-    expect(logged).toContain("inputTokens=1200");
-    expect(logged).toContain("outputTokens=300");
-    expect(logged).not.toContain("system prompt");
-    expect(logged).not.toContain("user prompt");
+    expect(logged).toContain("durationMs=");
+    expect(logged).toContain("answerBytes=");
+    expect(logged).not.toContain("PROMPT-MARKER-123");
+    expect(existsSync(tempDir)).toBe(false);
   });
 
-  it("passes an explicit effort through to output_config", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const client = new FakeClient();
-    await callModel(input({ effort: "low" }), client);
-    expect(client.streamParams?.output_config.effort).toBe("low");
-  });
-
-  it("throws SpendCapError before calling the model when the worst case exceeds the cap", async () => {
-    const client = new FakeClient();
-    client.inputTokensToCount = 1_000_000;
-    // Opus worst case: 1,000,000 x $4/Mtok + 500 x $20/Mtok = $4.01 > $3 cap.
-    await expect(callModel(input(), client)).rejects.toBeInstanceOf(SpendCapError);
-    await expect(callModel(input(), client)).rejects.toThrow(/exceeds cap/);
-    expect(client.countParams).toBeDefined();
-    expect(client.streamCalls).toBe(0);
-    expect(client.streamParams).toBeUndefined();
-  });
-
-  it("throws ModelRefusalError carrying the refusal category", async () => {
-    const client = new FakeClient();
-    client.finalMessage = {
-      ...client.finalMessage,
-      content: [],
-      stop_reason: "refusal",
-      stop_details: { category: "cyber" },
+  it("throws ModelTimeoutError on a hanging runner and removes the temp dir", async () => {
+    let tempDir = "";
+    const run: RunCodex = async (args) => {
+      tempDir = args[args.indexOf("-C") + 1] ?? "";
+      return new Promise(() => undefined);
     };
-    const error: unknown = await callModel(input(), client).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ModelRefusalError);
-    expect(error).toMatchObject({ category: "cyber" });
-    expect((error as Error).message).toContain("cyber");
-  });
-
-  it("throws a cut-off error when stop_reason is max_tokens", async () => {
-    const client = new FakeClient();
-    client.finalMessage = { ...client.finalMessage, stop_reason: "max_tokens" };
-    await expect(callModel(input(), client)).rejects.toThrow(/cut off.*max_tokens/);
-  });
-
-  it("throws on invalid JSON and on a missing text block", async () => {
-    const notJson = new FakeClient();
-    notJson.finalMessage = {
-      ...notJson.finalMessage,
-      content: [{ type: "text", text: "not json" }],
-    };
-    await expect(callModel(input(), notJson)).rejects.toThrow(/invalid JSON/);
-    const noText = new FakeClient();
-    noText.finalMessage = { ...noText.finalMessage, content: [{ type: "thinking" }] };
-    await expect(callModel(input(), noText)).rejects.toThrow(/invalid JSON/);
-  });
-
-  it("propagates validate failures unchanged", async () => {
-    const client = new FakeClient();
-    client.finalMessage = {
-      ...client.finalMessage,
-      content: [{ type: "text", text: JSON.stringify({ answer: "42" }) }],
-    };
-    await expect(callModel(input(), client)).rejects.toThrow(/shape bad/);
-  });
-
-  it("rejects an unknown model before counting tokens", async () => {
-    const client = new FakeClient();
-    await expect(callModel(input({ model: "claude-nope-9" }), client)).rejects.toThrow(
-      /unknown model/,
+    await expect(callModel(input({ timeoutMinutes: 0.001 }), run)).rejects.toBeInstanceOf(
+      ModelTimeoutError,
     );
-    expect(client.countParams).toBeUndefined();
-    expect(client.streamCalls).toBe(0);
+    expect(existsSync(tempDir)).toBe(false);
+  });
+
+  it("includes only the last 20 stderr lines on a non-zero exit and removes the temp dir", async () => {
+    const stderr = Array.from({ length: 25 }, (_, i) => `line-${i + 1}`).join("\n");
+    const { run, seen } = fakeRunner(() => Promise.resolve(), { code: 2, stderr });
+    const error: unknown = await callModel(input(), run).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    const message = (error as Error).message;
+    expect(message).toContain("exit code 2");
+    expect(message).toContain("line-6\nline-7");
+    expect(message).toContain("line-25");
+    expect(message).not.toContain("line-5");
+    expect(existsSync(seen.tempDir ?? "")).toBe(false);
+  });
+
+  it("throws on invalid JSON and removes the temp dir", async () => {
+    const { run, seen } = fakeRunner(writesAnswer("not json at all"));
+    await expect(callModel(input(), run)).rejects.toThrow(/invalid JSON/);
+    expect(existsSync(seen.tempDir ?? "")).toBe(false);
+  });
+
+  it("propagates validate failures unchanged and removes the temp dir", async () => {
+    const { run, seen } = fakeRunner(writesAnswer(JSON.stringify({ answer: "42" })));
+    await expect(callModel(input(), run)).rejects.toThrow(/shape bad/);
+    expect(existsSync(seen.tempDir ?? "")).toBe(false);
+  });
+
+  it("throws when codex writes no answer file and removes the temp dir", async () => {
+    const { run, seen } = fakeRunner(() => Promise.resolve());
+    await expect(callModel(input(), run)).rejects.toThrow(/did not write an answer file/);
+    expect(existsSync(seen.tempDir ?? "")).toBe(false);
+  });
+
+  it("refuses an answer containing a guarded secret before validating and removes the temp dir", async () => {
+    const validate = vi.fn((value: unknown): Answer => validateAnswer(value));
+    const sentinel = "guarded-secret-123";
+    const { run, seen } = fakeRunner(writesAnswer(JSON.stringify({ answer: 42, leak: sentinel })));
+    await expect(
+      callModel(input({ secretsToGuard: [sentinel], validate }), run),
+    ).rejects.toBeInstanceOf(SecretLeakError);
+    expect(validate).not.toHaveBeenCalled();
+    expect(existsSync(seen.tempDir ?? "")).toBe(false);
+  });
+
+  it("refuses an answer containing a token from the codex auth file and removes the temp dir", async () => {
+    await writeFile(
+      path.join(fakeCodexHome, "auth.json"),
+      JSON.stringify({
+        tokens: {
+          access_token: "access-token-aaa",
+          refresh_token: "refresh-token-bbb",
+          id_token: "id-token-ccc",
+        },
+      }),
+      "utf8",
+    );
+    const nested = fakeRunner(
+      writesAnswer(JSON.stringify({ answer: 42, leak: "refresh-token-bbb" })),
+    );
+    await expect(callModel(input({ secretsToGuard: [""] }), nested.run)).rejects.toBeInstanceOf(
+      SecretLeakError,
+    );
+    expect(existsSync(nested.seen.tempDir ?? "")).toBe(false);
+
+    await writeFile(
+      path.join(fakeCodexHome, "auth.json"),
+      JSON.stringify({ access_token: "top-access-token-xyz" }),
+      "utf8",
+    );
+    const top = fakeRunner(
+      writesAnswer(JSON.stringify({ answer: 42, leak: "top-access-token-xyz" })),
+    );
+    await expect(callModel(input(), top.run)).rejects.toBeInstanceOf(SecretLeakError);
+    expect(existsSync(top.seen.tempDir ?? "")).toBe(false);
   });
 });

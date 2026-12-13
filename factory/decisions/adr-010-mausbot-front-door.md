@@ -14,6 +14,7 @@ Ranh giới này được thi hành bằng token GitHub của Chief of Staff ch�
 
 ## Hệ quả
 
-- Bot Builder, Reviewer cũ, timer `tick` và các bot Lab cũ bị xóa khỏi VPS ngày 2026-12-13 chứ không chỉ tắt; VPS chỉ chạy MausBot.
+- Bot Builder, Reviewer cũ, timer `tick` và các bot Lab cũ bị xóa khỏi VPS ngày 2026-12-13 chứ không chỉ tắt; VPS chạy MausBot và, từ ngày 2026-12-13, dịch vụ webhook của factory chạy Planner và Reviewer bằng gói Codex.
+- Đăng nhập Codex chỉ nằm trên VPS vì OpenAI cấm dùng xác thực gói thuê bao trên CI với repo public; Codex chạy read-only với môi trường đã lọc và mọi câu trả lời đều được kiểm tra bí mật trước khi đăng.
 - Đường `/hooks/` của MausBot được mở ra HTTPS qua web server của VPS; cổng chính của MausBot không mở.
 - Bản MausBot trên VPS (0.1.195) có GitHub webhook ký sẵn nên không cần routine dự phòng.
