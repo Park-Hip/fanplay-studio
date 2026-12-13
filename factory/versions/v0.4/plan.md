@@ -34,8 +34,11 @@ Ngày: 2026-12-13. Trạng thái: đã duyệt ngày 2026-12-13 sau lượt gril
 
 ## Trần
 
-**Trần (mỗi lượt có trần riêng, lượt trả lại không cộng dồn):** mỗi việc tối đa 2 lần sửa; mỗi lượt tối đa 15 việc và 24 giờ; mỗi lần gọi model có trần tiền.
-Chạm trần thì dừng và báo.
+Mỗi lượt có trần riêng; lượt trả lại không cộng dồn với lượt trước.
+Mỗi việc được sửa tối đa 2 lần.
+Mỗi lượt tối đa 15 việc và 24 giờ.
+Mỗi lần gọi model có trần tiền.
+Chạm trần thì lượt dừng và báo người vận hành.
 
 ## Việc trong vòng
 
