@@ -41,6 +41,7 @@ pnpm factory preview <slug>                                        # đăng bả
 pnpm factory package <slug>                                        # đóng ZIP bản đã PASS khớp distHash
 pnpm factory report <slug> [--mausbot-log <p>] [--pause "<s..e>"] [--json]
 pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <d>] [--out-dir <d>]
+pnpm factory webhook-serve [--port 8810] [--checkout <dir>] [--reconcile-minutes 15] # dịch vụ webhook VPS chạy Planner và Reviewer
 pnpm factory list                                                  # danh sách game và kết quả verify gần nhất
 pnpm factory docs-check                                            # kiểm link, tên lệnh và luật vòng R&D trong factory/
 pnpm check                                                         # toàn bộ kiểm tra giống CI

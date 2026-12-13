@@ -22,6 +22,7 @@ import { runReviewFromEnv } from "./reviewer-env.ts";
 import { runStep } from "./run.ts";
 import { formatTickAllOutput, formatTickOutput, runTick, runTickAll } from "./tick.ts";
 import { formatVerifySummary, readVerifyReport, reportPath, verifyGame } from "./verify.ts";
+import { runWebhookServeCli } from "./webhook-serve.ts";
 import {
   formatVerifyStatus,
   readVerifyStatus,
@@ -84,6 +85,9 @@ async function main(): Promise<number> {
       "run-id": { type: "string" },
       all: { type: "boolean" },
       json: { type: "boolean" },
+      port: { type: "string" },
+      checkout: { type: "string" },
+      "reconcile-minutes": { type: "string" },
     },
   });
   const [command, target] = positionals;
@@ -481,6 +485,30 @@ async function main(): Promise<number> {
       });
       console.log(formatTickOutput(result, values.json === true));
       return 0;
+    }
+    case "webhook-serve": {
+      if (target !== undefined) {
+        throw new UsageError(
+          "Usage: pnpm factory webhook-serve [--port 8810] [--checkout <dir>] [--reconcile-minutes 15]",
+        );
+      }
+      const port = values.port === undefined ? undefined : Number(values.port);
+      if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65_535)) {
+        throw new UsageError("--port must be an integer between 0 and 65535.");
+      }
+      const reconcileMinutes =
+        values["reconcile-minutes"] === undefined ? undefined : Number(values["reconcile-minutes"]);
+      if (
+        reconcileMinutes !== undefined &&
+        (!Number.isFinite(reconcileMinutes) || reconcileMinutes < 0)
+      ) {
+        throw new UsageError("--reconcile-minutes must be a non-negative number.");
+      }
+      return await runWebhookServeCli({
+        ...(port !== undefined ? { port } : {}),
+        ...(values.checkout ? { checkout: values.checkout } : {}),
+        ...(reconcileMinutes !== undefined ? { reconcileMinutes } : {}),
+      });
     }
     default:
       throw new UsageError(`Unknown command "${command}".\n\n${USAGE}`);

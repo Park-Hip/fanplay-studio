@@ -32,5 +32,7 @@ export const USAGE = `Fanplay game factory
                                                Generate metrics and cost Markdown tables for a game
   pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <dir>] [--out-dir <dir>] [--json]
                                                Export and redact MausBot logs (usage.jsonl, spans.jsonl, chat.md)
+  pnpm factory webhook-serve [--port 8810] [--checkout <dir>] [--reconcile-minutes 15]
+                                               Run the VPS GitHub webhook service (Planner and Reviewer, one job at a time)
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
