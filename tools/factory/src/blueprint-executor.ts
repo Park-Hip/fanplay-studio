@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { createSign } from "node:crypto";
 import type {
   AgentCallResult,
   BlueprintExecutor,
@@ -7,6 +6,7 @@ import type {
   OpenPrRequest,
   VerifyOutcome,
 } from "./blueprint.ts";
+import { mintInstallationToken } from "./github-app-token.ts";
 import { writePrBody } from "./pr-body.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import { gameDir, ROOT, UsageError } from "./workspace.ts";
@@ -34,19 +34,7 @@ export type FetchFn = (
   init?: { method?: string; headers?: Record<string, string>; body?: string },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
-/** Mints a GitHub App JWT (RS256) for exchanging into an installation token. */
-export function createAppJwt(clientId: string, privateKeyPem: string, nowSeconds: number): string {
-  const encode = (input: string | Buffer): string => Buffer.from(input).toString("base64url");
-  const header = encode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const payload = encode(
-    JSON.stringify({ iss: clientId, iat: nowSeconds - 60, exp: nowSeconds + 600 }),
-  );
-  const signingInput = `${header}.${payload}`;
-  const signer = createSign("RSA-SHA256");
-  signer.update(signingInput);
-  const signature = signer.sign(privateKeyPem).toString("base64url");
-  return `${signingInput}.${signature}`;
-}
+export { createAppJwt } from "./github-app-token.ts";
 
 function quoteForCmd(arg: string): string {
   return /[\s"&|<>^]/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg;
@@ -198,49 +186,15 @@ export class RealBlueprintExecutor implements BlueprintExecutor {
     if (this.cachedToken && this.cachedToken.expiresAtMs > this.nowFn() + 60_000) {
       return this.cachedToken.token;
     }
-    const privateKey = privateKeyRaw.includes("\\n")
-      ? privateKeyRaw.replaceAll("\\n", "\n")
-      : privateKeyRaw;
-    const nowSeconds = Math.floor(this.nowFn() / 1000);
-    const jwt = createAppJwt(clientId, privateKey, nowSeconds);
-    const headers = {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${jwt}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    };
-    const ownerRepo = this.ownerRepo();
-    const installationResponse = await this.fetchFn(
-      `https://api.github.com/repos/${ownerRepo}/installation`,
-      { headers },
-    );
-    if (!installationResponse.ok) {
-      throw new Error(
-        `cannot read GitHub App installation for ${ownerRepo} (HTTP ${installationResponse.status})`,
-      );
-    }
-    const installation = (await installationResponse.json()) as { id?: number };
-    if (!installation.id) throw new Error("GitHub App installation response has no id");
-    const repoName = ownerRepo.split("/").pop() ?? ownerRepo;
-    const tokenResponse = await this.fetchFn(
-      `https://api.github.com/app/installations/${installation.id}/access_tokens`,
-      {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          repositories: [repoName],
-          permissions: { contents: "write", "pull-requests": "write" },
-        }),
-      },
-    );
-    if (!tokenResponse.ok) {
-      throw new Error(`cannot mint GitHub App token (HTTP ${tokenResponse.status})`);
-    }
-    const minted = (await tokenResponse.json()) as { token?: string; expires_at?: string };
-    if (!minted.token) throw new Error("GitHub App token response has no token");
-    const expiresAtMs = minted.expires_at
-      ? Date.parse(minted.expires_at)
-      : this.nowFn() + 3_600_000;
-    this.cachedToken = { token: minted.token, expiresAtMs };
+    const minted = await mintInstallationToken({
+      clientId,
+      privateKey: privateKeyRaw,
+      ownerRepo: this.ownerRepo(),
+      permissions: { contents: "write", "pull-requests": "write" },
+      fetchFn: this.fetchFn,
+      nowFn: this.nowFn,
+    });
+    this.cachedToken = { token: minted.token, expiresAtMs: minted.expiresAtMs };
     return minted.token;
   }
 
