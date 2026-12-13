@@ -112,7 +112,12 @@ export async function buildPrBody(
   if (replacedTests.length > 0) {
     const e2eDir = path.join(gameDir(slug), "e2e");
     const specFiles = (await listFiles(e2eDir))
-      .filter((file) => file.endsWith(".spec.ts") && file !== "contract.spec.ts")
+      .filter(
+        (file) =>
+          file.endsWith(".spec.ts") &&
+          file !== "contract.spec.ts" &&
+          file !== "playthrough.spec.ts",
+      )
       .sort();
     const headTitles: string[] = [];
     for (const rel of specFiles) {

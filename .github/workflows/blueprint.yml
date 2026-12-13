@@ -135,7 +135,7 @@ jobs:
               f"- Chỉ sửa file trong games/{slug}/.",
               f"- Đọc games/{slug}/BRIEF.md và games/{slug}/AGENTS.md trước khi sửa.",
               "- Viết test trước trong games/" + slug + "/e2e/gameplay.spec.ts rồi mới hiện thực code.",
-              "- Không sửa e2e/contract.spec.ts, playwright.config.ts hay readiness.allow.json.",
+              "- Không sửa e2e/contract.spec.ts, e2e/playthrough.spec.ts, playwright.config.ts hay readiness.allow.json.",
               "- Không push và không mở PR: hệ thống tất định sẽ commit, verify và mở PR sau khi bạn dừng.",
               f"- Bạn có thể chạy pnpm factory verify {slug} --fast để tự kiểm trong lúc làm.",
               "",

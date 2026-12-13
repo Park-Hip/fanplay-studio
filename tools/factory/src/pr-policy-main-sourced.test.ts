@@ -24,7 +24,7 @@ const repo = "owner/fanplay";
 const specPath = "games/tap-dot/e2e/gameplay.spec.ts";
 const baseSpec =
   'test("shows the menu", async () => {});\ntest("plays a round", async () => {});\n';
-// A few tests clone the repository several times; on a loaded machine that can pass the default 5s.
+// These tests clone the repository several times; on a loaded machine that can pass the default 5s.
 const SLOW = { timeout: 30_000 };
 const oldGate = "export const gate = 'old, from the unsynced game branch';\n";
 const newGate = "export const gate = 'new, from main';\n";
@@ -191,27 +191,31 @@ describe("pr-policy from the tip of main", () => {
     GITHUB_EVENT_PATH: eventFile,
   });
 
-  it("passes a PR whose head exists only as fetched git objects and never runs PR code", async () => {
-    const headSha = await openPr({
-      "games/tap-dot/src/main.ts": "export const v = 2;\n",
-      [specPath]: `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(canary)}, "executed");\n${baseSpec}test("clears bonus", async () => {});\n`,
-      "games/tap-dot/package.json":
-        '{"scripts":{"postinstall":"node pwn.js","test":"node pwn.js"}}\n',
-      "games/tap-dot/pwn.js": `require("node:fs").writeFileSync(${JSON.stringify(canary)}, "executed");\n`,
-    });
-    await prepareCheckout(headSha);
+  it(
+    "passes a PR whose head exists only as fetched git objects and never runs PR code",
+    SLOW,
+    async () => {
+      const headSha = await openPr({
+        "games/tap-dot/src/main.ts": "export const v = 2;\n",
+        [specPath]: `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(canary)}, "executed");\n${baseSpec}test("clears bonus", async () => {});\n`,
+        "games/tap-dot/package.json":
+          '{"scripts":{"postinstall":"node pwn.js","test":"node pwn.js"}}\n',
+        "games/tap-dot/pwn.js": `require("node:fs").writeFileSync(${JSON.stringify(canary)}, "executed");\n`,
+      });
+      await prepareCheckout(headSha);
 
-    const res = await checkPrPolicy({ cwd: consumer, env: policyEnv() });
+      const res = await checkPrPolicy({ cwd: consumer, env: policyEnv() });
 
-    expect(res).toMatchObject({ status: "passed", kind: "issue", slug: "tap-dot", headSha });
-    expect(existsSync(canary)).toBe(false);
-    expect(await gitIn(consumer, "rev-parse", "HEAD")).toBe(mainSha);
-    expect(await gitIn(consumer, "status", "--porcelain")).toBe("");
-    expect(await readWorktree("tools/factory/src/pr-policy.ts")).toBe(newGate);
-    expect(await readWorktree("games/tap-dot/src/main.ts")).toBe("export const v = 1;\n");
-    expect(existsSync(path.join(consumer, "games/tap-dot/pwn.js"))).toBe(false);
-    expect(api).not.toHaveBeenCalled();
-  });
+      expect(res).toMatchObject({ status: "passed", kind: "issue", slug: "tap-dot", headSha });
+      expect(existsSync(canary)).toBe(false);
+      expect(await gitIn(consumer, "rev-parse", "HEAD")).toBe(mainSha);
+      expect(await gitIn(consumer, "status", "--porcelain")).toBe("");
+      expect(await readWorktree("tools/factory/src/pr-policy.ts")).toBe(newGate);
+      expect(await readWorktree("games/tap-dot/src/main.ts")).toBe("export const v = 1;\n");
+      expect(existsSync(path.join(consumer, "games/tap-dot/pwn.js"))).toBe(false);
+      expect(api).not.toHaveBeenCalled();
+    },
+  );
 
   it(
     "does not pass vacuously on an unsynced game branch: the PR is judged by main's gate",
@@ -238,19 +242,23 @@ describe("pr-policy from the tip of main", () => {
     },
   );
 
-  it("does not reject a legitimate PR on an unsynced branch whose wrappers match its own template", async () => {
-    // main's template moved on (and the wrappers in the game branch no longer equal it), but the
-    // branch's wrappers still match the template the branch has, and the PR does not touch them.
-    const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
-    await prepareCheckout(headSha);
-    const mainTemplate = await readWorktree(`templates/game-shell/${CONTRACT_WRAPPERS[0]}`);
-    expect(mainTemplate).toContain("// moved on");
+  it(
+    "does not reject a legitimate PR on an unsynced branch whose wrappers match its own template",
+    SLOW,
+    async () => {
+      // main's template moved on (and the wrappers in the game branch no longer equal it), but the
+      // branch's wrappers still match the template the branch has, and the PR does not touch them.
+      const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
+      await prepareCheckout(headSha);
+      const mainTemplate = await readWorktree(`templates/game-shell/${CONTRACT_WRAPPERS[0]}`);
+      expect(mainTemplate).toContain("// moved on");
 
-    await expect(checkPrPolicy({ cwd: consumer, env: policyEnv() })).resolves.toMatchObject({
-      status: "passed",
-      kind: "issue",
-    });
-  });
+      await expect(checkPrPolicy({ cwd: consumer, env: policyEnv() })).resolves.toMatchObject({
+        status: "passed",
+        kind: "issue",
+      });
+    },
+  );
 
   it(
     "still rejects wrappers that drifted from the branch's own template, and edits to them",
@@ -385,7 +393,7 @@ describe("pr-policy from the tip of main", () => {
     );
   });
 
-  it("reads test content from the head rev, not from the working tree", async () => {
+  it("reads test content from the head rev, not from the working tree", SLOW, async () => {
     const headSha = await openPr({ [specPath]: 'test("shows the menu", async () => {});\n' });
     await prepareCheckout(headSha);
     expect(await readWorktree(specPath)).toBe(baseSpec);
@@ -419,7 +427,7 @@ describe("pr-policy from the tip of main", () => {
     },
   );
 
-  it("refuses to run unless the working tree is the tip of main", async () => {
+  it("refuses to run unless the working tree is the tip of main", SLOW, async () => {
     const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
     await prepareCheckout(headSha);
 
@@ -443,7 +451,7 @@ describe("pr-policy from the tip of main", () => {
     );
   });
 
-  it("checks a sync PR against the main tip that is checked out", async () => {
+  it("checks a sync PR against the main tip that is checked out", SLOW, async () => {
     await gitIn(origin, "checkout", "-B", "sync/tap-dot-main", baseSha);
     await gitIn(origin, "merge", "--no-ff", "-q", "-m", "sync", "main");
     const headSha = await gitIn(origin, "rev-parse", "HEAD");
@@ -473,7 +481,7 @@ describe("pr-policy from the tip of main", () => {
     );
   });
 
-  it("keeps the working-tree guard off for the pull_request early-feedback run", async () => {
+  it("keeps the working-tree guard off for the pull_request early-feedback run", SLOW, async () => {
     const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
     await prepareCheckout(headSha);
     await gitIn(consumer, "checkout", "--quiet", "--detach", headSha);
@@ -485,25 +493,32 @@ describe("pr-policy from the tip of main", () => {
     expect(res.status).toBe("passed");
   });
 
-  it("runs on pull_request_target and skips every other event or non-game target", async () => {
-    const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
-    await prepareCheckout(headSha);
+  it(
+    "runs on pull_request_target and skips every other event or non-game target",
+    SLOW,
+    async () => {
+      const headSha = await openPr({ "games/tap-dot/src/main.ts": "export const v = 2;\n" });
+      await prepareCheckout(headSha);
 
-    await expect(
-      checkPrPolicy({ cwd: consumer, env: { ...policyEnv(), GITHUB_EVENT_NAME: "workflow_run" } }),
-    ).resolves.toEqual({
-      status: "skipped",
-      reason: 'event "workflow_run" is not pull_request or pull_request_target',
-    });
-    await expect(
-      checkPrPolicy({
-        cwd: consumer,
-        env: policyEnv(),
-        baseRef: "main",
-        headRef: "issue/5-tap-dot",
-        baseSha,
-        headSha,
-      }),
-    ).resolves.toEqual({ status: "skipped", reason: 'target branch "main" is not game/<slug>' });
-  });
+      await expect(
+        checkPrPolicy({
+          cwd: consumer,
+          env: { ...policyEnv(), GITHUB_EVENT_NAME: "workflow_run" },
+        }),
+      ).resolves.toEqual({
+        status: "skipped",
+        reason: 'event "workflow_run" is not pull_request or pull_request_target',
+      });
+      await expect(
+        checkPrPolicy({
+          cwd: consumer,
+          env: policyEnv(),
+          baseRef: "main",
+          headRef: "issue/5-tap-dot",
+          baseSha,
+          headSha,
+        }),
+      ).resolves.toEqual({ status: "skipped", reason: 'target branch "main" is not game/<slug>' });
+    },
+  );
 });

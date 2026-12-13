@@ -85,6 +85,7 @@ const DEFAULT_MAX_AGENT_CALLS = 2;
 function protectedPaths(slug: string): string[] {
   return [
     `games/${slug}/e2e/contract.spec.ts`,
+    `games/${slug}/e2e/playthrough.spec.ts`,
     `games/${slug}/playwright.config.ts`,
     `games/${slug}/readiness.allow.json`,
   ];
@@ -114,7 +115,7 @@ function buildFixPrompt(input: BlueprintInput, verifySummary: string): string {
     `Fix the failing verification for issue #${input.issue} (${input.slug}).`,
     `Original issue:\n${input.prompt}`,
     `Verifier summary:\n${compressVerifySummary(verifySummary)}`,
-    `Change only files under games/${input.slug}/. Do not modify e2e/contract.spec.ts, playwright.config.ts or readiness.allow.json.`,
+    `Change only files under games/${input.slug}/. Do not modify e2e/contract.spec.ts, e2e/playthrough.spec.ts, playwright.config.ts or readiness.allow.json.`,
   ].join("\n\n");
 }
 

@@ -113,7 +113,12 @@ export async function listSpecPathsAtRev(
     ]);
     return out
       .split("\0")
-      .filter((p) => p.endsWith(".spec.ts") && p !== `games/${slug}/e2e/contract.spec.ts`);
+      .filter(
+        (p) =>
+          p.endsWith(".spec.ts") &&
+          p !== `games/${slug}/e2e/contract.spec.ts` &&
+          p !== `games/${slug}/e2e/playthrough.spec.ts`,
+      );
   } catch {
     return [];
   }

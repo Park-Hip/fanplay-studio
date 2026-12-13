@@ -63,7 +63,8 @@ function isSubpath(parentDir: string, candidatePath: string): boolean {
  * Resolves the E2E spec list for `verify --fast`:
  * - When explicit `--spec` flags are given, validates that each points to an existing `e2e/*.spec.ts`
  *   inside `dir` (accepting `gameplay.spec.ts`, `e2e/gameplay.spec.ts`, or repo-relative paths).
- * - Otherwise selects all non-contract `e2e/*.spec.ts` files in `dir`, falling back to
+ * - Otherwise selects all non-wrapper `e2e/*.spec.ts` files in `dir` (locked wrappers
+ *   `contract.spec.ts` and `playthrough.spec.ts` excluded), falling back to
  *   `e2e/contract.spec.ts` when no gameplay spec exists yet (e.g. `templates/game-shell`).
  */
 export async function resolveFastSpecs(
@@ -108,7 +109,10 @@ export async function resolveFastSpecs(
 
   const allE2eFiles = await listFiles(e2eRoot);
   const gameplaySpecs = allE2eFiles
-    .filter((file) => file.endsWith(".spec.ts") && file !== "contract.spec.ts")
+    .filter(
+      (file) =>
+        file.endsWith(".spec.ts") && file !== "contract.spec.ts" && file !== "playthrough.spec.ts",
+    )
     .sort()
     .map((file) => `e2e/${file}`);
   if (gameplaySpecs.length > 0) return gameplaySpecs;

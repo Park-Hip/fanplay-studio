@@ -36,7 +36,33 @@ const PR_EVENTS = new Set(["pull_request", "pull_request_target"]);
  * Thin wrapper files in `games/<slug>/` that call into `@fanplay/playables-e2e`.
  * Game PRs may not edit them, and their contents must match `templates/game-shell/`.
  */
-export const CONTRACT_WRAPPERS = ["e2e/contract.spec.ts", "playwright.config.ts"] as const;
+export const CONTRACT_WRAPPERS = [
+  "e2e/contract.spec.ts",
+  "playwright.config.ts",
+  "e2e/playthrough.spec.ts",
+] as const;
+
+/** The locked playthrough wrapper added for v0.4 games. */
+export const PLAYTHROUGH_WRAPPER = "e2e/playthrough.spec.ts" as const;
+
+/**
+ * Games that predate v0.4 and intentionally have no playthrough wrapper and no
+ * `registerLevelPlaythrough` hook: `tap-dot` is real-time (not turn-based) and
+ * `color-slide` shipped before the playthrough contract existed. Exactly these two
+ * slugs are exempt from the playthrough wrapper check only; every other wrapper
+ * stays locked for them. Do not add new slugs here.
+ */
+export const LEGACY_PLAYTHROUGH_EXEMPT_SLUGS = ["tap-dot", "color-slide"] as const;
+
+export function isPlaythroughExemptSlug(slug: string): boolean {
+  return (LEGACY_PLAYTHROUGH_EXEMPT_SLUGS as readonly string[]).includes(slug);
+}
+
+function wrappersForSlug(slug: string): readonly string[] {
+  return isPlaythroughExemptSlug(slug)
+    ? CONTRACT_WRAPPERS.filter((wrapper) => wrapper !== PLAYTHROUGH_WRAPPER)
+    : CONTRACT_WRAPPERS;
+}
 
 export interface ContractWrapperDrift {
   file: string;
@@ -52,7 +78,7 @@ export async function checkContractWrappers(
   templateDir: string = TEMPLATE_DIR,
 ): Promise<ContractWrapperDrift[]> {
   const drift: ContractWrapperDrift[] = [];
-  for (const file of CONTRACT_WRAPPERS) {
+  for (const file of wrappersForSlug(path.basename(path.resolve(gamePath)))) {
     const target = path.join(gamePath, file);
     if (!existsSync(target)) {
       drift.push({ file, problem: "missing" });
@@ -167,7 +193,8 @@ export function validateIssuePrFilePaths(slug: string, rawPaths: readonly string
 
 /**
  * The head's contract wrappers must match `templates/game-shell` as the game branch had it where
- * the PR branched off (the merge base), not as `main` has it now.
+ * the PR branched off (the merge base), not as `main` has it now. Legacy pre-v0.4 games
+ * (`LEGACY_PLAYTHROUGH_EXEMPT_SLUGS`) never required the playthrough wrapper.
  *
  * The gate runs from `main`, whose template and wrapper list can be newer than a game
  * branch that has not synced yet. Comparing with `main` would reject every PR on such a branch,
@@ -183,8 +210,9 @@ async function verifyContractWrappersAtRev(
   baseRev: string,
   fallbackTemplateDir: string,
 ): Promise<void> {
+  const wrappers = wrappersForSlug(slug);
   const baseTemplates = await Promise.all(
-    CONTRACT_WRAPPERS.map(
+    wrappers.map(
       async (wrapper) =>
         [
           wrapper,
@@ -199,7 +227,7 @@ async function verifyContractWrappersAtRev(
     fromBase.length > 0
       ? fromBase
       : await Promise.all(
-          CONTRACT_WRAPPERS.map(async (wrapper) => ({
+          wrappers.map(async (wrapper) => ({
             wrapper,
             expected: await readFile(path.join(fallbackTemplateDir, wrapper), "utf8"),
           })),

@@ -7,6 +7,7 @@ import {
   e2eString,
   publishDebugState,
   registerInvariants,
+  registerLevelPlaythrough,
   registerSaveRoundTrip,
   type DebugState,
   type StepControllableGame,
@@ -18,6 +19,7 @@ function clearE2EGlobals(): void {
   globalThis.__fanplayRunner = undefined;
   globalThis.__fanplaySave = undefined;
   globalThis.__fanplayInvariants = undefined;
+  globalThis.__fanplayPlaythrough = undefined;
 }
 
 afterEach(() => {
@@ -47,6 +49,58 @@ describe("test-hooks", () => {
     expect(globalThis.__fanplayRunner).toBeUndefined();
     expect(globalThis.__fanplaySave).toBeUndefined();
     expect(globalThis.__fanplayInvariants).toBeUndefined();
+    expect(globalThis.__fanplayPlaythrough).toBeUndefined();
+  });
+
+  it("stays inert for the playthrough hook when __FANPLAY_E2E__ is absent", () => {
+    registerLevelPlaythrough<{ cell: number }>({
+      levelCount: () => 3,
+      currentLevel: () => 1,
+      status: () => "playing",
+      solution: () => [{ cell: 1 }],
+      pointFor: () => ({ x: 10, y: 20 }),
+      nextLevelPoint: () => null,
+    });
+    expect(globalThis.__fanplayPlaythrough).toBeUndefined();
+  });
+
+  it("probes a registered playthrough hook and clears it on publishDebugState", () => {
+    globalThis.__FANPLAY_E2E__ = {};
+    let level = 1;
+    let status: "playing" | "won" | "lost" = "playing";
+    registerLevelPlaythrough<{ cell: number }>({
+      levelCount: () => 3,
+      currentLevel: () => level,
+      status: () => status,
+      solution: (requested) => (requested === 2 ? [{ cell: 2 }, { cell: 5 }] : [{ cell: 1 }]),
+      pointFor: (step) => ({ x: step.cell * 10, y: 20 }),
+      nextLevelPoint: () => (status === "won" ? { x: 300, y: 400 } : null),
+    });
+
+    expect(globalThis.__fanplayPlaythrough?.levelCount()).toBe(3);
+    expect(globalThis.__fanplayPlaythrough?.currentLevel()).toBe(1);
+    expect(globalThis.__fanplayPlaythrough?.status()).toBe("playing");
+    expect(globalThis.__fanplayPlaythrough?.solution(2)).toEqual([{ cell: 2 }, { cell: 5 }]);
+    expect(globalThis.__fanplayPlaythrough?.pointFor({ cell: 4 })).toEqual({ x: 40, y: 20 });
+    expect(globalThis.__fanplayPlaythrough?.nextLevelPoint()).toBeNull();
+
+    // Republishing debug state (scene restart) drops the stale hook until it re-registers.
+    publishDebugState({ frame: 1, paused: false, muted: false, language: "en", game: {} });
+    expect(globalThis.__fanplayPlaythrough).toBeUndefined();
+
+    level = 2;
+    status = "won";
+    registerLevelPlaythrough({
+      levelCount: () => 3,
+      currentLevel: () => level,
+      status: () => status,
+      solution: () => [],
+      pointFor: () => ({ x: 0, y: 0 }),
+      nextLevelPoint: () => ({ x: 300, y: 400 }),
+    });
+    expect(globalThis.__fanplayPlaythrough?.currentLevel()).toBe(2);
+    expect(globalThis.__fanplayPlaythrough?.status()).toBe("won");
+    expect(globalThis.__fanplayPlaythrough?.nextLevelPoint()).toEqual({ x: 300, y: 400 });
   });
 
   it("reads typed E2E overrides and falls back on missing or mistyped values", async () => {

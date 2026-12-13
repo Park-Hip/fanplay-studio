@@ -7,7 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkGamePr } from "./game-pr.ts";
 import { api, apiPages, gh, git, repoName } from "./github.ts";
 import { buildPrBody, defaultPrBodyPath, parsePrBody, readPrBody, writePrBody } from "./pr-body.ts";
-import { checkPrPolicy, CONTRACT_WRAPPERS } from "./pr-policy.ts";
+import {
+  checkPrPolicy,
+  CONTRACT_WRAPPERS,
+  LEGACY_PLAYTHROUGH_EXEMPT_SLUGS,
+  validateIssuePrFilePaths,
+} from "./pr-policy.ts";
 import { assertVerifiedBuild } from "./verified-build.ts";
 import type { VerifyReport } from "./verify.ts";
 import { TEMPLATE_DIR } from "./workspace.ts";
@@ -546,6 +551,48 @@ describe("pr-policy (git diff + GITHUB_EVENT_PATH, no checkGameCi circular depen
       ).rejects.toThrow(/must come from issue\/<issue>-tap-dot or sync\/\*/);
     },
   );
+
+  it("does not demand the playthrough wrapper from legacy slug tap-dot", SLOW, async () => {
+    const baseSha = await initGameRepo();
+    // Legacy game branch predates the playthrough wrapper: drop it on the base branch,
+    // then open an ordinary issue PR that only touches game source.
+    await gitIn(workDir, "checkout", "-B", "game/tap-dot", baseSha);
+    await rm(path.join(workDir, "games/tap-dot/e2e/playthrough.spec.ts"));
+    await gitIn(workDir, "add", ".");
+    await gitIn(workDir, "commit", "-m", "legacy base without playthrough wrapper");
+    const legacyBaseSha = await gitIn(workDir, "rev-parse", "HEAD");
+    await gitIn(workDir, "checkout", "-B", "issue/5-tap-dot", legacyBaseSha);
+    await writeRepoFile(workDir, "games/tap-dot/src/main.ts", "export const v = 3;\n");
+    await gitIn(workDir, "add", ".");
+    await gitIn(workDir, "commit", "-m", "touch src on legacy base");
+    const headSha = await gitIn(workDir, "rev-parse", "HEAD");
+
+    const res = await checkPrPolicy({
+      cwd: workDir,
+      repo,
+      baseRef: "game/tap-dot",
+      headRef: "issue/5-tap-dot",
+      baseSha: legacyBaseSha,
+      headSha,
+      body: makeBody(headSha),
+    });
+    expect(res.status).toBe("passed");
+  });
+});
+
+describe("playthrough wrapper lock", () => {
+  it("exempts exactly the pre-v0.4 slugs tap-dot and color-slide from the playthrough wrapper", () => {
+    expect([...LEGACY_PLAYTHROUGH_EXEMPT_SLUGS].sort()).toEqual(["color-slide", "tap-dot"]);
+    expect(CONTRACT_WRAPPERS).toContain("e2e/playthrough.spec.ts");
+  });
+
+  it("forbids editing the playthrough wrapper in a game PR", () => {
+    expect(() => {
+      validateIssuePrFilePaths("some-new-game", ["games/some-new-game/e2e/playthrough.spec.ts"]);
+    }).toThrow(
+      /Forbidden modification to contract wrapper games\/some-new-game\/e2e\/playthrough\.spec\.ts/,
+    );
+  });
 });
 
 describe("pr-check", () => {
