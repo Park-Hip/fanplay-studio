@@ -95,7 +95,7 @@ describe("createGame", () => {
     await expect(readFile(path.join(target, "node_modules", "x", "index.js"))).rejects.toThrow();
   });
 
-  it("scaffolds from templates/game-shell without sample gameplay or gameplay.spec.ts", async () => {
+  it("scaffolds from templates/game-shell with placeholder levels, playthrough wrapper and no gameplay.spec.ts", async () => {
     const target = path.join(work, "games", "smoke-shell");
     await createGame({
       slug: "smoke-shell",
@@ -105,6 +105,14 @@ describe("createGame", () => {
     });
 
     expect(existsSync(path.join(target, "e2e", "gameplay.spec.ts"))).toBe(false);
+    expect(existsSync(path.join(target, "e2e", "playthrough.spec.ts"))).toBe(true);
+    expect(await readFile(path.join(target, "e2e", "playthrough.spec.ts"), "utf8")).toBe(
+      await readFile(path.join(TEMPLATE_DIR, "e2e", "playthrough.spec.ts"), "utf8"),
+    );
+    expect(existsSync(path.join(target, "src", "data", "levels.ts"))).toBe(true);
+    expect(await readFile(path.join(target, "src", "data", "levels.ts"), "utf8")).toContain(
+      "solution:",
+    );
     expect(existsSync(path.join(target, "src", "test-hooks.ts"))).toBe(false);
     expect(existsSync(path.join(target, "e2e", "fake-sdk.ts"))).toBe(false);
     expect(existsSync(path.join(target, "e2e", "fixtures.ts"))).toBe(false);
@@ -160,6 +168,32 @@ describe("checkContractWrappers", () => {
     expect(await checkContractWrappers(game, template)).toEqual([
       { file: "e2e/contract.spec.ts", problem: "modified" },
       { file: "playwright.config.ts", problem: "missing" },
+    ]);
+  });
+
+  it("requires the playthrough wrapper for new games but exempts legacy tap-dot and color-slide", async () => {
+    for (const slug of ["tap-dot", "color-slide"]) {
+      const legacy = path.join(work, "games", slug);
+      await createGame({
+        slug,
+        title: slug,
+        targetDir: legacy,
+        now: new Date("2026-12-06T00:00:00Z"),
+      });
+      await rm(path.join(legacy, "e2e", "playthrough.spec.ts"));
+      expect(await checkContractWrappers(legacy, TEMPLATE_DIR)).toEqual([]);
+    }
+
+    const modern = path.join(work, "games", "probe-shell");
+    await createGame({
+      slug: "probe-shell",
+      title: "Probe Shell",
+      targetDir: modern,
+      now: new Date("2026-12-06T00:00:00Z"),
+    });
+    await rm(path.join(modern, "e2e", "playthrough.spec.ts"));
+    expect(await checkContractWrappers(modern, TEMPLATE_DIR)).toEqual([
+      { file: "e2e/playthrough.spec.ts", problem: "missing" },
     ]);
   });
 

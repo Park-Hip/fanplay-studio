@@ -76,13 +76,15 @@ export function assertUniqueReplacements(replacements: readonly TestReplacement[
 export function collectSpecPaths(slug: string, files: readonly DiffFile[]): string[] {
   const e2ePrefix = `games/${slug}/e2e/`;
   const contractPath = `${e2ePrefix}contract.spec.ts`;
+  const playthroughPath = `${e2ePrefix}playthrough.spec.ts`;
   const paths = new Set<string>([`${e2ePrefix}gameplay.spec.ts`]);
   for (const file of files) {
     for (const candidate of [file.filename, file.previous_filename]) {
       if (
         candidate?.startsWith(e2ePrefix) &&
         candidate.endsWith(".spec.ts") &&
-        candidate !== contractPath
+        candidate !== contractPath &&
+        candidate !== playthroughPath
       ) {
         paths.add(candidate);
       }

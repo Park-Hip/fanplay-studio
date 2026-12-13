@@ -67,6 +67,7 @@ describe("CODEOWNERS", () => {
       "games/tap-dot/src/main.ts",
       "games/tap-dot/e2e/gameplay.spec.ts",
       "games/tap-dot/e2e/contract.spec.ts",
+      "games/tap-dot/e2e/playthrough.spec.ts",
       "games/tap-dot/playwright.config.ts",
       "games/tap-dot/readiness.allow.json",
     ];
