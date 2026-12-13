@@ -8,8 +8,6 @@ export const USAGE = `Fanplay game factory
   pnpm factory verify-stop <slug|template>     Cancel that target's run and wait for process cleanup
   pnpm factory blueprint <slug> --issue <n> --summary "<change>" --prompt-file <path> [--max-turns <n>] [--phase <p>] [--sha <s>] [--json]
                                                Run the blueprint machine for one issue (agent, verify, PR)
-  pnpm factory plan --idea <n> --sender <login> [--dry-run] [--json]
-                                               Planner (VPS): idea issue -> BRIEF, game branch, task issues
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
   pnpm factory preview <slug>                 Publish the verified build to the preview site
   pnpm factory eval-gates                     Run the anti-cheating gate regression eval suite
@@ -21,8 +19,6 @@ export const USAGE = `Fanplay game factory
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] [--output <file> | --stdout]
                                               Generate PR body into games/<slug>/.factory/pr-body.md by default
   pnpm factory pr-check <pr> [--allow-merged]  Check game PR metadata, scope, test gate and CI for Reviewer
-  pnpm factory review --pr <n> [--sha <s>] [--run-id <id>] [--dry-run] [--force] [--json]
-                                               Reviewer on the VPS: read BRIEF, diff and CI screenshots, then approve or request changes as parkhip-bot-junior
   pnpm factory tick <slug> [--thread <id>] [--dry-run] [--json]
                                                Reconcile one game and dispatch via local OpenMausBot API (no CI wait)
   pnpm factory tick --all [--dry-run] [--json] Reconcile every active game/* branch
@@ -32,7 +28,5 @@ export const USAGE = `Fanplay game factory
                                                Generate metrics and cost Markdown tables for a game
   pnpm factory export-log <slug> [--thread <id>] [--mausbot-dir <dir>] [--out-dir <dir>] [--json]
                                                Export and redact MausBot logs (usage.jsonl, spans.jsonl, chat.md)
-  pnpm factory webhook-serve [--port 8810] [--checkout <dir>] [--reconcile-minutes 15]
-                                               Run the VPS GitHub webhook service (Planner and Reviewer, one job at a time)
 
 Exit codes: 0 PASS/ok, 1 FAIL, 2 usage error, 3 BLOCKED.`;
