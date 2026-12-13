@@ -21,6 +21,8 @@ export const USAGE = `Fanplay game factory
   pnpm factory pr-body <slug> --issue <n> --summary "<change>" [--replaced-test "<old>=><new>"] [--output <file> | --stdout]
                                               Generate PR body into games/<slug>/.factory/pr-body.md by default
   pnpm factory pr-check <pr> [--allow-merged]  Check game PR metadata, scope, test gate and CI for Reviewer
+  pnpm factory review --pr <n> [--sha <s>] [--run-id <id>] [--dry-run] [--json]
+                                               Reviewer on the VPS: read BRIEF, diff and CI screenshots, then approve or request changes as parkhip-bot-junior
   pnpm factory tick <slug> [--thread <id>] [--dry-run] [--json]
                                                Reconcile one game and dispatch via local OpenMausBot API (no CI wait)
   pnpm factory tick --all [--dry-run] [--json] Reconcile every active game/* branch
