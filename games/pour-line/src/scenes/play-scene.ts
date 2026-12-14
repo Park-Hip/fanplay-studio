@@ -1,254 +1,270 @@
 import Phaser from "phaser";
-import {
-  publishDebugState,
-  registerLevelPlaythrough,
-  type ScreenPoint,
-} from "@fanplay/playables-kit/test-hooks";
-import {
-  LEVELS,
-  levelByNumber,
-  type PlaceholderLevel,
-  type PlaceholderStep,
-} from "../data/levels.ts";
-import { GAME_FONT_FAMILY, GridView } from "../grid-view.ts";
+import { e2eNumber } from "@fanplay/playables-kit/test-hooks";
+import { LEVELS, levelByNumber, tapsFor } from "../data/levels.ts";
+import { publishGameHooks } from "../debug-hooks.ts";
+import { GlassView } from "../glass-view.ts";
+import { HudView } from "../hud.ts";
 import { stringsFor, type Strings } from "../i18n.ts";
-import { kit, type Language, type SaveData } from "../kit.ts";
-import { pixelRatio } from "../viewport.ts";
+import { emptySave, kit, type Language, type SaveData } from "../kit.ts";
+import { geometryFor } from "../layout.ts";
+import { PanelView } from "../panel.ts";
+import {
+  bestPoursFor,
+  firstUnclearedIndex,
+  holdsTarget,
+  levelsClearedIn,
+  pourInto,
+  recordClear,
+  startAmounts,
+} from "../rules.ts";
 
 export interface PlayData {
   save: SaveData;
   language: Language;
 }
 
+type Phase = "menu" | "playing" | "cleared" | "won";
+
+function copySave(save: SaveData): SaveData {
+  return { ...save, bestPours: [...save.bestPours] };
+}
+
 /**
- * Minimal placeholder gameplay: tap the glowing cell, then the next glowing cell, following each
- * level's stored `solution` in `../data/levels.ts`. It exists so the template passes the shared
- * playthrough contract out of the box; the Builder replaces this scene and the placeholder levels
- * with the real game from `BRIEF.md`, keeping the playthrough hook registration pattern.
+ * Pour puzzle: tap a glass to pick it up, then tap another to pour until the source runs dry or
+ * the destination fills. Any glass holding exactly the target clears the level; there is no loss.
  */
 export class PlayScene extends Phaser.Scene {
-  private save!: SaveData;
-  private language!: Language;
+  private save: SaveData = emptySave();
+  private language: Language = "en";
   private strings!: Strings;
-  private level: PlaceholderLevel = levelByNumber(1);
-  private stepIndex = 0;
-  private won = false;
-  private titleText!: Phaser.GameObjects.Text;
-  private levelText!: Phaser.GameObjects.Text;
-  private instructionText!: Phaser.GameObjects.Text;
-  private winText!: Phaser.GameObjects.Text;
-  private grid!: GridView;
-  private nextZone!: Phaser.GameObjects.Zone;
-  private nextBox!: Phaser.GameObjects.Rectangle;
-  private nextText!: Phaser.GameObjects.Text;
-  private nextCenter: ScreenPoint = { x: 0, y: 0 };
+  private phase: Phase = "menu";
+  private levelIndex = 0;
+  private amounts: number[] = [];
+  private pours = 0;
+  private selected = -1;
+  private glassView!: GlassView;
+  private hud!: HudView;
+  private panel!: PanelView;
 
   constructor() {
     super("play");
   }
 
   init(data: PlayData): void {
-    this.save = { ...data.save };
+    this.save = copySave(data.save);
     this.language = data.language;
     this.strings = stringsFor(data.language);
-    this.level = levelByNumber(1);
-    this.stepIndex = 0;
-    this.won = false;
+    this.levelIndex = this.startIndex();
+    this.amounts = startAmounts(this.level);
+    this.pours = 0;
+    this.selected = -1;
+    this.phase = "menu";
   }
 
   create(): void {
-    this.titleText = this.makeText(this.strings.title, "#f4f6ff", "700");
-    this.levelText = this.makeText("", "#f4f6ff", "700");
-    this.instructionText = this.makeText(this.strings.instruction, "#a9b0d6");
-    this.winText = this.makeText("", "#ffd66b", "700").setVisible(false);
-    this.grid = new GridView(this, (index) => {
-      this.onCellTap(index);
-    });
-    this.grid.rebuild(this.level.cols * this.level.rows);
-
-    this.nextBox = this.add.rectangle(0, 0, 10, 10, 0xffc83d).setOrigin(0.5).setVisible(false);
-    this.nextText = this.makeText(this.strings.nextLevel, "#141830", "700").setVisible(false);
-    this.nextZone = this.add.zone(0, 0, 10, 10).setOrigin(0.5);
-    this.nextZone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
-      this.onNextTap();
-    });
-    this.hideNextButton();
-
-    this.scale.on(Phaser.Scale.Events.RESIZE, this.layout);
+    this.glassView = new GlassView(this, (amount, cap) => this.strings.amount(amount, cap));
+    this.hud = new HudView(this, this.strings);
+    this.panel = new PanelView(this, this.strings);
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.relayout);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.scale.off(Phaser.Scale.Events.RESIZE, this.layout);
+      this.input.off(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown);
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.relayout);
     });
-    this.layout();
-    this.renderLevel();
+
+    const start = e2eNumber("startLevel", 0);
+    if (start >= 1 && start <= LEVELS.length) this.startLevel(start - 1);
+    else this.showMenu();
 
     this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
       kit.lifecycle.gameReady();
     });
     this.publishHooks();
-    this.registerPlaythrough();
   }
 
-  private makeText(text: string, color: string, weight?: string): Phaser.GameObjects.Text {
-    return this.add
-      .text(0, 0, text, {
-        fontFamily: GAME_FONT_FAMILY,
-        ...(weight ? { fontStyle: weight } : {}),
-        color,
-        align: "center",
-      })
-      .setOrigin(0.5);
+  private get level() {
+    return levelByNumber(this.levelIndex + 1);
   }
 
-  private readonly layout = (): void => {
+  private startIndex(): number {
+    const start = e2eNumber("startLevel", 0);
+    if (start >= 1 && start <= LEVELS.length) return start - 1;
+    return firstUnclearedIndex(this.save);
+  }
+
+  private readonly relayout = (): void => {
     const { width, height } = this.scale;
-    const unit = Math.min(width, height);
-    const wrapWidth = width * 0.86;
-    this.titleText
-      .setPosition(width / 2, height * 0.07)
-      .setFontSize(`${String(Math.round(unit * 0.055))}px`)
-      .setWordWrapWidth(wrapWidth);
-    this.levelText
-      .setPosition(width / 2, height * 0.145)
-      .setFontSize(`${String(Math.round(unit * 0.045))}px`)
-      .setWordWrapWidth(wrapWidth);
-    this.instructionText
-      .setPosition(width / 2, height * 0.205)
-      .setFontSize(`${String(Math.round(unit * 0.042))}px`)
-      .setWordWrapWidth(wrapWidth);
-    this.winText
-      .setPosition(width / 2, height * 0.79)
-      .setFontSize(`${String(Math.round(unit * 0.052))}px`)
-      .setWordWrapWidth(wrapWidth);
-    this.grid.layout(width, height, this.level.cols, this.level.rows);
-
-    const nextWidth = Math.min(width * 0.66, unit * 0.78);
-    const nextHeight = Math.max(unit * 0.11, height * 0.07);
-    const nextY = height * 0.9;
-    this.nextBox.setPosition(width / 2, nextY).setSize(nextWidth, nextHeight);
-    this.nextText
-      .setPosition(width / 2, nextY)
-      .setFontSize(`${String(Math.round(unit * 0.045))}px`)
-      .setWordWrapWidth(nextWidth * 0.9);
-    this.nextZone.setPosition(width / 2, nextY).setSize(nextWidth, nextHeight);
-    this.nextCenter = { x: width / 2, y: nextY };
+    const geometry = geometryFor(width, height, this.phase === "playing" && this.levelIndex === 0);
+    this.glassView.layout(this.level, geometry);
+    this.hud.layout(geometry);
+    this.panel.layout(geometry);
+    this.sync();
   };
 
-  private renderLevel(): void {
-    this.stepIndex = 0;
-    this.won = false;
-    this.levelText.setText(`${this.strings.level} ${String(this.level.id)}`);
-    this.instructionText.setText(this.strings.instruction).setVisible(true);
-    this.winText.setVisible(false);
-    this.hideNextButton();
-    this.grid.setInteractive(true);
-    this.highlightCurrent();
+  private sync(): void {
+    const playing = this.phase === "playing";
+    this.glassView.render(this.amounts, this.selected);
+    this.glassView.setVisible(playing || this.phase === "cleared");
+    this.hud.setVisible(playing);
+    if (playing) {
+      this.hud.update(
+        this.level,
+        this.pours,
+        bestPoursFor(this.save, this.level.id),
+        this.levelIndex === 0,
+      );
+    }
   }
 
-  private highlightCurrent(): void {
-    this.grid.highlight(this.level.solution[this.stepIndex]?.cell);
+  private resetRound(): void {
+    this.amounts = startAmounts(this.level);
+    this.pours = 0;
+    this.selected = -1;
   }
 
-  private onCellTap(index: number): void {
-    if (this.won) return;
-    if (this.level.solution[this.stepIndex]?.cell !== index) return;
-    this.stepIndex += 1;
-    if (this.stepIndex >= this.level.solution.length) {
-      this.winLevel();
+  private showMenu(): void {
+    this.phase = "menu";
+    this.levelIndex = firstUnclearedIndex(this.save);
+    this.resetRound();
+    this.panel.showMenu(levelsClearedIn(this.save));
+    this.relayout();
+  }
+
+  private startLevel(index: number): void {
+    this.levelIndex = Math.min(Math.max(index, 0), LEVELS.length - 1);
+    this.resetRound();
+    this.phase = "playing";
+    this.panel.hide();
+    this.relayout();
+  }
+
+  private restart(): void {
+    if (this.phase !== "playing") return;
+    this.resetRound();
+    this.sync();
+  }
+
+  private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
+    if (kit.pause.paused) return;
+    if (this.panel.visible) {
+      if (this.panel.hitButton(pointer.x, pointer.y)) {
+        this.onPanelButton();
+        return;
+      }
+      if (this.phase === "menu") {
+        const index = this.glassView.indexAt(pointer.x, pointer.y);
+        if (index >= 0) {
+          this.startLevel(this.levelIndex);
+          this.handleGlass(index);
+        }
+      }
       return;
     }
-    this.highlightCurrent();
-  }
-
-  private winLevel(): void {
-    this.won = true;
-    const isLast = this.level.id >= LEVELS.length;
-    this.grid.markWon();
-    this.instructionText.setVisible(false);
-    this.winText.setText(isLast ? this.strings.allClear : this.strings.won).setVisible(true);
-    if (!isLast) this.showNextButton();
-  }
-
-  private showNextButton(): void {
-    this.nextBox.setVisible(true);
-    this.nextText.setVisible(true);
-    this.nextZone.setInteractive({ useHandCursor: true });
-  }
-
-  private hideNextButton(): void {
-    this.nextBox.setVisible(false);
-    this.nextText.setVisible(false);
-    this.nextZone.disableInteractive();
-  }
-
-  private onNextTap(): void {
-    if (!this.won || this.level.id >= LEVELS.length) return;
-    this.level = levelByNumber(this.level.id + 1);
-    if (this.grid.size !== this.level.cols * this.level.rows) {
-      this.grid.rebuild(this.level.cols * this.level.rows);
+    if (this.phase !== "playing") return;
+    if (this.hud.restartHit(pointer.x, pointer.y)) {
+      this.restart();
+      return;
     }
-    this.layout();
-    this.renderLevel();
+    const index = this.glassView.indexAt(pointer.x, pointer.y);
+    if (index >= 0) this.handleGlass(index);
+  };
+
+  private handleGlass(index: number): void {
+    if (this.phase !== "playing") return;
+
+    if (this.selected === -1) {
+      if ((this.amounts[index] ?? 0) > 0) {
+        this.selected = index;
+        this.sync();
+      }
+      return;
+    }
+    if (this.selected === index) {
+      this.selected = -1;
+      this.sync();
+      return;
+    }
+
+    const source = this.selected;
+    this.selected = -1;
+    const result = pourInto(this.amounts, this.level.caps, source, index);
+    if (!result.moved) {
+      this.glassView.shake(index);
+      this.sync();
+      return;
+    }
+    this.amounts = result.amounts;
+    this.pours += 1;
+    this.sync();
+    if (holdsTarget(this.amounts, this.level.target)) this.clearLevel();
   }
 
-  /** Layout lookup only: CSS-pixel center of a grid cell in the current layout. */
-  private pointForCell(cellIndex: number): ScreenPoint {
-    const ratio = pixelRatio();
-    const center = this.grid.centerOf(cellIndex);
-    return { x: center.x / ratio, y: center.y / ratio };
+  private clearLevel(): void {
+    this.phase = "cleared";
+    const reached = this.amounts.findIndex((amount) => amount === this.level.target);
+    const result = recordClear(this.save, this.levelIndex, this.pours);
+    if (result.improved) {
+      this.save = result.save;
+      kit.save.save(this.save).catch((error: unknown) => {
+        kit.health.logError();
+        console.error(error);
+      });
+    }
+    const best = bestPoursFor(this.save, this.level.id);
+    this.panel.showCleared(this.pours, best);
+    this.relayout();
+    if (reached >= 0) this.glassView.flash(reached);
   }
 
-  private registerPlaythrough(): void {
-    registerLevelPlaythrough<PlaceholderStep>({
-      levelCount: () => LEVELS.length,
-      currentLevel: () => this.level.id,
-      status: () => (this.won ? "won" : "playing"),
-      solution: (level) => levelByNumber(level).solution,
-      pointFor: (step) => this.pointForCell(step.cell),
-      nextLevelPoint: () => {
-        if (!this.won || this.level.id >= LEVELS.length) return null;
-        const ratio = pixelRatio();
-        return { x: this.nextCenter.x / ratio, y: this.nextCenter.y / ratio };
-      },
-    });
+  private advance(): void {
+    if (this.levelIndex + 1 < LEVELS.length) this.startLevel(this.levelIndex + 1);
+    else this.win();
+  }
+
+  private win(): void {
+    this.phase = "won";
+    this.levelIndex = 0;
+    this.resetRound();
+    this.panel.showWon(levelsClearedIn(this.save));
+    this.relayout();
+  }
+
+  private onPanelButton(): void {
+    if (this.phase === "menu") this.startLevel(firstUnclearedIndex(this.save));
+    else if (this.phase === "cleared") this.advance();
+    else if (this.phase === "won") this.startLevel(0);
   }
 
   private publishHooks(): void {
-    const phaser = this.game;
-    const sound = this.sound;
-    const language = this.language;
-    const game = (): { level: number; step: number; status: string } => ({
-      level: this.level.id,
-      step: this.stepIndex,
-      status: this.won ? "won" : "playing",
+    publishGameHooks({
+      game: this.game,
+      sound: this.sound,
+      language: this.language,
+      phase: () => this.phase,
+      level: () => this.level.id,
+      pours: () => this.pours,
+      target: () => this.level.target,
+      amounts: () => this.amounts,
+      caps: () => this.level.caps,
+      selected: () => this.selected,
+      levelsCleared: () => levelsClearedIn(this.save),
+      bestPours: (levelId) => bestPoursFor(this.save, levelId),
+      bestScore: () => this.save.bestScore,
+      glasses: () => this.level.caps.map((_, index) => this.glassView.boxOf(index)),
+      restartPoint: () => this.hud.restartPoint(),
+      panelButton: () => (this.panel.visible ? this.panel.buttonPoint() : null),
+      resultText: () => this.panel.detailText(),
+      texts: () => [...this.hud.visibleTexts(), ...this.panel.visibleTexts()],
+      levelCount: () => LEVELS.length,
+      solution: (level) => tapsFor(levelByNumber(level)),
+      glassCenter: (index) => this.glassView.centerOf(index),
+      readSave: () => copySave(this.save),
+      writeSample: async () => {
+        const next: SaveData = { levelsCleared: 1, bestScore: 1, bestPours: [1, 0, 0] };
+        this.save = next;
+        await kit.save.save(next);
+        return copySave(next);
+      },
     });
-    publishDebugState<SaveData>(
-      {
-        get frame() {
-          return phaser.loop.frame;
-        },
-        get paused() {
-          return phaser.isPaused;
-        },
-        get muted() {
-          return sound.mute;
-        },
-        language,
-        get game() {
-          return game();
-        },
-      },
-      {
-        game: this.game,
-        save: {
-          read: () => ({ ...this.save }),
-          writeSample: async () => {
-            const next: SaveData = { sessions: this.save.sessions + 1 };
-            this.save = next;
-            await kit.save.save(next);
-            return { ...next };
-          },
-        },
-      },
-    );
   }
 }

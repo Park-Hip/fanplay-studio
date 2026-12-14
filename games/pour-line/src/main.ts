@@ -5,7 +5,7 @@ import { BootScene } from "./scenes/boot-scene.ts";
 import { PlayScene } from "./scenes/play-scene.ts";
 import { fitToViewport, physicalViewport, pixelRatio } from "./viewport.ts";
 
-const SHELL_BACKGROUND = 0x0f1226;
+const SHELL_BACKGROUND = 0x1b2540;
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

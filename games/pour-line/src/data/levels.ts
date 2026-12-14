@@ -1,31 +1,66 @@
 /**
- * Placeholder levels so the template itself passes the playthrough contract.
- * This is placeholder gameplay, not a real game: the Builder replaces these levels, their
- * solutions, and the scene that renders them with the game described in `BRIEF.md`.
- * Every level keeps its stored `solution` here; the playthrough contract taps the real UI
- * following these steps and never computes a solution at runtime.
+ * Fixed campaign: three pour puzzles, each harder. `solution` is the stored sequence of pours a
+ * player can use to clear the level; the game never computes it at runtime.
  */
-export interface PlaceholderStep {
-  /** Row-major index of the grid cell a player taps for this step. */
-  readonly cell: number;
+export interface PourStep {
+  /** Glass the player taps first (source). */
+  readonly source: number;
+  /** Glass the player taps second (destination). */
+  readonly target: number;
 }
 
-export interface PlaceholderLevel {
+export interface Level {
   readonly id: number;
-  readonly cols: number;
-  readonly rows: number;
-  /** Cells to tap, in order. The glowing cell is the next one in this list. */
-  readonly solution: readonly PlaceholderStep[];
+  readonly caps: readonly number[];
+  readonly amounts: readonly number[];
+  readonly target: number;
+  readonly solution: readonly PourStep[];
 }
 
-export const LEVELS: readonly PlaceholderLevel[] = [
-  { id: 1, cols: 2, rows: 2, solution: [{ cell: 1 }] },
-  { id: 2, cols: 3, rows: 2, solution: [{ cell: 2 }, { cell: 5 }] },
-  { id: 3, cols: 3, rows: 2, solution: [{ cell: 0 }, { cell: 4 }, { cell: 3 }] },
+export const LEVELS: readonly Level[] = [
+  {
+    id: 1,
+    caps: [5, 3],
+    amounts: [5, 0],
+    target: 2,
+    solution: [{ source: 0, target: 1 }],
+  },
+  {
+    id: 2,
+    caps: [6, 4, 1],
+    amounts: [6, 0, 0],
+    target: 3,
+    solution: [
+      { source: 0, target: 1 },
+      { source: 1, target: 2 },
+    ],
+  },
+  {
+    id: 3,
+    caps: [8, 5, 3],
+    amounts: [8, 0, 0],
+    target: 4,
+    solution: [
+      { source: 0, target: 1 },
+      { source: 1, target: 2 },
+      { source: 2, target: 0 },
+      { source: 1, target: 2 },
+      { source: 0, target: 1 },
+      { source: 1, target: 2 },
+    ],
+  },
 ];
 
-export function levelByNumber(number: number): PlaceholderLevel {
-  const level = LEVELS.find((candidate) => candidate.id === number);
-  if (!level) throw new Error(`No placeholder level ${String(number)}`);
+export const TOTAL_LEVELS = LEVELS.length;
+
+export function levelByNumber(number: number): Level {
+  const index = Math.min(Math.max(Math.round(number), 1), LEVELS.length) - 1;
+  const level = LEVELS[index];
+  if (!level) throw new Error(`No level ${String(number)}`);
   return level;
+}
+
+/** Flattens the stored pours into the tap order the playthrough contract follows. */
+export function tapsFor(level: Level): readonly number[] {
+  return level.solution.flatMap((step) => [step.source, step.target]);
 }
