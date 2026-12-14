@@ -86,6 +86,22 @@ export function parseClaudeResult(collected: CollectResult): AgentCallResult {
   };
 }
 
+/**
+ * Paths from `git status --porcelain=v1 -z`: each entry is `XY path`, NUL-terminated, and a
+ * rename or copy is followed by one more entry holding its old path, which is skipped.
+ */
+export function parsePorcelainZ(stdout: string): string[] {
+  const entries = stdout.split("\0");
+  const paths: string[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] ?? "";
+    if (entry.length < 4) continue;
+    paths.push(entry.slice(3));
+    if (/[RC]/.test(entry.slice(0, 2))) i++;
+  }
+  return paths;
+}
+
 async function readJson(file: string): Promise<unknown> {
   if (!existsSync(file)) return undefined;
   try {
@@ -207,13 +223,13 @@ export class RealIdeaRunExecutor implements IdeaRunExecutor {
   }
 
   async changedPaths(): Promise<string[]> {
-    const status = await this.run(["git", "status", "--porcelain", "--untracked-files=all"]);
-    return status
-      .split(/\r?\n/)
-      .map((line) => line.slice(3).trim())
-      .map((raw) => (raw.includes(" -> ") ? (raw.split(" -> ").pop() ?? raw) : raw))
-      .map((raw) => raw.replace(/^"|"$/g, ""))
-      .filter((p) => p.length > 0);
+    // Raw output: trimming would eat the leading space of a " M path" status column.
+    const { code, stdout, stderr } = await this.collect(
+      ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+      { cwd: this.cwd, env: process.env },
+    );
+    if (code !== 0) throw new Error(`git status failed: ${stderr.trim()}`);
+    return parsePorcelainZ(stdout);
   }
 
   async restorePaths(paths: string[]): Promise<void> {
