@@ -70,7 +70,7 @@ function isStatus(value: unknown): value is IdeaRunResult["status"] {
 }
 function isStage(value: unknown): value is IdeaRunResult["stage"] {
   return isOneOf(
-    ["plan", "scaffold", "build", "verify", "critique", "deliver", "publish", "done"],
+    ["preflight", "plan", "scaffold", "build", "verify", "critique", "deliver", "publish", "done"],
     value,
   );
 }

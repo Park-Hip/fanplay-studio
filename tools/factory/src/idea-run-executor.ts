@@ -8,7 +8,13 @@ import {
   type CollectResult,
   type RunCollectFn,
 } from "./blueprint-executor.ts";
-import type { IdeaRunExecutor, IdeaVerifyOutcome } from "./idea-run.ts";
+import {
+  readReviewerTokenFacts,
+  reviewerTokenProblem,
+  runPreflight,
+  type PreflightCheck,
+} from "./idea-preflight.ts";
+import { FAILED_SUBTYPES, type IdeaRunExecutor, type IdeaVerifyOutcome } from "./idea-run.ts";
 import type { AgentRole } from "./idea-run-types.ts";
 import { publishPreview } from "./preview.ts";
 import { readVerifyReport } from "./verify.ts";
@@ -86,6 +92,30 @@ export function parseClaudeResult(collected: CollectResult): AgentCallResult {
   };
 }
 
+/**
+ * Paths from `git status --porcelain=v1 -z`: each entry is `XY path`, NUL-terminated, and a
+ * rename or copy is followed by one more entry holding its old path, which is skipped.
+ */
+export function parsePorcelainZ(stdout: string): string[] {
+  const entries = stdout.split("\0");
+  const paths: string[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] ?? "";
+    if (entry.length < 4) continue;
+    paths.push(entry.slice(3));
+    if (/[RC]/.test(entry.slice(0, 2))) i++;
+  }
+  return paths;
+}
+
+const PING = "Reply with the single word ok. Do not use any tool.";
+const PING_TIMEOUT_MS = 3 * 60_000;
+
+function agentProblem(agent: AgentCallResult): string | undefined {
+  if (agent.exitCode === 0 && !FAILED_SUBTYPES.has(agent.subtype ?? "")) return undefined;
+  return `test call failed (exit ${agent.exitCode}${agent.subtype ? `, ${agent.subtype}` : ""})`;
+}
+
 async function readJson(file: string): Promise<unknown> {
   if (!existsSync(file)) return undefined;
   try {
@@ -133,6 +163,100 @@ export class RealIdeaRunExecutor implements IdeaRunExecutor {
     return token
       ? `https://x-access-token:${token}@github.com/${this.blueprint.ownerRepo()}.git`
       : "origin";
+  }
+
+  private pagesBaseUrl(): string {
+    const [owner = "", repo = ""] = this.blueprint.ownerRepo().split("/");
+    return (this.pagesUrl ?? `https://${owner.toLowerCase()}.github.io/${repo}`).replace(
+      /\/+$/,
+      "",
+    );
+  }
+
+  /**
+   * Proves each credential with a real, side-effect-free call. On Actions every credential is
+   * required; on a workstation the App and Reviewer tokens may be absent and are then skipped.
+   */
+  preflight(): Promise<string[]> {
+    const onActions = process.env.GITHUB_ACTIONS === "true";
+    const checks: PreflightCheck[] = [
+      {
+        name: "Planner and Critic (Claude Code)",
+        run: async () =>
+          agentProblem(
+            parseClaudeResult(
+              await this.collect(
+                [
+                  "claude",
+                  "-p",
+                  "--model",
+                  CLAUDE_MODELS.planner,
+                  "--output-format",
+                  "json",
+                  "--max-turns",
+                  "1",
+                ],
+                { cwd: this.runDir, env: claudeEnv(), input: PING, timeoutMs: PING_TIMEOUT_MS },
+              ),
+            ),
+          ),
+      },
+      {
+        name: "Builder (Command Code)",
+        run: async () =>
+          agentProblem(
+            await this.blueprint.runAgent({
+              prompt: PING,
+              maxTurns: 1,
+              timeoutMs: PING_TIMEOUT_MS,
+            }),
+          ),
+      },
+      {
+        name: "App token",
+        run: async () => {
+          if (onActions && !(await this.blueprint.appToken())) {
+            return "APP_CLIENT_ID or APP_PRIVATE_KEY is missing";
+          }
+          // A dry run still asks the server for push access and creates nothing.
+          const probe = await this.collect(
+            [
+              "git",
+              "push",
+              "--dry-run",
+              await this.tokenRemote(),
+              "HEAD:refs/heads/factory-preflight-probe",
+            ],
+            { cwd: this.cwd, env: process.env },
+          );
+          if (probe.code === 0) return undefined;
+          const detail = probe.stderr
+            .replace(/x-access-token:[^@\s]+@/g, "")
+            .trim()
+            .split(/\r?\n/)
+            .pop();
+          return `cannot push to the repo (${detail ?? `exit ${probe.code}`})`;
+        },
+      },
+      {
+        name: "Reviewer token",
+        run: async () => {
+          const token = process.env.REVIEWER_GH_TOKEN;
+          if (!token) return onActions ? "REVIEWER_GH_TOKEN is missing" : undefined;
+          const facts = await readReviewerTokenFacts(token, this.blueprint.ownerRepo());
+          return typeof facts === "string" ? facts : reviewerTokenProblem(facts);
+        },
+      },
+      {
+        name: "Playtest site",
+        run: async () => {
+          const url = `${this.pagesBaseUrl()}/`;
+          const response = await fetch(url, { method: "HEAD" });
+          return response.ok ? undefined : `${url} answered HTTP ${response.status}`;
+        },
+      },
+    ];
+    return runPreflight(checks);
   }
 
   async runAgent(
@@ -207,13 +331,13 @@ export class RealIdeaRunExecutor implements IdeaRunExecutor {
   }
 
   async changedPaths(): Promise<string[]> {
-    const status = await this.run(["git", "status", "--porcelain", "--untracked-files=all"]);
-    return status
-      .split(/\r?\n/)
-      .map((line) => line.slice(3).trim())
-      .map((raw) => (raw.includes(" -> ") ? (raw.split(" -> ").pop() ?? raw) : raw))
-      .map((raw) => raw.replace(/^"|"$/g, ""))
-      .filter((p) => p.length > 0);
+    // Raw output: trimming would eat the leading space of a " M path" status column.
+    const { code, stdout, stderr } = await this.collect(
+      ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+      { cwd: this.cwd, env: process.env },
+    );
+    if (code !== 0) throw new Error(`git status failed: ${stderr.trim()}`);
+    return parsePorcelainZ(stdout);
   }
 
   async restorePaths(paths: string[]): Promise<void> {
@@ -270,11 +394,7 @@ export class RealIdeaRunExecutor implements IdeaRunExecutor {
 
   /** Publishes the verified build to `gh-pages/<slug>/`, keeping every other game there. */
   async publishPlaytest(slug: string): Promise<string> {
-    const [owner = "", repo = ""] = this.blueprint.ownerRepo().split("/");
-    const baseUrl = (this.pagesUrl ?? `https://${owner.toLowerCase()}.github.io/${repo}`).replace(
-      /\/+$/,
-      "",
-    );
+    const baseUrl = this.pagesBaseUrl();
     const site = path.join(this.runDir, "pages");
     await rm(site, { recursive: true, force: true });
     const remote = await this.tokenRemote();

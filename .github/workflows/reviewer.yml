@@ -28,6 +28,11 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+    outputs:
+      skip: ${{ steps.resolve.outputs.skip }}
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+      issue_number: ${{ steps.resolve.outputs.issue_number }}
+      verdict: ${{ steps.validate.outputs.verdict }}
     steps:
       - name: Resolve the PR for this run
         id: resolve
@@ -197,3 +202,46 @@ jobs:
             gh pr review "$PR_NUMBER" --repo "$REPO" --request-changes --body-file review-input/review-body.md
           fi
           echo "Posted $VERDICT review on PR #$PR_NUMBER at $HEAD_SHA."
+
+  # The approve lets auto-merge land the PR into game/<slug>. GitHub only honours
+  # "Closes #n" on the default branch, so this job closes the idea issue itself
+  # once the PR is merged. It holds the only issues:write token in this workflow.
+  close-issue:
+    name: Close the issue after merge
+    needs: review
+    if: ${{ needs.review.outputs.skip == 'false' && needs.review.outputs.verdict == 'approve' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Wait for the merge and close the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.review.outputs.pr_number }}
+          ISSUE_NUMBER: ${{ needs.review.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 40); do
+            state=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json state --jq .state)
+            case "$state" in
+              MERGED) break ;;
+              CLOSED) echo "PR #$PR_NUMBER was closed without merging; leaving issue #$ISSUE_NUMBER open."; exit 0 ;;
+            esac
+            sleep 15
+          done
+          if [ "$state" != "MERGED" ]; then
+            echo "PR #$PR_NUMBER is still $state after 10 minutes; leaving issue #$ISSUE_NUMBER open."
+            exit 0
+          fi
+          issue_state=$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json state --jq .state)
+          if [ "$issue_state" != "OPEN" ]; then
+            echo "Issue #$ISSUE_NUMBER is already $issue_state."
+            exit 0
+          fi
+          base=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json baseRefName --jq .baseRefName)
+          gh issue close "$ISSUE_NUMBER" --repo "$REPO" --reason completed \
+            --comment "PR #$PR_NUMBER đã được duyệt và gộp vào \`$base\`. Đóng issue này."
+          echo "Closed issue #$ISSUE_NUMBER after PR #$PR_NUMBER merged."
