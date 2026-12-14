@@ -55,10 +55,11 @@ jobs:
           permission-issues: write
           permission-pull-requests: write
 
-      - name: Check out main
+      # Labeled issues run main; a manual dispatch runs the chosen branch, so a factory fix can
+      # be tried on its PR branch before merge.
+      - name: Check out the factory
         uses: actions/checkout@v7
         with:
-          ref: main
           fetch-depth: 0
           persist-credentials: false
 

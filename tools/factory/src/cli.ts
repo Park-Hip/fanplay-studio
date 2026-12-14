@@ -53,7 +53,8 @@ async function main(): Promise<number> {
         throw new UsageError('Usage: pnpm factory new <slug> --title "<title>"');
       const dir = await createGame({ slug: target, title: values.title ?? "" });
       console.log(`Created ${path.relative(ROOT, dir)}. Installing dependencies…`);
-      const install = await runStep("install", "pnpm install", ROOT);
+      // A new workspace package always changes the lockfile; CI defaults pnpm to --frozen-lockfile.
+      const install = await runStep("install", "pnpm install --no-frozen-lockfile", ROOT);
       if (install.exitCode !== 0) return 3;
       // Generated files (BRIEF tables, the title in i18n.ts) must pass the same format check as CI.
       const relative = JSON.stringify(path.relative(ROOT, dir).split(path.sep).join("/"));
