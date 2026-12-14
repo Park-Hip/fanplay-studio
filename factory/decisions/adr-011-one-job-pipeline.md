@@ -16,4 +16,6 @@ Ta chọn cách này vì các giai đoạn của một lượt dùng chung thư 
 
 - Workflow Planner, Blueprint, Chain và việc chia sub-issue bị gỡ; Reviewer giữ vai approve PR của lượt.
 - Vai mới Critic chấm game sau khi verify PASS và gắn mỗi lỗi cho Planner hoặc Builder ([GLOSSARY](../GLOSSARY.md)).
+- Nhánh `game/<slug>` bắt đầu ở commit dựng khung chứ không ở `main`, để PR của lượt không mang `pnpm-lock.yaml` mà CODEOWNERS giao cho người.
+- Lượt mở đầu bằng preflight: lỗi token chỉ lộ ra ở bước cuối của lượt (PAT của Reviewer với PR #136), nên mọi token được thử thật trước khi gọi agent.
 - [ADR-001](adr-001-blueprint-github-actions.md) vẫn đúng: điều phối là code quanh agent chạy một lần trên GitHub Actions; ADR này đổi đơn vị từ một việc sang một lượt.

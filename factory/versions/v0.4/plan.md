@@ -1,6 +1,6 @@
 # Kế hoạch v0.4: lượt tự chạy trong một job
 
-Ngày: 2026-12-14. Trạng thái: đã duyệt ngày 2026-12-14 theo spec #133 và [lộ trình](../../roadmap.md); đang dựng; hạn 2026-12-16.
+Ngày: 2026-12-14. Trạng thái: đã duyệt ngày 2026-12-14 theo spec #133 và [lộ trình](../../roadmap.md); đã dựng xong, chờ lượt nghiệm thu; hạn 2026-12-16.
 
 ## Đọc nhanh
 
@@ -24,24 +24,29 @@ Hạn 2026-12-16 là hạn tối đa: việc chưa xong chuyển sang v0.5 và g
 
 ```
 issue `idea` -> 1 job GitHub Actions
+  Preflight thử thật từng token và dịch vụ lượt cần, không tạo gì; hỏng thì dừng trước mọi lần gọi agent
   Plan      Planner viết BRIEF và chọn slug; ý tưởng ngoài phạm vi thì dừng
-  Scaffold  pnpm factory new <slug>
+  Scaffold  pnpm factory new <slug>; commit dựng khung là gốc của nhánh game/<slug>
   Build     Builder làm game theo BRIEF, tự chạy verify --fast
   Verify    pnpm factory verify <slug> đầy đủ; hỏng thì lỗi về Builder
   Critique  Critic chấm BRIEF, ảnh ba khung và kết quả verify; gắn mỗi lỗi cho Planner hoặc Builder
   Repair    gửi lỗi về đúng vai, tối đa 2 vòng, mỗi vòng quay lại Verify và Critique
   Deliver   verify lại trên commit cuối; PR issue/<n>-<slug> vào game/<slug> với auto-merge;
             đăng bản chơi thử lên GitHub Pages; comment kết lượt vào issue ý tưởng
-PR -> CI check + policy -> Reviewer approve -> auto-merge
+PR -> CI check + policy -> Reviewer approve -> auto-merge -> Reviewer đóng issue ý tưởng
 ```
 
 Trạng thái của lượt nằm trong job và trong kết quả lượt dạng JSON tải lên làm artifact; GitHub chỉ giữ issue, PR và comment kết lượt.
+Nhánh `game/<slug>` được tạo ở commit dựng khung, nên PR của lượt chỉ chạm `games/<slug>/`.
+Nhờ vậy PR không mang `pnpm-lock.yaml`, file mà CODEOWNERS giao cho người, và Reviewer bot đủ quyền approve.
+GitHub chỉ hiểu `Closes #n` khi gộp vào nhánh mặc định, nên job `close-issue` trong workflow Reviewer đóng issue ý tưởng sau khi PR gộp.
 Người vận hành merge PR phát hành vào `main` khi thấy game đáng giữ, và lần merge này không tính là một lần chạm.
 
 ## Khi hỏng
 
 - Verify hỏng hoặc Critic yêu cầu sửa: lỗi về đúng vai, tối đa 2 vòng sửa.
 - Hết 2 vòng mà vẫn hỏng: lượt dừng và comment kết lượt nêu các lỗi còn lại.
+- Preflight thấy token hỏng hay thiếu quyền: lượt dừng trong vài giây, comment kết lượt nêu từng token hỏng.
 - Agent hết giờ, phiếu Critic sai hợp đồng hoặc một bước hạ tầng lỗi: lượt dừng như lỗi hạ tầng, không tính là lỗi game.
 - Trần mỗi lần gọi agent: 20 phút cho Planner, 60 phút cho Builder, 10 phút cho Critic; cả job tối đa 300 phút.
 
@@ -56,12 +61,13 @@ Người vận hành merge PR phát hành vào `main` khi thấy game đáng gi�
 | Code điều phối | Cả lượt                                              | Không dùng model                             |
 
 Planner, Critic và Reviewer dùng token thuê bao Claude của người vận hành; Builder dùng `COMMAND_CODE_API_KEY`.
+Reviewer đăng review bằng PAT classic của `parkhip-bot-junior` (`REVIEWER_GH_TOKEN`, scope `public_repo`): PAT fine-grained không ghi được vào repo mà chủ token chỉ là collaborator.
 Cổng cứng giữ nguyên: CI `check`, `policy`, ruleset và CODEOWNERS theo [AGENTS.md](../../../AGENTS.md).
 
 ## Cách làm trong vòng
 
 - Code điều phối mở rộng máy trạng thái `blueprint` hiện có và được kiểm bằng executor giả trước khi chạy thật.
-- Workflow lượt có nút chạy tay (`workflow_dispatch`); vì nút chỉ dùng được khi workflow đã nằm trên `main`, PR đầu tiên được nghiệm thu bằng một lượt thật ngay sau khi merge.
+- Workflow lượt có nút chạy tay (`workflow_dispatch`) chạy đúng nhánh được chọn, nên mỗi bản sửa factory được thử bằng một lượt thật trên nhánh PR trước khi merge.
 - `templates/game-shell/`, `packages/` và luật của `verify` chỉ được sửa khi một lỗi của lượt bắt buộc phải sửa ở đó.
 - Nghiên cứu GCA chạy song song như một spike có hạn giờ; kết quả dùng để chỉnh prompt của Planner và Critic.
 
@@ -76,19 +82,21 @@ Planner giữ mọi ý tưởng trong khung này:
 
 ## Tiến độ
 
-| Việc                                                                                           | Trạng thái |
-| ---------------------------------------------------------------------------------------------- | ---------- |
-| Planner viết BRIEF, đã chạy thật với #121 ở luồng cũ                                           | Xong       |
-| Test tự chơi qua màn 1 đến 3                                                                   | Xong       |
-| Máy trạng thái lượt với executor giả: Plan, Scaffold, Build, Verify, Critique, Repair, Deliver | Lên dốc    |
-| Prompt Critic và hợp đồng phiếu chấm                                                           | Lên dốc    |
-| Workflow lượt một job; gỡ Planner, Blueprint, Chain                                            | Chưa làm   |
-| Đăng bản chơi thử lên GitHub Pages và comment kết lượt                                         | Chưa làm   |
-| Bật GitHub Pages với nguồn là nhánh `gh-pages` (người vận hành)                                | Chưa làm   |
-| #121 tới bản chơi thử                                                                          | Chưa chạy  |
-| Một ý tưởng mới chạy hết mà không ai đụng tay                                                  | Chưa chạy  |
-| Cập nhật `factory.md`, `AGENTS.md`, `bots/`, `skills/` theo luồng mới                          | Chưa làm   |
-| `review.md`                                                                                    | Chưa làm   |
+| Việc                                                                           | Trạng thái |
+| ------------------------------------------------------------------------------ | ---------- |
+| Planner viết BRIEF, đã chạy thật với #121 ở luồng cũ                           | Xong       |
+| Test tự chơi qua màn 1 đến 3                                                   | Xong       |
+| Máy trạng thái lượt với executor giả (PR #134)                                 | Xong       |
+| Prompt Critic và hợp đồng phiếu chấm (PR #134)                                 | Xong       |
+| Workflow lượt một job; gỡ Planner, Blueprint, Chain (PR #134)                  | Xong       |
+| Đăng bản chơi thử lên GitHub Pages và comment kết lượt (PR #134)               | Xong       |
+| Bật GitHub Pages với nguồn là nhánh `gh-pages`                                 | Xong       |
+| #121 tới bản chơi thử: lượt thứ 3, PR #136 tự gộp sau khi sửa PAT của Reviewer | Xong       |
+| Sửa lỗi của ba lượt #121; tự đóng issue ý tưởng (PR #135)                      | Xong       |
+| Preflight; nhánh ngoài phạm vi chạy thật với issue thử #137 (PR #138)          | Xong       |
+| Một ý tưởng mới chạy hết mà không ai đụng tay                                  | Chưa chạy  |
+| Cập nhật `factory.md`, `AGENTS.md`, `bots/`, `skills/` theo luồng mới          | Chưa làm   |
+| `review.md`                                                                    | Chưa làm   |
 
 ## Vòng sau
 
