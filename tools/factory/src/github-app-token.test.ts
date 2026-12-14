@@ -42,7 +42,7 @@ describe("mintInstallationToken", () => {
         contents: "read",
         actions: "read",
         issues: "read",
-        "pull-requests": "read",
+        pull_requests: "read",
       },
       fetchFn: recordingFetch(calls),
       nowFn: () => 1_700_000_000_000,
@@ -59,7 +59,7 @@ describe("mintInstallationToken", () => {
         contents: "read",
         actions: "read",
         issues: "read",
-        "pull-requests": "read",
+        pull_requests: "read",
       },
     });
   });
@@ -88,7 +88,7 @@ describe("mintInstallationToken", () => {
       clientId: "Iv23test",
       privateKey: pem,
       ownerRepo: "Park-Hip/fanplay-studio",
-      permissions: { contents: "read", "pull-requests": "read", actions: "read" },
+      permissions: { contents: "read", pull_requests: "read", actions: "read" },
       fetchFn,
       nowFn: () => 1_700_000_000_000,
     });
@@ -102,7 +102,7 @@ describe("mintInstallationToken", () => {
     expect(body.repositories).toEqual(["fanplay-studio"]);
     expect(body.permissions?.actions).toBe("read");
     expect(body.permissions?.contents).toBe("read");
-    expect(body.permissions?.["pull-requests"]).toBe("read");
+    expect(body.permissions?.pull_requests).toBe("read");
   });
 
   it("passes the requested write permissions through unchanged", async () => {
@@ -120,6 +120,21 @@ describe("mintInstallationToken", () => {
       permissions?: Record<string, string>;
     };
     expect(body.permissions).toEqual({ contents: "write", issues: "write" });
+  });
+
+  it("rejects hyphenated permission names before any fetch", async () => {
+    const calls: RecordedFetch[] = [];
+    await expect(
+      mintInstallationToken({
+        clientId: "Iv23testclient",
+        privateKey: privatePem,
+        ownerRepo: "Park-Hip/fanplay-studio",
+        permissions: { "pull-requests": "write" },
+        fetchFn: recordingFetch(calls),
+        nowFn: () => 1_700_000_000_000,
+      }),
+    ).rejects.toThrow('GitHub App permission names use underscores, got "pull-requests"');
+    expect(calls).toHaveLength(0);
   });
 
   it("fails without credentials and never puts the key in the error", async () => {

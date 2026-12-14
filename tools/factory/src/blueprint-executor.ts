@@ -190,7 +190,7 @@ export class RealBlueprintExecutor implements BlueprintExecutor {
       clientId,
       privateKey: privateKeyRaw,
       ownerRepo: this.ownerRepo(),
-      permissions: { contents: "write", "pull-requests": "write" },
+      permissions: { contents: "write", pull_requests: "write" },
       fetchFn: this.fetchFn,
       nowFn: this.nowFn,
     });
