@@ -6,6 +6,10 @@ export const USAGE = `Fanplay game factory
   pnpm factory verify-status <slug|template> [--json]
                                               Inspect the current or most recent verify run and its full log path
   pnpm factory verify-stop <slug|template>     Cancel that target's run and wait for process cleanup
+  pnpm factory idea --issue <n> --idea-file <path> --run-dir <dir> [--json]
+                                               Run one lượt: Plan, Build, Verify, Critique, Repair, PR and playtest
+  pnpm factory idea-comment --result <file> --run-url <url>
+                                               Print the end-of-run comment of a lượt
   pnpm factory blueprint <slug> --issue <n> --summary "<change>" --prompt-file <path> [--max-turns <n>] [--phase <p>] [--sha <s>] [--json]
                                                Run the blueprint machine for one issue (agent, verify, PR)
   pnpm factory package <slug>                 Zip the verified build for the Developer Portal
