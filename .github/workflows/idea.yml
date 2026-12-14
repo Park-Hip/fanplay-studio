@@ -1,0 +1,133 @@
+# Idea: one labeled idea issue (or a manual dispatch) -> the factory runs the
+# whole lượt in this single job. Tooling runs from a checkout of main.
+name: Idea
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Idea issue number to run"
+        required: true
+
+concurrency:
+  group: idea-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  run:
+    name: Run lượt
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'idea' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - name: Resolve the idea issue number
+        id: issue
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NUMBER: ${{ github.event.issue.number }}
+          INPUT_NUMBER: ${{ inputs.issue_number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            number="$INPUT_NUMBER"
+          else
+            number="$EVENT_NUMBER"
+          fi
+          if ! printf '%s' "$number" | grep -Eq '^[0-9]+$' || [ "$number" -eq 0 ]; then
+            echo "::error::Idea issue number must be a positive integer (got '$number')." >&2
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Mint GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure git identity for the App bot
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm --filter @fanplay/playables-e2e exec playwright install --with-deps chromium
+
+      - name: Install agent CLIs
+        run: npm i -g command-code@latest @anthropic-ai/claude-code@latest
+
+      - name: Write the idea file
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          NUMBER: ${{ steps.issue.outputs.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/idea-run"
+          gh issue view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title,body | jq -r '"# \(.title)\n\n\(.body // "")"' > "$RUNNER_TEMP/idea-run/idea.md"
+
+      - name: Run the lượt
+        id: run
+        env:
+          # Read-only token for `gh repo view` while writing the PR body; agent calls get an
+          # allowlisted environment, so neither this nor the App key reaches a model.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          COMMAND_CODE_API_KEY: ${{ secrets.COMMAND_CODE_API_KEY }}
+          APP_CLIENT_ID: ${{ vars.APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          NUMBER: ${{ steps.issue.outputs.number }}
+          FANPLAY_PAGES_URL: https://park-hip.github.io/fanplay-studio
+        run: node tools/factory/src/cli.ts idea --issue "$NUMBER" --idea-file "$RUNNER_TEMP/idea-run/idea.md" --run-dir "$RUNNER_TEMP/idea-run" --json
+
+      - name: Keep run evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: idea-run
+          path: |
+            ${{ runner.temp }}/idea-run/
+            games/*/.factory/
+            games/*/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Post the end-of-run comment
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          NUMBER: ${{ steps.issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          node tools/factory/src/cli.ts idea-comment --result "$RUNNER_TEMP/idea-run/result.json" --run-url "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"

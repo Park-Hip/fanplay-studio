@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { runBlueprint } from "./blueprint.ts";
 import { RealBlueprintExecutor } from "./blueprint-executor.ts";
@@ -9,6 +9,9 @@ import { checkDocs, formatDocsReport } from "./docs-check.ts";
 import { exportMausbotLogs } from "./export-log.ts";
 import { checkGamePr } from "./game-pr.ts";
 import { formatGateEvalReport, runGateEval } from "./gate-eval.ts";
+import { formatIdeaComment, parseIdeaRunResult } from "./idea-comment.ts";
+import { runIdea } from "./idea-run.ts";
+import { RealIdeaRunExecutor } from "./idea-run-executor.ts";
 import { createGame } from "./new-game.ts";
 import { runNext } from "./next.ts";
 import { packageGame } from "./package-game.ts";
@@ -62,6 +65,63 @@ async function main(): Promise<number> {
       if (format.exitCode !== 0) return 1;
       console.log(
         `\nNext: fill in ${path.relative(ROOT, path.join(dir, "BRIEF.md"))}, then build the game.`,
+      );
+      return 0;
+    }
+    case "idea": {
+      const issue = Number(values.issue);
+      if (!values.issue || !Number.isInteger(issue) || issue <= 0) {
+        throw new UsageError("--issue must be a positive integer.");
+      }
+      const ideaFile = values["idea-file"];
+      const runDirArg = values["run-dir"];
+      if (!ideaFile || !runDirArg) {
+        throw new UsageError(
+          "Usage: pnpm factory idea --issue <n> --idea-file <path> --run-dir <dir> [--json]",
+        );
+      }
+      const runDir = path.resolve(runDirArg);
+      await mkdir(runDir, { recursive: true });
+      const prompt = (role: string) =>
+        readFile(new URL(`../prompts/${role}.md`, import.meta.url), "utf8");
+      const result = await runIdea(
+        new RealIdeaRunExecutor({
+          runDir,
+          ...(process.env.FANPLAY_PAGES_URL ? { pagesUrl: process.env.FANPLAY_PAGES_URL } : {}),
+        }),
+        {
+          issue,
+          idea: await readFile(path.resolve(ideaFile), "utf8"),
+          runDir,
+          prompts: {
+            planner: await prompt("planner"),
+            builder: await prompt("builder"),
+            critic: await prompt("critic"),
+          },
+        },
+      );
+      await writeFile(path.join(runDir, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
+      if (values.json === true) console.log(JSON.stringify(result, null, 2));
+      else
+        console.log(
+          `Idea #${issue}: ${result.status} at ${result.stage}${result.reason ? ` (${result.reason})` : ""}`,
+        );
+      return result.status === "failed" ? 1 : 0;
+    }
+    case "idea-comment": {
+      const resultFile = values.result;
+      const runUrl = values["run-url"];
+      if (!resultFile || !runUrl) {
+        throw new UsageError("Usage: pnpm factory idea-comment --result <file> --run-url <url>");
+      }
+      let raw: string | undefined;
+      try {
+        raw = await readFile(path.resolve(resultFile), "utf8");
+      } catch {
+        raw = undefined;
+      }
+      process.stdout.write(
+        formatIdeaComment(raw === undefined ? undefined : parseIdeaRunResult(raw), runUrl),
       );
       return 0;
     }

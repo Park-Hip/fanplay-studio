@@ -40,7 +40,7 @@ function quoteForCmd(arg: string): string {
   return /[\s"&|<>^]/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg;
 }
 
-function runCollect(argv: string[], options: CollectOptions): Promise<CollectResult> {
+export function runCollect(argv: string[], options: CollectOptions): Promise<CollectResult> {
   return new Promise((resolve, reject) => {
     const onWindows = process.platform === "win32";
     const [command, ...args] = argv;
@@ -175,11 +175,11 @@ export class RealBlueprintExecutor implements BlueprintExecutor {
     this.ownerRepoOverride = options.ownerRepo;
   }
 
-  private ownerRepo(): string {
+  ownerRepo(): string {
     return this.ownerRepoOverride ?? process.env.GITHUB_REPOSITORY ?? "Park-Hip/fanplay-studio";
   }
 
-  private async appToken(): Promise<string | undefined> {
+  async appToken(): Promise<string | undefined> {
     const clientId = process.env.APP_CLIENT_ID;
     const privateKeyRaw = process.env.APP_PRIVATE_KEY;
     if (!clientId || !privateKeyRaw) return undefined;
