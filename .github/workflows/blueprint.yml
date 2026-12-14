@@ -114,6 +114,9 @@ jobs:
         with:
           cache: true
           package_json_file: work/package.json
+          cache_dependency_path: |
+            work/pnpm-lock.yaml
+            factory-main/pnpm-lock.yaml
 
       - uses: actions/setup-node@v7
         with:
@@ -223,6 +226,9 @@ jobs:
         with:
           cache: true
           package_json_file: work/package.json
+          cache_dependency_path: |
+            work/pnpm-lock.yaml
+            factory-main/pnpm-lock.yaml
 
       - uses: actions/setup-node@v7
         with:
@@ -299,6 +305,9 @@ jobs:
         with:
           cache: true
           package_json_file: work/package.json
+          cache_dependency_path: |
+            work/pnpm-lock.yaml
+            factory-main/pnpm-lock.yaml
 
       - uses: actions/setup-node@v7
         with:
