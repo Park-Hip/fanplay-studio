@@ -1,12 +1,13 @@
 # Vòng R&D của factory
 
-Ngày: 2026-12-13. Trạng thái: v0.4 đã duyệt kế hoạch từ ý tưởng tới bản chơi thử, chưa dựng, hạn 2026-12-27; Q-001 (factory tự chạy) và ADR-001, ADR-008, ADR-010 đã chấp nhận, chưa đo trên factory.
+Ngày: 2026-12-14. Trạng thái: v0.4 dựng lượt một job theo lộ trình từ v0.4 tới v1.0, hạn 2026-12-16; Q-001 (factory tự chạy) mở; ADR-001, ADR-008, ADR-010 và ADR-011 đã chấp nhận, chưa đo trên factory.
 
 ## Đọc nhanh
 
 - Factory là dự án R&D: một đội bot làm game YouTube Playables, người duyệt và phát hành.
 - Câu hỏi lớn của nó là đội bot có làm ra game đạt chuẩn với ít công người, nhanh, ít lỗi lọt và chi phí rõ ràng hay không.
 - Mỗi phiên bản (v0.4...) là một vòng khoảng một tuần: hỏi, quyết, dựng và đo, rút ra, học.
+- [Lộ trình](roadmap.md) xếp các phiên bản từ v0.4 tới v1.0 và tầng kiến trúc mỗi phiên bản thêm vào.
 - Nghiên cứu chỉ mở theo một câu hỏi, khi thiếu một câu trả lời có thể đổi quyết định, và luôn có hạn giờ.
 - Đọc theo thứ tự: [factory hiện hành](factory.md), kế hoạch của vòng đang chạy, [câu hỏi](questions.md).
 
@@ -41,6 +42,7 @@ Chỉ khi cần biết vì sao mới mở [quyết định](decisions/README.md)
 | [archive/](archive/README.md)          | Giai đoạn trước vòng: kế hoạch, log, báo cáo và sự cố của v0.1 đến v0.3; đóng băng, là bằng chứng để link tới    |
 | [runbooks/](runbooks/mausbot-setup.md) | Cài và vận hành MausBot                                                                                          |
 | [GLOSSARY.md](GLOSSARY.md)             | Thuật ngữ của factory; tài liệu factory dùng đúng các từ này                                                     |
+| [roadmap.md](roadmap.md)               | Các phiên bản dự kiến từ v0.4 tới v1.0, mỗi phiên bản thêm gì và xong khi nào                                    |
 
 Code và cấu hình của factory nằm ngoài thư mục này: [`bots/`](../bots/README.md), [`skills/`](../skills/README.md), `tools/factory/` (CLI `pnpm factory`) và [`deploy/`](../deploy/vps/README.md).
 Luật chung cho agent nằm ở [`AGENTS.md`](../AGENTS.md).

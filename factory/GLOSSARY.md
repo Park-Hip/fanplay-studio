@@ -1,6 +1,6 @@
 # Factory Fanplay
 
-Ngày: 2026-12-13. Trạng thái: Thuật ngữ dùng trong tài liệu factory từ v0.4.
+Ngày: 2026-12-14. Trạng thái: thuật ngữ dùng trong tài liệu factory từ v0.4; thêm Critic và Giai đoạn theo ADR-011.
 
 Hệ thống biến một ý tưởng game của người vận hành thành bản chơi thử cho YouTube Playables mà người vận hành không phải điều phối.
 Thuật ngữ sản phẩm game nằm ở `docs/`, không ở đây.
@@ -16,16 +16,20 @@ Bot chat trên MausBot, là cửa vào và cửa ra duy nhất giữa người v
 _Tránh_: Chief, trợ lý
 
 **Planner**:
-Vai lập BRIEF và chia việc cho một lượt.
+Vai viết BRIEF cho một lượt và sửa BRIEF khi Critic gắn lỗi cho mình.
 _Tránh_: Chief, PM
 
 **Builder**:
-Vai làm một việc và mở PR cho việc đó.
+Vai làm game theo BRIEF trong một lượt và sửa lỗi verify hoặc lỗi Critic gắn cho mình.
 _Tránh_: dev, coder
 
 **Reviewer**:
-Vai duyệt PR của một việc thay người vận hành, dùng model khác họ với Builder.
+Vai approve PR của một lượt thay người vận hành, dùng model khác họ với Builder.
 _Tránh_: QA, người duyệt
+
+**Critic**:
+Vai chấm game trong lượt sau khi verify PASS, so game thật với BRIEF qua ảnh ba khung hình và gắn mỗi lỗi cho Planner hoặc Builder.
+_Tránh_: QA, judge
 
 ## Luồng
 
@@ -37,12 +41,16 @@ _Tránh_: đề bài, request
 Một lần factory chạy cho một ý tưởng từ BRIEF tới bản chơi thử, là lượt đầu hoặc một lượt trả lại.
 _Tránh_: run, vòng (vòng là phiên bản R&D của factory)
 
+**Giai đoạn**:
+Một bước của lượt do code điều phối gọi: Plan, Scaffold, Build, Verify, Critique, Repair, Deliver.
+_Tránh_: stage, phase
+
 **BRIEF**:
 Bản thiết kế một trang của một game do Planner viết, gồm các quyết định thiết kế và mọi giả định Planner đã tự chọn.
 _Tránh_: GDD, spec
 
 **Việc**:
-Một phần nhỏ của lượt, đủ để Builder làm trong một PR.
+Một phần nhỏ của lượt, đủ để Builder làm trong một PR; không còn dùng từ khi một lượt chạy trọn trong một job ([ADR-011](decisions/adr-011-one-job-pipeline.md)).
 _Tránh_: task, ticket
 
 **Bản chơi thử**:
