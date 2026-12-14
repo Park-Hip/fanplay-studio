@@ -98,6 +98,9 @@ jobs:
       - name: Run the lượt
         id: run
         env:
+          # Read-only token for `gh repo view` while writing the PR body; agent calls get an
+          # allowlisted environment, so neither this nor the App key reaches a model.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           COMMAND_CODE_API_KEY: ${{ secrets.COMMAND_CODE_API_KEY }}
           APP_CLIENT_ID: ${{ vars.APP_CLIENT_ID }}
