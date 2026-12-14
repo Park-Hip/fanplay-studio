@@ -55,6 +55,7 @@ class FakeExecutor implements IdeaRunExecutor {
   verifyResults: boolean[] = [true];
   taken: string[] = ["paper-kite"];
   publishError: Error | undefined;
+  preflightProblems: string[] = [];
   calls: { role: AgentRole; prompt: string }[] = [];
   pending: string[] = [];
   plan: unknown;
@@ -68,6 +69,9 @@ class FakeExecutor implements IdeaRunExecutor {
   pushed: string[] = [];
   prs: OpenPrRequest[] = [];
 
+  preflight() {
+    return Promise.resolve(this.preflightProblems);
+  }
   runAgent(role: AgentRole, request: { prompt: string }): Promise<AgentCallResult> {
     this.calls.push({ role, prompt: request.prompt });
     const step = this.steps[role].shift() ?? {};
@@ -230,6 +234,18 @@ describe("runIdea", () => {
     });
     expect(result.openFindings).toHaveLength(1);
     expect(fake.prs).toHaveLength(0);
+  });
+
+  it("stops before any agent call when the preflight finds a broken credential", async () => {
+    const fake = new FakeExecutor();
+    fake.preflightProblems = ["Reviewer token: REVIEWER_GH_TOKEN lacks the public_repo scope"];
+
+    const result = await runIdea(fake, INPUT);
+
+    expect(result).toMatchObject({ status: "failed", stage: "preflight", owner: "infra" });
+    expect(result.reason).toContain("public_repo");
+    expect(fake.calls).toEqual([]);
+    expect(fake.branches).toEqual([]);
   });
 
   it("stops as an infrastructure failure when an agent call times out", async () => {

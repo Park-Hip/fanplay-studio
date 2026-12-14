@@ -29,7 +29,7 @@ pnpm factory new <slug> --title "<Tên game>"                       # tạo game
 pnpm factory verify <slug|template> [--fast] [--spec <f>] [--timeout <s>] # --fast: 1 khung lúc sửa; mặc định: full 3 khung + monkey
 pnpm factory verify-status <slug|template> [--json]                # tiến độ và đường dẫn log verify
 pnpm factory verify-stop <slug|template>                           # hủy verify và chờ dọn cây tiến trình
-pnpm factory idea --issue <n> --idea-file <f> --run-dir <d> [--json]   # một lượt trọn: Plan, Build, Verify, Critique, sửa theo vai, PR, bản chơi thử (workflow `Idea`)
+pnpm factory idea --issue <n> --idea-file <f> --run-dir <d> [--json]   # một lượt trọn: Preflight, Plan, Build, Verify, Critique, sửa theo vai, PR, bản chơi thử (workflow `Idea`)
 pnpm factory blueprint <slug> --issue <n> --summary "<câu>" --prompt-file <f> [--max-turns <n>] [--json] # máy trạng thái blueprint một issue: agent, verify, PR
 pnpm factory pr-policy [--pr <n>]                                  # cổng chính sách PR game (CI job policy, từ code của main)
 pnpm factory pr-body <slug> --issue <n> --summary "<câu>" [--replaced-test "<cũ>=><mới>"] [--output <f> | --stdout]

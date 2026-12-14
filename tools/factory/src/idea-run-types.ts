@@ -3,7 +3,15 @@
 export type IdeaRunStatus = "passed" | "failed" | "out-of-scope";
 
 export type IdeaRunStage =
-  "plan" | "scaffold" | "build" | "verify" | "critique" | "deliver" | "publish" | "done";
+  | "preflight"
+  | "plan"
+  | "scaffold"
+  | "build"
+  | "verify"
+  | "critique"
+  | "deliver"
+  | "publish"
+  | "done";
 
 export type AgentRole = "planner" | "builder" | "critic";
 
