@@ -1,18 +1,10 @@
 import { createLocalHost, createPlayablesKit, findPlayablesSdk } from "@fanplay/playables-kit";
+import { emptySave, type SaveData } from "./rules.ts";
 
-/**
- * Everything the game persists. Replace with the schema described in `BRIEF.md`; bump
- * `SAVE_VERSION` and add `migrate` whenever a shipped schema changes.
- */
-export interface SaveData {
-  sessions: number;
-}
+export { emptySave };
+export type { SaveData };
 
 export const SAVE_VERSION = 1;
-
-export function emptySave(): SaveData {
-  return { sessions: 0 };
-}
 
 /** English is mandatory on Playables. The first entry is the fallback. */
 export const LANGUAGES = ["en", "vi"] as const;
@@ -27,6 +19,10 @@ function localHost() {
   return createLocalHost({ language });
 }
 
+/**
+ * Version 1 is the first shipped schema: `{ unlocked, best }`. The scene clamps whatever the
+ * store returns with `normalizeSave`, so a malformed payload cannot break the boot.
+ */
 export const kit = createPlayablesKit<SaveData, Language>({
   host: findPlayablesSdk() ?? localHost(),
   languages: LANGUAGES,
