@@ -3,7 +3,14 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ROOT = path.resolve(fileURLToPath(import.meta.url), "../../../..");
+/** Repo root the factory works on. FANPLAY_REPO_ROOT lets CI run main's tooling against another checkout. */
+export function resolveRepoRoot(env: NodeJS.ProcessEnv, moduleUrl: string): string {
+  const override = env.FANPLAY_REPO_ROOT?.trim();
+  if (override) return path.resolve(override);
+  return path.resolve(fileURLToPath(moduleUrl), "../../../..");
+}
+
+export const ROOT = resolveRepoRoot(process.env, import.meta.url);
 export const TEMPLATE_DIR = path.join(ROOT, "templates", "game-shell");
 export const GAMES_DIR = path.join(ROOT, "games");
 

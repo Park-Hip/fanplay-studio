@@ -1,4 +1,5 @@
 # Blueprint: one labeled issue -> agent build job -> pristine verify job -> PR job.
+# Tooling always runs from a checkout of main (factory-main); the game or issue branch in work/ is only the working tree.
 # The state machine lives in tools/factory (`pnpm factory blueprint`); this file is only
 # the thin trigger/setup shell around it. See factory/raw/blueprint-technical-decisions.md.
 name: Blueprint
@@ -30,6 +31,9 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'blueprint' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: work
     permissions:
       contents: read
       issues: read
@@ -42,6 +46,7 @@ jobs:
     steps:
       - name: Derive slug, branch and summary
         id: issue
+        working-directory: ${{ github.workspace }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
@@ -80,6 +85,14 @@ jobs:
           ref: ${{ format('game/{0}', steps.issue.outputs.slug) }}
           fetch-depth: 0
           persist-credentials: false
+          path: work
+
+      - name: Check out the factory tooling from main
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: factory-main
+          persist-credentials: false
 
       - name: Switch to the issue branch
         env:
@@ -100,12 +113,17 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           cache: true
+          package_json_file: work/package.json
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: work/.nvmrc
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Install the factory tooling from main
+        working-directory: factory-main
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browser
         run: pnpm --filter @fanplay/playables-e2e exec playwright install --with-deps chromium
@@ -153,9 +171,10 @@ jobs:
           SLUG: ${{ steps.issue.outputs.slug }}
           NUMBER: ${{ steps.issue.outputs.number }}
           SUMMARY: ${{ steps.issue.outputs.summary }}
+          FANPLAY_REPO_ROOT: ${{ github.workspace }}/work
         run: |
           set -euo pipefail
-          pnpm factory blueprint "$SLUG" --issue "$NUMBER" --summary "$SUMMARY" \
+          node "$GITHUB_WORKSPACE/factory-main/tools/factory/src/cli.ts" blueprint "$SLUG" --issue "$NUMBER" --summary "$SUMMARY" \
             --prompt-file "$RUNNER_TEMP/prompt.md" --phase build --json \
             | tee "$RUNNER_TEMP/blueprint-build.json"
           cp "$RUNNER_TEMP/prompt.md" ./blueprint-prompt.md
@@ -169,8 +188,8 @@ jobs:
         with:
           name: blueprint-build
           path: |
-            blueprint-prompt.md
-            blueprint-build.json
+            work/blueprint-prompt.md
+            work/blueprint-build.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -179,6 +198,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: work
     permissions:
       contents: read
     steps:
@@ -188,16 +210,29 @@ jobs:
           ref: ${{ needs.build.outputs.branch }}
           fetch-depth: 0
           persist-credentials: false
+          path: work
+
+      - name: Check out the factory tooling from main
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: factory-main
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
         with:
           cache: true
+          package_json_file: work/package.json
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: work/.nvmrc
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Install the factory tooling from main
+        working-directory: factory-main
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browser
         run: pnpm --filter @fanplay/playables-e2e exec playwright install --with-deps chromium
@@ -207,9 +242,10 @@ jobs:
           SLUG: ${{ needs.build.outputs.slug }}
           NUMBER: ${{ needs.build.outputs.number }}
           SHA: ${{ needs.build.outputs.sha }}
+          FANPLAY_REPO_ROOT: ${{ github.workspace }}/work
         run: |
           set -euo pipefail
-          pnpm factory blueprint "$SLUG" --issue "$NUMBER" --sha "$SHA" --phase verify --json \
+          node "$GITHUB_WORKSPACE/factory-main/tools/factory/src/cli.ts" blueprint "$SLUG" --issue "$NUMBER" --sha "$SHA" --phase verify --json \
             | tee "$RUNNER_TEMP/blueprint-verify.json"
           mkdir -p "games/$SLUG/.factory"
           cp "$RUNNER_TEMP/blueprint-verify.json" "games/$SLUG/.factory/blueprint-verify.json"
@@ -220,18 +256,21 @@ jobs:
         with:
           name: verify-evidence
           path: |
-            games/${{ needs.build.outputs.slug }}/.factory/
-            games/${{ needs.build.outputs.slug }}/dist/
-            games/${{ needs.build.outputs.slug }}/test-results/
-            games/${{ needs.build.outputs.slug }}/playwright-report/
+            work/games/${{ needs.build.outputs.slug }}/.factory/
+            work/games/${{ needs.build.outputs.slug }}/dist/
+            work/games/${{ needs.build.outputs.slug }}/test-results/
+            work/games/${{ needs.build.outputs.slug }}/playwright-report/
           if-no-files-found: warn
           retention-days: 7
 
   open-pr:
     name: Open PR
-    needs: verify
+    needs: [build, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: work
     permissions:
       contents: read
     steps:
@@ -241,22 +280,35 @@ jobs:
           ref: ${{ needs.build.outputs.branch }}
           fetch-depth: 0
           persist-credentials: false
+          path: work
+
+      - name: Check out the factory tooling from main
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: factory-main
+          persist-credentials: false
 
       - name: Restore verify evidence
         uses: actions/download-artifact@v7
         with:
           name: verify-evidence
-          path: games/${{ needs.build.outputs.slug }}
+          path: work/games/${{ needs.build.outputs.slug }}
 
       - uses: pnpm/action-setup@v6
         with:
           cache: true
+          package_json_file: work/package.json
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: work/.nvmrc
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Install the factory tooling from main
+        working-directory: factory-main
+        run: pnpm install --frozen-lockfile
 
       - name: Run blueprint open-pr phase
         env:
@@ -266,9 +318,10 @@ jobs:
           NUMBER: ${{ needs.build.outputs.number }}
           SUMMARY: ${{ needs.build.outputs.summary }}
           SHA: ${{ needs.build.outputs.sha }}
+          FANPLAY_REPO_ROOT: ${{ github.workspace }}/work
         run: |
           set -euo pipefail
-          pnpm factory blueprint "$SLUG" --issue "$NUMBER" --summary "$SUMMARY" \
+          node "$GITHUB_WORKSPACE/factory-main/tools/factory/src/cli.ts" blueprint "$SLUG" --issue "$NUMBER" --summary "$SUMMARY" \
             --sha "$SHA" --phase open-pr --json \
             | tee "$RUNNER_TEMP/blueprint-open-pr.json"
           cp "$RUNNER_TEMP/blueprint-open-pr.json" ./blueprint-open-pr.json
@@ -278,6 +331,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: blueprint-open-pr
-          path: blueprint-open-pr.json
+          path: work/blueprint-open-pr.json
           if-no-files-found: warn
           retention-days: 7
