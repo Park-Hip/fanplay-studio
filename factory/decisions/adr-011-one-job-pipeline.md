@@ -1,6 +1,6 @@
 # ADR-011: Một lượt chạy trọn trong một job theo pipeline kiểu GCA, sửa lỗi theo vai
 
-Ngày: 2026-12-14. Trạng thái: đã chấp nhận ngày 2026-12-14; người vận hành duyệt qua spec #133 và [lộ trình](../roadmap.md), chưa đo.
+Ngày: 2026-12-14. Trạng thái: đã chấp nhận ngày 2026-12-14; người vận hành duyệt qua spec #133 và [lộ trình](../roadmap.md); đo ngày 2026-12-14: lượt nghiệm thu #139 chạy từ issue tới issue đóng trong 33 phút mà không ai đụng tay ([tổng kết v0.4](../versions/v0.4/review.md)).
 
 Lượt chạy thử của ý tưởng #121 gặp 6 lỗi hạ tầng, tất cả ở khớp nối khi một lượt bị chia thành nhiều việc, mỗi việc một PR, và các job nối nhau bằng nhãn và auto-merge.
 Ta cho một lượt chạy trọn trong một job GitHub Actions theo pipeline của Tencent Game-Creation-Agents: code giữ trạng thái, gọi lần lượt Planner, dựng khung, Builder, verify và Critic, gửi từng lỗi về đúng vai chịu trách nhiệm tối đa 2 vòng, và chỉ mở một PR cho cả lượt.

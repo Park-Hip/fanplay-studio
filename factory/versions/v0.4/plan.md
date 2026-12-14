@@ -1,6 +1,6 @@
 # Kế hoạch v0.4: lượt tự chạy trong một job
 
-Ngày: 2026-12-14. Trạng thái: đã duyệt ngày 2026-12-14 theo spec #133 và [lộ trình](../../roadmap.md); đã dựng xong, chờ lượt nghiệm thu; hạn 2026-12-16.
+Ngày: 2026-12-14. Trạng thái: đã duyệt ngày 2026-12-14 theo spec #133 và [lộ trình](../../roadmap.md); xong ngày 2026-12-14, xem [tổng kết](review.md).
 
 ## Đọc nhanh
 
@@ -82,21 +82,21 @@ Planner giữ mọi ý tưởng trong khung này:
 
 ## Tiến độ
 
-| Việc                                                                           | Trạng thái |
-| ------------------------------------------------------------------------------ | ---------- |
-| Planner viết BRIEF, đã chạy thật với #121 ở luồng cũ                           | Xong       |
-| Test tự chơi qua màn 1 đến 3                                                   | Xong       |
-| Máy trạng thái lượt với executor giả (PR #134)                                 | Xong       |
-| Prompt Critic và hợp đồng phiếu chấm (PR #134)                                 | Xong       |
-| Workflow lượt một job; gỡ Planner, Blueprint, Chain (PR #134)                  | Xong       |
-| Đăng bản chơi thử lên GitHub Pages và comment kết lượt (PR #134)               | Xong       |
-| Bật GitHub Pages với nguồn là nhánh `gh-pages`                                 | Xong       |
-| #121 tới bản chơi thử: lượt thứ 3, PR #136 tự gộp sau khi sửa PAT của Reviewer | Xong       |
-| Sửa lỗi của ba lượt #121; tự đóng issue ý tưởng (PR #135)                      | Xong       |
-| Preflight; nhánh ngoài phạm vi chạy thật với issue thử #137 (PR #138)          | Xong       |
-| Một ý tưởng mới chạy hết mà không ai đụng tay                                  | Chưa chạy  |
-| Cập nhật `factory.md`, `AGENTS.md`, `bots/`, `skills/` theo luồng mới          | Chưa làm   |
-| `review.md`                                                                    | Chưa làm   |
+| Việc                                                                           | Trạng thái           |
+| ------------------------------------------------------------------------------ | -------------------- |
+| Planner viết BRIEF, đã chạy thật với #121 ở luồng cũ                           | Xong                 |
+| Test tự chơi qua màn 1 đến 3                                                   | Xong                 |
+| Máy trạng thái lượt với executor giả (PR #134)                                 | Xong                 |
+| Prompt Critic và hợp đồng phiếu chấm (PR #134)                                 | Xong                 |
+| Workflow lượt một job; gỡ Planner, Blueprint, Chain (PR #134)                  | Xong                 |
+| Đăng bản chơi thử lên GitHub Pages và comment kết lượt (PR #134)               | Xong                 |
+| Bật GitHub Pages với nguồn là nhánh `gh-pages`                                 | Xong                 |
+| #121 tới bản chơi thử: lượt thứ 3, PR #136 tự gộp sau khi sửa PAT của Reviewer | Xong                 |
+| Sửa lỗi của ba lượt #121; tự đóng issue ý tưởng (PR #135)                      | Xong                 |
+| Preflight; nhánh ngoài phạm vi chạy thật với issue thử #137 (PR #138)          | Xong                 |
+| Một ý tưởng mới chạy hết mà không ai đụng tay: #139, PR #140                   | Xong                 |
+| Cập nhật `factory.md`, `AGENTS.md`, `bots/`, `skills/` theo luồng mới          | Chuyển sang vòng sau |
+| [`review.md`](review.md)                                                       | Xong                 |
 
 ## Vòng sau
 
