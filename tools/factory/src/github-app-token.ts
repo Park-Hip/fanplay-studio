@@ -54,6 +54,11 @@ function required(value: string, envName: string): string {
 export async function mintInstallationToken(
   options: MintInstallationTokenOptions,
 ): Promise<MintedAppToken> {
+  for (const key of Object.keys(options.permissions)) {
+    if (key.includes("-")) {
+      throw new Error(`GitHub App permission names use underscores, got "${key}"`);
+    }
+  }
   const clientId = required(options.clientId, "APP_CLIENT_ID");
   const privateKey = required(options.privateKey, "APP_PRIVATE_KEY");
   const ownerRepo = required(options.ownerRepo, "GITHUB_REPOSITORY");

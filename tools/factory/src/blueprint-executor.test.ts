@@ -151,7 +151,7 @@ describe("RealBlueprintExecutor with a fake collect", () => {
     expect(fetchCalls[1]?.method).toBe("POST");
     expect(JSON.parse(fetchCalls[1]?.body ?? "{}") as Record<string, unknown>).toMatchObject({
       repositories: ["fanplay-studio"],
-      permissions: { contents: "write", "pull-requests": "write" },
+      permissions: { contents: "write", pull_requests: "write" },
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.argv).toEqual([
