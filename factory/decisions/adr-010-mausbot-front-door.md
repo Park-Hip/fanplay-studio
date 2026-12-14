@@ -1,6 +1,6 @@
 # ADR-010: MausBot chỉ là cửa giao tiếp, mọi trạng thái nằm ở GitHub
 
-Ngày: 2026-12-13. Trạng thái: đã chấp nhận ngày 2026-12-13; người vận hành chốt qua lượt grill cùng ngày, chưa chạy thật.
+Ngày: 2026-12-13. Trạng thái: đã chấp nhận ngày 2026-12-13; ngày 2026-12-14 người vận hành dời phần dựng Chief of Staff sang v0.5 để v0.4 chỉ làm luồng tự chạy ([kế hoạch v0.4](../versions/v0.4/plan.md)).
 
 Người vận hành muốn mọi giao tiếp với factory diễn ra trong chat MausBot, trong khi ở v0.1 đến v0.3 việc giữ trạng thái và giao việc qua chat là nguồn chờ đợi chính ([ADR-001](adr-001-blueprint-github-actions.md)).
 Ta cho MausBot đúng một bot là Chief of Staff làm cửa vào và cửa ra: nó đổi lời người vận hành thành issue và comment trên GitHub, đọc GitHub để trả lời, và nhận sự kiện qua webhook của repo để báo vào chat, còn Planner, Builder và Reviewer đều chạy trên GitHub Actions.

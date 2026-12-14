@@ -11,9 +11,9 @@ Ngày: 2026-12-13. Trạng thái: chỉ còn Q-001 (factory tự chạy) ở v0.
 
 ## Danh mục
 
-| Mã                      | Câu hỏi                                                                                                    | Phiên bản | Trạng thái | Trả lời hiện tại                                       | Bước tiếp theo                             |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- | --------- | ---------- | ------------------------------------------------------ | ------------------------------------------ |
-| Q-001 (factory tự chạy) | Factory có đưa được một ý tưởng từ chat MausBot tới bản chơi thử mà người vận hành chỉ chạm hai lần không? | v0.4      | Mở         | [Chưa chạy lượt nào](answers.md#q-001-factory-tự-chạy) | Đọc [kế hoạch v0.4](versions/v0.4/plan.md) |
+| Mã                      | Câu hỏi                                                                                                         | Phiên bản | Trạng thái | Trả lời hiện tại                                       | Bước tiếp theo                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- | --------- | ---------- | ------------------------------------------------------ | ------------------------------------------ |
+| Q-001 (factory tự chạy) | Factory có đưa được một ý tưởng từ issue trên GitHub tới bản chơi thử mà người vận hành chỉ chạm hai lần không? | v0.4      | Mở         | [Chưa chạy lượt nào](answers.md#q-001-factory-tự-chạy) | Đọc [kế hoạch v0.4](versions/v0.4/plan.md) |
 
 Mỗi dòng có dạng `| Q-NNN (tên ngắn) | <câu hỏi>? | vX.Y hoặc Chưa xếp | <trạng thái> | [<câu trả lời trong một câu>](answers.md#<tiêu-đề>) | <một việc> |`.
 Trạng thái và cách đánh mã nằm ở [README của vòng](README.md#mã-và-trạng-thái-câu-hỏi).
