@@ -22,6 +22,8 @@ export interface IdeaVerifyOutcome extends VerifyOutcome {
 
 /** Every side effect of one lượt, injectable so tests can fake all of it. */
 export interface IdeaRunExecutor {
+  /** One line per credential or service the lượt will need but cannot use now; empty when ready. */
+  preflight(): Promise<string[]>;
   runAgent(
     role: AgentRole,
     request: { prompt: string; timeoutMs: number; maxTurns: number },
@@ -67,7 +69,7 @@ const LIMITS: Record<AgentRole, { timeoutMs: number; maxTurns: number }> = {
 };
 
 /** Result subtypes of the agent CLIs that mean the call did not finish its work. */
-const FAILED_SUBTYPES = new Set([
+export const FAILED_SUBTYPES: ReadonlySet<string> = new Set([
   "error",
   "max_turns",
   "timeout",
@@ -187,7 +189,7 @@ export async function runIdea(
   const maxRepairRounds = input.maxRepairRounds ?? 2;
   const result: IdeaRunResult = {
     status: "failed",
-    stage: "plan",
+    stage: "preflight",
     issue: input.issue,
     repairRounds: 0,
     verifyAttempts: 0,
@@ -238,7 +240,13 @@ export async function runIdea(
   };
 
   try {
+    const problems = await executor.preflight();
+    if (problems.length > 0) {
+      throw new Stop("preflight", "infra", `preflight failed: ${problems.join("; ")}`);
+    }
+
     // Plan
+    result.stage = "plan";
     const taken = await executor.takenSlugs();
     await call(
       "planner",
