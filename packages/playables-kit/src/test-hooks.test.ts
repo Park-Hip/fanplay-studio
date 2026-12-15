@@ -57,7 +57,6 @@ describe("test-hooks", () => {
       levelCount: () => 3,
       currentLevel: () => 1,
       status: () => "playing",
-      solution: () => [{ cell: 1 }],
       pointFor: () => ({ x: 10, y: 20 }),
       nextLevelPoint: () => null,
     });
@@ -72,7 +71,6 @@ describe("test-hooks", () => {
       levelCount: () => 3,
       currentLevel: () => level,
       status: () => status,
-      solution: (requested) => (requested === 2 ? [{ cell: 2 }, { cell: 5 }] : [{ cell: 1 }]),
       pointFor: (step) => ({ x: step.cell * 10, y: 20 }),
       nextLevelPoint: () => (status === "won" ? { x: 300, y: 400 } : null),
     });
@@ -80,7 +78,6 @@ describe("test-hooks", () => {
     expect(globalThis.__fanplayPlaythrough?.levelCount()).toBe(3);
     expect(globalThis.__fanplayPlaythrough?.currentLevel()).toBe(1);
     expect(globalThis.__fanplayPlaythrough?.status()).toBe("playing");
-    expect(globalThis.__fanplayPlaythrough?.solution(2)).toEqual([{ cell: 2 }, { cell: 5 }]);
     expect(globalThis.__fanplayPlaythrough?.pointFor({ cell: 4 })).toEqual({ x: 40, y: 20 });
     expect(globalThis.__fanplayPlaythrough?.nextLevelPoint()).toBeNull();
 
@@ -94,7 +91,6 @@ describe("test-hooks", () => {
       levelCount: () => 3,
       currentLevel: () => level,
       status: () => status,
-      solution: () => [],
       pointFor: () => ({ x: 0, y: 0 }),
       nextLevelPoint: () => ({ x: 300, y: 400 }),
     });

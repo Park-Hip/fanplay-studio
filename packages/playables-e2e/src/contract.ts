@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 import { defineMonkeyTest, type MonkeyTestOptions } from "./monkey.ts";
 
-export interface PlayablesContractOptions {
+interface PlayablesContractOptions {
   /** Additional locales to verify alongside mandatory `"en"` and `"vi"`. */
   extraLocales?: readonly { readonly input: string; readonly expected: string }[] | undefined;
   /** Seeded monkey test options, or `false` to omit monkey registration. */
@@ -13,7 +13,7 @@ const callTypes = async (calls: Promise<{ type: string }[]>) => (await calls).ma
 /**
  * Shared YouTube Playables platform contract suite.
  *
- * Every factory game runs this suite via a thin locked wrapper (`e2e/contract.spec.ts`) across all
+ * Every game runs this suite via a thin locked wrapper (`e2e/contract.spec.ts`) across all
  * three Playables viewports (`phone-portrait`, `desktop-landscape`, `square`). It checks only
  * platform-level requirements and never assumes game-specific fields like `bestScore` or
  * `roundSeconds`.

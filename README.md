@@ -1,18 +1,22 @@
 # Fanplay Studio
 
-Game factory làm game YouTube Playables "may đo" cho creator, vận hành bởi một đội bot AI và được con người duyệt.
+Dự án R&D: một pipeline agent nhận một ý tưởng và trả về một game YouTube Playables chơi thử được, cùng bằng chứng game đúng thiết kế.
+Repo không xây sản phẩm thương mại cho creator; xem [bối cảnh](docs/product.md).
+Kiến trúc pipeline học từ [Tencent Game-Creation-Agents](https://github.com/Tencent/Game-Creation-Agents).
 
-- **Sản phẩm:** đề xuất, mục tiêu, lộ trình ở [`docs/`](docs/README.md).
-- **Đội bot:** charter ở [`bots/`](bots/README.md), quy trình ở [`skills/`](skills/README.md), luật chung ở [`AGENTS.md`](AGENTS.md).
-- **Cài MausBot:** [`factory/runbooks/mausbot-setup.md`](factory/runbooks/mausbot-setup.md).
+- **Pipeline:** cách một lượt chạy, vai trò agent, gate và bằng chứng ở [`docs/pipeline.md`](docs/pipeline.md).
+- **Lộ trình:** việc còn thiếu và thứ tự làm ở [`docs/roadmap.md`](docs/roadmap.md).
+- **Checklist Playables:** yêu cầu chứng nhận và nơi repo kiểm từng mục ở [`docs/playables-checklist.md`](docs/playables-checklist.md).
+- **Bối cảnh sản phẩm:** đề xuất gợi ra bài toán và phần repo nhận ở [`docs/product.md`](docs/product.md).
+- **Luật cho agent:** [`AGENTS.md`](AGENTS.md).
 
 ## Bắt đầu
 
-Cần Node.js 24+ và pnpm 10 (`corepack enable`).
+Cần Node.js 24+ và pnpm 10 (`corepack enable`), cùng [OpenCode](https://opencode.ai) (`npm i -g @opencode/cli`, biến `OPENROUTER_API_KEY`) cho design và implement, [Claude Code](https://claude.com/claude-code) đã đăng nhập cho critic.
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium
+pnpm --filter @fanplay/playables-e2e exec playwright install chromium
 pnpm check            # format, lint, typecheck, unit test, build, readiness, e2e
 pnpm dev              # chạy game mẫu ở http://localhost:5173 (thêm ?lang=vi để xem tiếng Việt)
 ```
@@ -20,21 +24,25 @@ pnpm dev              # chạy game mẫu ở http://localhost:5173 (thêm ?lang
 ## Làm một game
 
 ```sh
-pnpm factory new cho-dem-rush --title "Chợ Đêm Rush"   # tạo games/cho-dem-rush từ template
-# điền games/cho-dem-rush/BRIEF.md, viết game
-pnpm factory verify cho-dem-rush                        # PASS / FAIL / BLOCKED, kèm báo cáo và ảnh
-pnpm factory package cho-dem-rush                       # ZIP để nộp Developer Portal
+echo "# Chuyển Đèn
+
+Bàn 4x4, chạm để xoay ô dây dẫn, nối nguồn sáng tới bóng đèn trong số lượt cho phép." > idea.md
+pnpm fanplay run --idea-file idea.md --out result.json   # 30-90 phút; xem tiến độ ở games/<slug>/.playtest/audit.jsonl
+pnpm --filter @fanplay/game-<slug> dev                    # chơi thử
 ```
+
+Trên GitHub: mở issue, gắn nhãn `idea`; workflow `Idea` chạy lượt, mở PR vào `main`, đăng bản chơi thử và comment kết quả.
 
 ## Cấu trúc
 
-| Thư mục                    | Nội dung                                                                                     |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| `packages/playables-kit`   | Lớp bọc YouTube Playables SDK: vòng đời, lưu game có version, âm thanh, ngôn ngữ, test-hooks |
-| `packages/playables-e2e`   | Fake SDK, Playwright fixtures, cấu hình và bộ Playables contract E2E dùng chung              |
-| `packages/readiness-check` | CLI `playables-check`: kiểm bản build theo yêu cầu chứng nhận Playables                      |
-| `templates/game-shell`     | Vỏ tối giản Phaser 4 + TypeScript + Vite, kèm wrapper contract mỏng                          |
-| `games/`                   | Các game do factory làm, mỗi game một thư mục                                                |
-| `tools/factory`            | CLI `pnpm factory`                                                                           |
-| `bots/`, `skills/`         | Charter và quy trình cho đội bot                                                             |
-| `docs/`                    | Tài liệu sản phẩm, kỹ thuật, vận hành                                                        |
+| Thư mục                    | Nội dung                                                                    |
+| -------------------------- | --------------------------------------------------------------------------- |
+| `packages/pipeline`        | Bộ điều phối lượt: máy trạng thái, gate, verify, critic, giao kết quả       |
+| `.opencode/agents`         | design-agent, implement-agent (OpenCode) và quyền của từng agent            |
+| `.claude/agents`           | critic-agent (Claude Code)                                                  |
+| `packages/playables-kit`   | Lớp bọc YouTube Playables SDK: vòng đời, lưu có version, âm thanh, ngôn ngữ |
+| `packages/playables-e2e`   | Fake SDK, Playwright fixtures, contract nền tảng, playthrough, monkey test  |
+| `packages/readiness-check` | CLI `playables-check`: kiểm bản build theo yêu cầu chứng nhận Playables     |
+| `templates/game`           | Template Phaser 4 + TypeScript + Vite mọi game bắt đầu từ đó                |
+| `games/`                   | Game do pipeline làm ra, mỗi game một thư mục                               |
+| `docs/`                    | Pipeline, roadmap, checklist, bối cảnh                                      |

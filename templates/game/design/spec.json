@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "title": { "en": "Game Shell", "vi": "Game Shell" },
+  "summary": "Vỏ mẫu: chạm ô đang sáng theo thứ tự để qua màn.",
+  "levels": [
+    { "id": 1, "cols": 2, "rows": 2, "solution": [{ "cell": 1 }] },
+    { "id": 2, "cols": 3, "rows": 2, "solution": [{ "cell": 2 }, { "cell": 5 }] },
+    { "id": 3, "cols": 3, "rows": 2, "solution": [{ "cell": 0 }, { "cell": 4 }, { "cell": 3 }] }
+  ],
+  "objectives": [
+    {
+      "id": "AC1",
+      "action": "Chạm vào ô đang sáng",
+      "expected": "Ô sáng chuyển sang ô kế tiếp trong lời giải; chạm ô khác không đổi gì",
+      "verify": "test"
+    },
+    {
+      "id": "AC2",
+      "action": "Chơi lần lượt lời giải của màn 1 đến 3",
+      "expected": "Mỗi màn chuyển sang trạng thái thắng và nút Màn tiếp theo đưa tới màn sau",
+      "verify": "playthrough"
+    },
+    {
+      "id": "AC3",
+      "action": "Thắng một màn",
+      "expected": "Dòng chữ thắng và nút Màn tiếp theo hiện rõ, không che lưới ô, ở cả ba khung hình",
+      "verify": "visual"
+    }
+  ]
+}

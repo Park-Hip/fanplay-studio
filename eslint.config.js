@@ -3,10 +3,8 @@ import prettier from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-/** Game code: every game made by the factory, and the template they start from. */
+/** Game code: every game the pipeline makes, and the template they start from. */
 const GAME_SOURCES = ["games/*/src/**/*.ts", "templates/*/src/**/*.ts"];
-/** Static game data (levels, questions, config tables): exempt from the 250-line cap (ADR-009). */
-const GAME_DATA_SOURCES = ["games/*/src/data/**/*.ts", "templates/*/src/data/**/*.ts"];
 const TEST_HOOK_SOURCES = ["packages/playables-kit/src/test-hooks.ts"];
 const E2E_SOURCES = [
   "games/*/e2e/**/*.ts",
@@ -187,7 +185,7 @@ const gameRules = {
         {
           group: [
             "@fanplay/readiness-check",
-            "@fanplay/factory",
+            "@fanplay/pipeline",
             "@fanplay/playables-e2e",
             "@playwright/*",
             "vitest",
@@ -208,7 +206,6 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/playwright-report/**",
       "**/test-results/**",
-      "**/.factory/**",
       "**/*.d.ts",
     ],
   },
@@ -232,13 +229,6 @@ export default tseslint.config(
     files: GAME_SOURCES,
     languageOptions: { globals: globals.browser },
     rules: gameRules,
-  },
-  {
-    // Static game data (levels, questions, config tables) may exceed 250 lines (ADR-009); all other game rules stay active.
-    files: GAME_DATA_SOURCES,
-    rules: {
-      "max-lines": "off",
-    },
   },
   {
     // Shared test-hooks module in playables-kit ships in game bundles: enforce game browser rules

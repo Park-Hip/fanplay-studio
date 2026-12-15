@@ -2,19 +2,19 @@ import { test, type DragOptions, type DragPoint, type GameOptions } from "./fixt
 
 export const MONKEY_SEED_ENV = "FANPLAY_MONKEY_SEED";
 export const DEFAULT_MONKEY_SEED = 0x5eed_0067;
-export const DEFAULT_MONKEY_STEPS = 24;
-export const MONKEY_TEST_TITLE =
+const DEFAULT_MONKEY_STEPS = 24;
+const MONKEY_TEST_TITLE =
   "survives deterministic seeded monkey input without errors or invariant violations (@monkey)";
 
-export type MonkeyActionKind = "tap" | "drag" | "pause-resume" | "resize";
-export type MonkeyFailureKind = "page-error" | "console-error" | "invariant";
+type MonkeyActionKind = "tap" | "drag" | "pause-resume" | "resize";
+type MonkeyFailureKind = "page-error" | "console-error" | "invariant";
 
 export interface MonkeyViewport {
   width: number;
   height: number;
 }
 
-export interface MonkeyPageSurface {
+interface MonkeyPageSurface {
   viewportSize(): MonkeyViewport | null;
   setViewportSize(size: MonkeyViewport): Promise<void>;
 }
@@ -33,7 +33,7 @@ export interface MonkeyTarget {
   sdk(action: "pause" | "resume"): Promise<void>;
 }
 
-export interface MonkeyPrng {
+interface MonkeyPrng {
   readonly seed: number;
   /** Uniform float in `[0, 1)`. */
   next(): number;
@@ -43,7 +43,7 @@ export interface MonkeyPrng {
   range(min: number, max: number): number;
 }
 
-export interface MonkeySessionOptions {
+interface MonkeySessionOptions {
   /** Deterministic seed override; defaults to `FANPLAY_MONKEY_SEED` or `DEFAULT_MONKEY_SEED`. */
   seed?: number | string | undefined;
   /** Number of pseudo-random actions to execute (default: `24`). */
@@ -62,7 +62,7 @@ export interface MonkeyTestOptions extends MonkeySessionOptions {
   title?: string | undefined;
 }
 
-export interface MonkeyRunSummary {
+interface MonkeyRunSummary {
   readonly seed: number;
   readonly steps: number;
   readonly actions: readonly string[];

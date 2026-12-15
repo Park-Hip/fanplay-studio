@@ -1,16 +1,21 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import type { ScreenPoint } from "@fanplay/playables-kit/test-hooks";
 import { expect, test, type GameDriver } from "./fixtures.ts";
 
-export interface PlaythroughContractOptions {
+interface PlaythroughContractOptions {
   /** Number of initial levels the contract must clear (default: `3`). */
   levels?: number | undefined;
+  /** The design-owned spec holding each level's stored solution (default: `design/spec.json`). */
+  specPath?: string | undefined;
 }
+
+const DEFAULT_SPEC_PATH = "design/spec.json";
 
 export const DEFAULT_PLAYTHROUGH_LEVELS = 3;
 
-type HookMethod =
-  "levelCount" | "currentLevel" | "status" | "solution" | "pointFor" | "nextLevelPoint";
+type HookMethod = "levelCount" | "currentLevel" | "status" | "pointFor" | "nextLevelPoint";
 
 /** Resolves the number of levels to clear, rejecting non-positive or non-integer values. */
 export function resolvePlaythroughLevels(options: PlaythroughContractOptions = {}): number {
@@ -77,8 +82,6 @@ async function callHook(
             return hook.currentLevel();
           case "status":
             return hook.status();
-          case "solution":
-            return hook.solution(value as number);
           case "pointFor":
             return hook.pointFor(value);
           case "nextLevelPoint":
@@ -115,14 +118,34 @@ async function hookStatus(page: Page, context: string): Promise<string> {
   return raw;
 }
 
-async function hookSteps(page: Page, level: number, context: string): Promise<readonly unknown[]> {
-  const raw = await callHook(page, "solution", context, level);
-  if (!Array.isArray(raw)) {
-    throw new Error(
-      `${context}: solution(${String(level)}) must return an array of steps, got ${describeValue(raw)}`,
-    );
+/**
+ * Reads the stored solution of every level from the design-owned spec. The game never supplies
+ * its own solution, so a game cannot pass the playthrough by agreeing with itself.
+ */
+export function readSpecSolutions(file: string): readonly (readonly unknown[])[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8"));
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Playthrough cannot read the design spec ${file}: ${message}`, {
+      cause: error,
+    });
   }
-  return raw as unknown[];
+  const levels = typeof raw === "object" && raw !== null && "levels" in raw ? raw.levels : null;
+  if (!Array.isArray(levels)) {
+    throw new Error(`Playthrough: ${file} has no "levels" array`);
+  }
+  return levels.map((level: unknown, index) => {
+    const solution =
+      typeof level === "object" && level !== null && "solution" in level ? level.solution : null;
+    if (!Array.isArray(solution) || solution.length === 0) {
+      throw new Error(
+        `Playthrough: level ${String(index + 1)} in ${file} needs a non-empty "solution" array`,
+      );
+    }
+    return solution as unknown[];
+  });
 }
 
 async function hookPoint(
@@ -189,7 +212,7 @@ async function expectLevelWon(game: GameDriver, level: number): Promise<void> {
         return (await hookStatus(game.page, `${context} status()`)) === "won";
       },
       {
-        message: `${context}: status() should be "won" after playing solution(${String(level)}) through the real UI`,
+        message: `${context}: status() should be "won" after playing the stored solution of level ${String(level)} through the real UI`,
       },
     )
     .toBe(true);
@@ -216,12 +239,13 @@ async function expectCurrentLevel(
  * Shared turn-based playthrough contract (`@fanplay/playables-e2e`).
  *
  * Runs in every viewport project via the locked `e2e/playthrough.spec.ts` wrapper. For each of
- * the first `levels` levels it reads the stored solution from the game's playthrough hook, taps
- * the real UI at `pointFor(step)` (touch on touch projects, mouse otherwise), and checks the
- * observed state. It never calls the game's rule functions to decide success.
+ * the first `levels` levels it reads the stored solution from the design-owned spec, taps the
+ * real UI at `pointFor(step)` (touch on touch projects, mouse otherwise), and checks the observed
+ * state. It never calls the game's rule functions to decide success.
  */
 export function definePlaythroughContract(options: PlaythroughContractOptions = {}): void {
   const levels = resolvePlaythroughLevels(options);
+  const specFile = path.resolve(options.specPath ?? DEFAULT_SPEC_PATH);
   test(
     `clears levels 1-${String(levels)} by tapping the real UI (@playthrough)`,
     { tag: "@playthrough" },
@@ -229,6 +253,12 @@ export function definePlaythroughContract(options: PlaythroughContractOptions = 
       testInfo.annotations.push({ type: "playthrough-levels", description: String(levels) });
       const viewport = game.page.viewportSize();
       if (!viewport) throw new Error("Playthrough contract needs a viewport size");
+
+      const solutions = readSpecSolutions(specFile);
+      expect(
+        solutions.length,
+        `${specFile} must store at least ${String(levels)} levels, got ${String(solutions.length)}`,
+      ).toBeGreaterThanOrEqual(levels);
 
       await game.open();
       await assertHealthy(game, "Playthrough open");
@@ -251,15 +281,7 @@ export function definePlaythroughContract(options: PlaythroughContractOptions = 
           `${levelContext}: expected to start this level before playing it`,
         ).toBe(level);
 
-        const steps = await hookSteps(
-          game.page,
-          level,
-          `${levelContext} solution(${String(level)})`,
-        );
-        expect(
-          steps.length,
-          `${levelContext}: solution(${String(level)}) is empty; store each level's solution in the level data file`,
-        ).toBeGreaterThan(0);
+        const steps = solutions[level - 1] ?? [];
 
         for (let index = 0; index < steps.length; index += 1) {
           const stepContext = `${levelContext} step ${String(index + 1)}/${String(steps.length)}`;
