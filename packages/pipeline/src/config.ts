@@ -21,6 +21,8 @@ export interface PipelineConfig {
 
     designRetries: number;
     verifyTimeoutMinutes: number;
+    assetOutputWidth: number;
+    assetOutputHeight: number;
   };
   spec: { minLevels: number; minObjectives: number };
   critic: {
@@ -71,6 +73,17 @@ export function parseConfig(raw: unknown): PipelineConfig {
     };
   };
   const pipeline = record(root.pipeline, "pipeline");
+  const assetOutputWidth = positive(pipeline.assetOutputWidth ?? 512, "pipeline.assetOutputWidth");
+  const assetOutputHeight = positive(
+    pipeline.assetOutputHeight ?? 512,
+    "pipeline.assetOutputHeight",
+  );
+  if (assetOutputWidth < 256 || assetOutputWidth > 1920) {
+    throw new Error("fanplay.config.json: pipeline.assetOutputWidth must be between 256 and 1920");
+  }
+  if (assetOutputHeight < 256 || assetOutputHeight > 1920) {
+    throw new Error("fanplay.config.json: pipeline.assetOutputHeight must be between 256 and 1920");
+  }
   const spec = record(root.spec, "spec");
   const critic = record(root.critic, "critic");
   return {
@@ -86,6 +99,8 @@ export function parseConfig(raw: unknown): PipelineConfig {
         pipeline.verifyTimeoutMinutes,
         "pipeline.verifyTimeoutMinutes",
       ),
+      assetOutputWidth,
+      assetOutputHeight,
     },
     spec: {
       minLevels: positive(spec.minLevels, "spec.minLevels"),

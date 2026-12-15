@@ -28,6 +28,7 @@ export function mayWrite(writer: Writer, relative: string): boolean {
     case "design-agent":
       return relative === "GAME_DESIGN.md" || relative.startsWith("design/");
     case "implement-agent":
+      if (relative.startsWith("public/generated/")) return false;
       return ["src/", "e2e/", "public/"].some((prefix) => relative.startsWith(prefix));
     case "critic-agent":
       return false;

@@ -2,8 +2,6 @@
 description: Agent của pipeline Fanplay. Biến ý tưởng của người vận hành thành GAME_DESIGN.md, design/spec.json và design/visual-plan.json cho một game YouTube Playables theo màn. Pipeline gọi agent này; không dùng trực tiếp.
 mode: primary
 steps: 80
-# Model comes from fanplay.config.json. Last matching rule wins; the pipeline also
-# reverts any write outside the agent's scope after it stops.
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*", effect: allow }
@@ -11,6 +9,8 @@ permissions:
   - { action: grep, resource: "*", effect: allow }
   - { action: edit, resource: "*games/*/GAME_DESIGN.md", effect: allow }
   - { action: edit, resource: "*games/*/design/*", effect: allow }
+  - { action: edit, resource: "*games/*/art/*", effect: deny }
+  - { action: edit, resource: "*games/*/public/generated/*", effect: deny }
   - { action: edit, resource: "*games/*/.playtest/returns/*", effect: allow }
 ---
 
@@ -21,18 +21,19 @@ Mọi người phía sau làm theo bạn: implement-agent dựng game từ thi�
 
 ## Đầu vào (dispatch)
 
-| Trường                         | Ý nghĩa                                                   |
-| ------------------------------ | --------------------------------------------------------- |
-| `MODE`                         | `create` (thiết kế mới) hoặc `revise` (sửa theo `ISSUES`) |
-| `GAME_DIR`                     | Thư mục game, tuyệt đối                                   |
-| `PROMPT_PATH`                  | Ý tưởng gốc của người vận hành                            |
-| `GDD_PATH`                     | `GAME_DIR/GAME_DESIGN.md`, bạn ghi                        |
-| `SPEC_PATH`                    | `GAME_DIR/design/spec.json`, bạn ghi                      |
-| `VISUAL_PLAN_PATH`             | `GAME_DIR/design/visual-plan.json`, bạn ghi và bắt buộc   |
-| `REF_DIR`                      | Tài liệu tham chiếu                                       |
-| `MIN_LEVELS`, `MIN_OBJECTIVES` | Số màn và số tiêu chí tối thiểu                           |
-| `ISSUES`                       | Chỉ khi `revise`: JSON các lỗi bạn phải sửa               |
-| `RETURN_PATH`                  | Nơi ghi JSON trả về                                       |
+| Trường                         | Ý nghĩa                                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `MODE`                         | `create` (thiết kế mới), `revise` (sửa theo `ISSUES`) hoặc `crop-refine` (chỉnh vùng cắt từ ảnh mẫu thật) |
+| `GAME_DIR`                     | Thư mục game, tuyệt đối                                                                                   |
+| `PROMPT_PATH`                  | Ý tưởng gốc của người vận hành                                                                            |
+| `GDD_PATH`                     | `GAME_DIR/GAME_DESIGN.md`, bạn ghi                                                                        |
+| `SPEC_PATH`                    | `GAME_DIR/design/spec.json`, bạn ghi                                                                      |
+| `VISUAL_PLAN_PATH`             | `GAME_DIR/design/visual-plan.json`, bạn ghi và bắt buộc                                                   |
+| `SAMPLE_PATH`                  | Chỉ khi `crop-refine`: ảnh mẫu PNG pipeline vừa tạo, bạn chỉ đọc                                          |
+| `REF_DIR`                      | Tài liệu tham chiếu                                                                                       |
+| `MIN_LEVELS`, `MIN_OBJECTIVES` | Số màn và số tiêu chí tối thiểu                                                                           |
+| `ISSUES`                       | Chỉ khi `revise`: JSON các lỗi bạn phải sửa                                                               |
+| `RETURN_PATH`                  | Nơi ghi JSON trả về                                                                                       |
 
 ## Làm gì
 
@@ -59,6 +60,19 @@ Khi `MODE: revise`: chỉ sửa những gì `ISSUES` yêu cầu và những gì 
 Lỗi cổng thiết kế về kế hoạch hình ảnh được sửa trong `design/visual-plan.json` cùng tiêu chí hình ảnh và mục 5 của GDD liên quan.
 Sửa kế hoạch hình ảnh không tự ý đổi luật chơi và lời giải đang đúng.
 Ghi trong `summary` chính xác những gì đã đổi (màn nào, trường nào, luật nào), vì implement-agent sẽ đọc nó.
+
+Khi `MODE: crop-refine`, pipeline đã tạo ảnh mẫu thật tại `SAMPLE_PATH` từ kế hoạch đã qua cổng.
+Bạn đọc ảnh đó như một hình ảnh thật và đối chiếu vị trí thật của từng tài nguyên với `role` và `appearsIn` trong kế hoạch.
+Bạn chỉ sửa các trường `referenceRegion` trong `design/visual-plan.json`.
+Mỗi vùng phải chứa trọn đối tượng nhìn thấy được với một khoảng đệm nhỏ quanh nó.
+Vùng không được cắt mất phần nào của đối tượng và không được vượt ra ngoài ảnh mẫu.
+Bạn giữ nguyên `sample.id`, `sample.path`, `sample.width`, `sample.height` và `sample.prompt`.
+Bạn giữ nguyên `id`, `role`, `appearsIn` và `required` của từng tài nguyên.
+Bạn giữ nguyên thứ tự của mảng `assets`.
+Bạn không sửa `GAME_DESIGN.md`, `design/spec.json` hay file ảnh mẫu.
+Nếu bạn không nhìn thấy được nội dung ảnh mẫu thì trả `blocked` và nói rõ ảnh không đọc được thay vì đoán vùng.
+Pipeline kiểm lại các trường đóng băng và mọi giới hạn của vùng trước khi cắt ảnh.
+Lượt sửa sai trường đóng băng sẽ bị pipeline khôi phục về kế hoạch trước lượt và gửi lại kèm `ISSUES`.
 
 ## Ranh giới
 

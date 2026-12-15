@@ -21,7 +21,9 @@
   "pipeline": {
     "maxRepairRounds": 2,
     "designRetries": 1,
-    "verifyTimeoutMinutes": 20
+    "verifyTimeoutMinutes": 20,
+    "assetOutputWidth": 512,
+    "assetOutputHeight": 512
   },
   "spec": { "minLevels": 3, "minObjectives": 3 },
   "critic": { "minScore": 3 }

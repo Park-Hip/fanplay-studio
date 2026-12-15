@@ -16,11 +16,14 @@ flowchart TD
     S --> D[design-agent: GAME_DESIGN.md + design/spec.json]
     D --> DG{Gate thiết kế và kế hoạch hình ảnh}
     DG -->|lỗi, còn lượt thử| D
-    DG -->|đạt| M[implement-agent: src/ + e2e/]
+    DG -->|đạt| A[Pipeline tạo ảnh mẫu]
+    A --> CR[design-agent: chỉnh vùng cắt theo ảnh thật]
+    CR --> AP[Pipeline kiểm kế hoạch, tạo PNG và manifest]
+    AP --> M[implement-agent: src/ + e2e/]
     M --> V[Verify: lint, typecheck, build, readiness, E2E 3 khung, monkey]
     V --> VG{Verify đạt?}
     VG -->|lỗi hạ tầng| B[BLOCKED]
-    VG -->|đạt| C[critic-agent: chỉ xem GDD, spec và ảnh]
+    VG -->|đạt| C[critic-agent: thiết kế, ảnh mẫu và ảnh runtime]
     VG -->|lỗi game| R
     C --> CG{Gate critic}
     CG -->|sẵn sàng| P[PASS: PR + bản chơi thử + comment]

@@ -47,7 +47,7 @@ Một luật chỉ là luật cứng khi có cổng thi hành nó.
    Báo cáo verify và phiếu critic gắn `buildDigest` (hash nguồn và `dist/`); critic chỉ được trích ảnh của đúng lượt verify; bản chơi thử chỉ được đăng khi digest khớp.
    _Cổng:_ `packages/pipeline` (`critic.ts`, `deliver.ts`); merge vào `main` cần check `check` xanh trên đúng commit.
 2. **Mỗi artifact một người ghi.**
-   design-agent ghi `GAME_DESIGN.md` và `design/`; implement-agent ghi `src/`, `e2e/`, `public/`; critic chỉ ghi báo cáo; pipeline ghi phần còn lại.
+   design-agent ghi `GAME_DESIGN.md` và `design/`; implement-agent ghi `src/`, `e2e/` và phần `public/` ngoài `public/generated/`; critic chỉ ghi báo cáo; pipeline ghi `art/`, `public/generated/` và phần còn lại.
    _Cổng:_ `permissions` của agent OpenCode và `CLAUDE_PERMISSIONS` (`runtimes.ts`) của agent Claude Code chặn ghi, đọc và lệnh shell ngoài phạm vi ngay lúc chạy; `ownership.ts` chụp trạng thái trước mỗi agent và hoàn tác mọi chỗ ghi ngoài phạm vi, kể cả ngoài thư mục game.
 3. **File khóa của game giống hệt template.**
    Wrapper contract, playthrough, cấu hình build và test, bridge Playables (`LOCKED_FILES` trong `ownership.ts`).

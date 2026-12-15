@@ -1,7 +1,15 @@
-import type { ObjectiveStatus } from "./e2e-report.ts";
+import { VIEWPORT_PROJECTS, type ObjectiveStatus } from "./e2e-report.ts";
 import { issue, type Issue } from "./issues.ts";
 import type { GameSpec } from "./spec.ts";
 import type { VerifyReport } from "./verify.ts";
+
+export { prepareVisualEvidence, visualCriticFields } from "./visual-evidence.ts";
+export type {
+  VisualAssetEvidence,
+  VisualEvidence,
+  VisualRuntimeScreenshot,
+  VisualSampleEvidence,
+} from "./visual-evidence.ts";
 
 const SCORE_KEYS = ["clarity", "rules_match_design", "layout", "feedback", "polish"] as const;
 type ScoreKey = (typeof SCORE_KEYS)[number];
@@ -40,6 +48,18 @@ export function bindCritique(
   const value = record(raw);
   if (value.build_digest !== report.identity.buildDigest) {
     return `critic reviewed build ${String(value.build_digest)}, not ${report.identity.buildDigest}`;
+  }
+  if (
+    (report.visual?.present || value.verify_run_id !== undefined) &&
+    value.verify_run_id !== report.runId
+  ) {
+    const shown =
+      value.verify_run_id === undefined
+        ? "missing"
+        : typeof value.verify_run_id === "string"
+          ? value.verify_run_id
+          : "unknown";
+    return `critic reviewed verify run ${shown}, not ${report.runId}`;
   }
   if (value.verdict !== "ready" && value.verdict !== "not_ready")
     return 'verdict must be "ready" or "not_ready"';
@@ -81,6 +101,8 @@ export function bindCritique(
       return [String(item.id), item] as const;
     }),
   );
+  const visual = report.visual?.present ? report.visual : undefined;
+  const runEvidencePrefix = `.playtest/verify/${report.runId}/evidence/`;
   const objectives: ObjectiveStatus[] = [];
   for (const objective of spec.objectives.filter((o) => o.verify === "visual")) {
     const item = judged.get(objective.id);
@@ -93,6 +115,50 @@ export function bindCritique(
       notes.push(
         `${objective.id}: "passed" without a screenshot from this run counts as unverified`,
       );
+    }
+    const visualReasons: string[] = [];
+    if (status === "passed" && visual) {
+      if (visual.runId !== report.runId || visual.buildDigest !== report.identity.buildDigest) {
+        visualReasons.push("visual evidence is stale for this verify run or build");
+      }
+      if (!visual.validated || visual.problems.length > 0) {
+        visualReasons.push("visual plan and manifest are not validated for this build");
+      }
+      if (visual.requiredAssets.length === 0) {
+        visualReasons.push("visual evidence lists no required runtime assets");
+      }
+      for (const asset of visual.requiredAssets.filter((candidate) =>
+        candidate.objectiveIds.includes(objective.id),
+      )) {
+        const qualifying = asset.screenshots.filter(
+          (screenshot) =>
+            screenshot.path.startsWith(runEvidencePrefix) && screenshot.path !== visual.sample.path,
+        );
+        const inventoryMissing = VIEWPORT_PROJECTS.filter(
+          (project) => !qualifying.some((screenshot) => screenshot.project === project),
+        );
+        if (inventoryMissing.length > 0) {
+          visualReasons.push(
+            `${asset.id} lacks runtime screenshots in ${inventoryMissing.join(", ")}`,
+          );
+        }
+        const citedMissing = VIEWPORT_PROJECTS.filter(
+          (project) =>
+            qualifying.some((screenshot) => screenshot.project === project) &&
+            !qualifying.some(
+              (screenshot) => screenshot.project === project && evidence.includes(screenshot.path),
+            ),
+        );
+        if (citedMissing.length > 0) {
+          visualReasons.push(
+            `${asset.id} is not cited in a runtime screenshot from ${citedMissing.join(", ")}`,
+          );
+        }
+      }
+      if (visualReasons.length > 0) {
+        status = "unverified";
+        notes.push(`${objective.id}: ${visualReasons.join("; ")}`);
+      }
     }
     objectives.push({
       id: objective.id,
@@ -111,7 +177,9 @@ export function bindCritique(
           "implement",
           status === "failed"
             ? `${objective.id} (${objective.expected}) fails on screen: ${note}`
-            : `${objective.id} (${objective.expected}) has no screenshot proving it; capture one with game.evidence() in a test`,
+            : visualReasons.length > 0
+              ? `${objective.id} (${objective.expected}) lacks proven runtime visibility: ${visualReasons.join("; ")}`
+              : `${objective.id} (${objective.expected}) has no screenshot proving it; capture one with game.evidence() in a test`,
           evidence,
         ),
       );

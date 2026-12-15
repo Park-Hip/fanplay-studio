@@ -1,5 +1,11 @@
 import type { Objective } from "./spec.ts";
 
+export const VIEWPORT_PROJECTS: readonly string[] = [
+  "phone-portrait",
+  "desktop-landscape",
+  "square",
+];
+
 export interface TestOutcome {
   file: string;
   title: string;

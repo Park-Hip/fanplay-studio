@@ -1,16 +1,33 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseProducerReturn, runAgent, type AgentCall, type AgentRun } from "./agents.ts";
 import type { AgentName, PipelineConfig } from "./config.ts";
 import { bindCritique, evidenceListing, type Critique } from "./critic.ts";
 import type { ObjectiveStatus } from "./e2e-report.ts";
+import { sha256 } from "./hash.ts";
 import { issue, type Issue } from "./issues.ts";
 import { gamePaths, REF_DIR, type GamePaths } from "./paths.ts";
+import {
+  createCloudflareClientFromEnv,
+  generateProductionAssets,
+  generateProductionSample,
+  refinedPlanProblems,
+  type ProductionOutputSize,
+  type ProductionSample,
+} from "./production-assets.ts";
 import { freeSlug, installWorkspace, localSlugs, scaffoldGame, slugify } from "./scaffold.ts";
 import { designGate, type GameSpec } from "./spec.ts";
 import { Journal } from "./state.ts";
 import { verifyGame, type VerifyReport } from "./verify.ts";
+import { visualCriticFields } from "./visual-evidence.ts";
+import {
+  checkVisualContract,
+  computeVisualPlanDigest,
+  validateVisualPlan,
+  type VisualPlan,
+} from "./visual-contract.ts";
 
 type Verdict = "PASS" | "FAIL" | "BLOCKED";
 
@@ -36,6 +53,13 @@ export interface Runtime {
   scaffold(slug: string, idea: string): Promise<string>;
   install(): Promise<void>;
   runAgent(call: AgentCall): Promise<AgentRun>;
+  generateSample(dir: string, plan: VisualPlan): Promise<ProductionSample>;
+  generateAssets(
+    dir: string,
+    plan: VisualPlan,
+    sample: ProductionSample,
+    output: ProductionOutputSize,
+  ): Promise<unknown>;
   verify(dir: string, spec: GameSpec, timeoutMs: number): Promise<VerifyReport>;
 }
 
@@ -44,6 +68,10 @@ const realRuntime: Runtime = {
   scaffold: (slug, idea) => scaffoldGame(slug, idea),
   install: installWorkspace,
   runAgent,
+  generateSample: (dir, plan) =>
+    generateProductionSample(dir, plan, createCloudflareClientFromEnv()),
+  generateAssets: (dir, plan, sample, output) =>
+    generateProductionAssets(dir, plan, sample, createCloudflareClientFromEnv(), output),
   verify: verifyGame,
 };
 
@@ -58,11 +86,22 @@ interface RunOptions {
 
 class Stop extends Error {
   readonly verdict: Verdict;
+  readonly phase: string | undefined;
 
-  constructor(verdict: Verdict, message: string) {
+  constructor(verdict: Verdict, message: string, phase?: string) {
     super(message);
     this.verdict = verdict;
+    this.phase = phase;
   }
+}
+
+function scrubSecrets(message: string): string {
+  let result = message;
+  for (const name of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]) {
+    const value = process.env[name]?.trim();
+    if (value) result = result.split(value).join("[redacted]");
+  }
+  return result.replace(/\s+/g, " ").trim();
 }
 
 function issuesField(issues: readonly Issue[]): string {
@@ -111,6 +150,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
 
   const agents: RunResult["agents"] = [];
   let spec: GameSpec | undefined;
+  let visualPlan: VisualPlan | undefined;
   let report: VerifyReport | undefined;
   let critique: Critique | undefined;
 
@@ -180,6 +220,10 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       const gate = designGate(paths, config.spec, { requireVisualPlan: true });
       if (gate.spec) {
         spec = gate.spec;
+        const checkedPlan = validateVisualPlan(
+          JSON.parse(await readFile(paths.visualPlan, "utf8")) as unknown,
+        );
+        visualPlan = checkedPlan.plan;
         await syncTitle(paths, spec.title.en);
         await journal.event("design gate passed", { message: returned.summary });
         return returned.summary;
@@ -210,6 +254,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       GDD_PATH: paths.gdd,
       SPEC_PATH: paths.spec,
       REF_DIR,
+      ...(existsSync(paths.visualManifest) ? { VISUAL_MANIFEST_PATH: paths.visualManifest } : {}),
       ...(report ? { VERIFY_REPORT: paths.verifyReport } : {}),
       ...(issues.length > 0 ? { ISSUES: issuesField(issues) } : {}),
       ...(designChanges ? { DESIGN_CHANGES: designChanges } : {}),
@@ -223,13 +268,163 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       issue(
         "gate:ownership",
         "implement",
-        `your write to ${file} was reverted: it is outside src/, e2e/ and public/ or a locked file`,
+        `your write to ${file} was reverted: it is outside src/, e2e/ and public/, it is in pipeline-owned public/generated/, or it is a locked file`,
       ),
     );
     return [
       ...reverted,
       ...returned.issues.map((item) => issue("implement-agent", item.owner, item.message)),
     ];
+  };
+
+  const assetsStop = (message: string): Stop =>
+    new Stop("BLOCKED", `production assets blocked: ${message}`, "assets");
+
+  const produceAssets = async (): Promise<void> => {
+    if (!visualPlan) throw assetsStop("no validated visual plan");
+    const planned = visualPlan;
+    await journal.update({ phase: "assets" });
+    let sample: ProductionSample;
+    try {
+      sample = await runtime.generateSample(dir, planned);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw assetsStop(
+        `sample generation failed for ${planned.sample.id}: ${scrubSecrets(message)}`,
+      );
+    }
+    await journal.event("production sample generated", {
+      message: `${sample.path} ${String(sample.width)}x${String(sample.height)}`,
+    });
+
+    const sampleAbsolute = path.join(dir, planned.sample.path);
+    const planSnapshot = await readFile(paths.visualPlan);
+    const gddSnapshot = await readFile(paths.gdd);
+    const specSnapshot = await readFile(paths.spec);
+    const sampleSnapshot = await readFile(sampleAbsolute);
+    const restoreFrozen = async (): Promise<void> => {
+      await writeFile(paths.visualPlan, planSnapshot);
+      await writeFile(paths.gdd, gddSnapshot);
+      await writeFile(paths.spec, specSnapshot);
+      await writeFile(sampleAbsolute, sampleSnapshot);
+    };
+
+    let refined: VisualPlan | undefined;
+    let pendingProblems: string[] = [];
+    for (
+      let attempt = 0;
+      attempt <= config.pipeline.designRetries && refined === undefined;
+      attempt += 1
+    ) {
+      const run = await call("design-agent", {
+        MODE: "crop-refine",
+        GAME_DIR: dir,
+        VISUAL_PLAN_PATH: paths.visualPlan,
+        SAMPLE_PATH: sampleAbsolute,
+        ...(pendingProblems.length > 0
+          ? {
+              ISSUES: issuesField(
+                pendingProblems.map((problem) => issue("gate:assets", "design", problem)),
+              ),
+            }
+          : {}),
+      });
+      if (run.problem) throw assetsStop(`crop refinement failed: ${run.problem}`);
+      const returned = parseProducerReturn(run.returned);
+      if (typeof returned === "string") throw assetsStop(`crop refinement return: ${returned}`);
+      if (returned.status === "blocked")
+        throw assetsStop(`crop refinement blocked by design-agent: ${returned.summary}`);
+
+      const problems: string[] = [];
+      if (run.ownership.reverted.length > 0) {
+        problems.push(
+          `out-of-scope writes were reverted during crop refinement: ${run.ownership.reverted.join(", ")}`,
+        );
+      }
+      let currentPlan: VisualPlan | undefined;
+      let rawPlan: unknown;
+      try {
+        rawPlan = JSON.parse(await readFile(paths.visualPlan, "utf8")) as unknown;
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        problems.push(`design/visual-plan.json is not valid JSON: ${message}`);
+      }
+      if (rawPlan !== undefined) {
+        const checked = validateVisualPlan(rawPlan);
+        currentPlan = checked.plan;
+        problems.push(...checked.problems.map((problem) => `design/visual-plan.json: ${problem}`));
+        if (checked.plan) problems.push(...refinedPlanProblems(planned, checked.plan));
+      }
+      const gate = designGate(paths, config.spec, { requireVisualPlan: true });
+      for (const problem of gate.problems) {
+        if (!problems.includes(problem)) problems.push(problem);
+      }
+      const frozenFiles: { label: string; file: string; snapshot: Buffer }[] = [
+        { label: "GAME_DESIGN.md", file: paths.gdd, snapshot: gddSnapshot },
+        { label: "design/spec.json", file: paths.spec, snapshot: specSnapshot },
+        { label: planned.sample.path, file: sampleAbsolute, snapshot: sampleSnapshot },
+      ];
+      for (const frozen of frozenFiles) {
+        try {
+          const current = await readFile(frozen.file);
+          if (sha256(current) !== sha256(frozen.snapshot)) {
+            problems.push(`${frozen.label} is frozen during crop refinement and must not change`);
+          }
+        } catch (error: unknown) {
+          const message = error instanceof Error ? error.message : String(error);
+          problems.push(`${frozen.label} could not be read after crop refinement: ${message}`);
+        }
+      }
+
+      if (problems.length === 0 && currentPlan) {
+        refined = currentPlan;
+        break;
+      }
+      pendingProblems = problems;
+      await restoreFrozen();
+      await journal.event("crop refinement rejected", {
+        problems,
+        message: problems.join("; "),
+      });
+    }
+    if (!refined) {
+      throw assetsStop(
+        `crop refinement still fails after ${String(config.pipeline.designRetries + 1)} attempt(s): ${pendingProblems.join("; ")}`,
+      );
+    }
+    visualPlan = refined;
+    try {
+      await runtime.generateAssets(dir, refined, sample, {
+        width: config.pipeline.assetOutputWidth,
+        height: config.pipeline.assetOutputHeight,
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw assetsStop(scrubSecrets(message));
+    }
+    const contract = await checkVisualContract(dir);
+    if (!contract.present || contract.problems.length > 0) {
+      throw assetsStop(
+        `checkVisualContract failed: ${contract.problems.join("; ") || "visual contract is not present"}`,
+      );
+    }
+    await journal.event("production assets published", {
+      message: `${String(refined.assets.length)} asset(s) from ${sample.path}`,
+    });
+  };
+
+  const ensureProductionAssets = async (): Promise<void> => {
+    if (!visualPlan) return;
+    const contract = await checkVisualContract(dir);
+    if (
+      contract.present &&
+      contract.problems.length === 0 &&
+      contract.manifest?.planDigest === computeVisualPlanDigest(visualPlan)
+    ) {
+      await journal.event("production assets match plan", { message: paths.visualManifest });
+      return;
+    }
+    await produceAssets();
   };
 
   const criticize = async (
@@ -248,6 +443,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         VERIFY_RUN_ID: current.runId,
         OBJECTIVES: JSON.stringify(current.objectives, null, 2),
         EVIDENCE: evidenceListing(current),
+        ...visualCriticFields(current),
         ...(previous.length > 0 ? { PREVIOUS_ISSUES: issuesField(previous) } : {}),
       });
       if (run.problem) throw new Stop("BLOCKED", run.problem);
@@ -269,9 +465,11 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
 
   let verdict: Verdict;
   let reason: string;
+  let stopPhase: string | undefined;
   let round = 0;
   try {
     await design("create", []);
+    await ensureProductionAssets();
     let carried = await implement("create", []);
     for (;;) {
       await journal.update({ phase: "verify", round });
@@ -311,14 +509,19 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       const designIssues = open.filter((item) => item.owner === "design");
       const implementIssues = open.filter((item) => item.owner !== "design");
       const changes = designIssues.length > 0 ? await design("revise", designIssues) : undefined;
+      await ensureProductionAssets();
       carried = await implement("fix", implementIssues, changes);
     }
   } catch (error: unknown) {
     if (!(error instanceof Stop)) throw error;
     verdict = error.verdict;
     reason = error.message;
+    stopPhase = error.phase;
   }
 
+  if (stopPhase) {
+    await journal.event("stopped", { stopPhase, verdict, message: reason });
+  }
   await journal.update({ phase: "done", status: verdict });
   await journal.event("finished", { verdict, message: `${verdict}: ${reason}` });
   const objectives = report

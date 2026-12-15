@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { bindCritique, type Critique } from "./critic.ts";
 import type { GameSpec } from "./spec.ts";
 import type { VerifyReport } from "./verify.ts";
+import {
+  MANIFEST_CONTRACT_EVIDENCE_NAME,
+  MANIFEST_CONTRACT_TEST_TITLE,
+  type VisualEvidence,
+} from "./visual-evidence.ts";
 
 const spec: GameSpec = {
   schemaVersion: 1,
@@ -31,7 +36,10 @@ const report = {
 const shot = ".playtest/verify/run-1/evidence/square--won.png";
 const scores = { clarity: 4, rules_match_design: 4, layout: 4, feedback: 4, polish: 4 };
 
-function bind(raw: Record<string, unknown>): Critique | string {
+function bind(
+  raw: Record<string, unknown>,
+  reportOverride: VerifyReport = report,
+): Critique | string {
   return bindCritique(
     {
       build_digest: "digest-1",
@@ -42,9 +50,85 @@ function bind(raw: Record<string, unknown>): Critique | string {
       issues: [],
       ...raw,
     },
-    report,
+    reportOverride,
     spec,
     3,
+  );
+}
+
+const PROJECTS = ["phone-portrait", "desktop-landscape", "square"] as const;
+
+function manifestShotPaths(): string[] {
+  return PROJECTS.map(
+    (project) =>
+      `.playtest/verify/run-1/evidence/${project}--${MANIFEST_CONTRACT_EVIDENCE_NAME}.png`,
+  );
+}
+
+function visualWith(overrides: Partial<VisualEvidence> = {}): VisualEvidence {
+  return {
+    present: true,
+    validated: true,
+    problems: [],
+    runId: "run-1",
+    buildDigest: "digest-1",
+    planPath: "design/visual-plan.json",
+    planDigest: "a".repeat(64),
+    manifestPath: "public/generated/manifest.json",
+    manifestPlanDigest: "a".repeat(64),
+    manifestSha256: "b".repeat(64),
+    sample: {
+      id: "main-level",
+      path: "art/reference/main.png",
+      sha256: "c".repeat(64),
+      width: 16,
+      height: 12,
+    },
+    requiredAssets: [
+      {
+        id: "pipe-source",
+        objectiveIds: ["AC3"],
+        manifestPath: "public/generated/pipe-source.png",
+        manifestSha256: "b".repeat(64),
+        projects: [...PROJECTS],
+        screenshots: PROJECTS.map((project, index) => ({
+          project,
+          path: manifestShotPaths()[index] ?? "",
+          test: MANIFEST_CONTRACT_TEST_TITLE,
+          name: MANIFEST_CONTRACT_EVIDENCE_NAME,
+          sha256: "x",
+          via: "manifest-contract" as const,
+        })),
+        status: "passed",
+        detail: "runtime screenshots in all viewports",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function reportWithVisual(visual: VisualEvidence): VerifyReport {
+  return {
+    ...report,
+    evidence: PROJECTS.map((project, index) => ({
+      path: manifestShotPaths()[index] ?? "",
+      project,
+      test: MANIFEST_CONTRACT_TEST_TITLE,
+      name: MANIFEST_CONTRACT_EVIDENCE_NAME,
+      sha256: "x",
+    })),
+    visual,
+  };
+}
+
+function bindVisual(raw: Record<string, unknown>, visual: VisualEvidence): Critique | string {
+  return bind(
+    {
+      verify_run_id: "run-1",
+      objectives: [{ id: "AC3", verdict: "passed", evidence: manifestShotPaths() }],
+      ...raw,
+    },
+    reportWithVisual(visual),
   );
 }
 
@@ -132,5 +216,136 @@ describe("bindCritique", () => {
     expect(critique.issues.map((i) => i.message)).toEqual([
       "critic is not ready to ship: Feels unfinished.",
     ]);
+  });
+
+  it("rejects a critique that names a different verify run", () => {
+    expect(bindVisual({ verify_run_id: "run-9" }, visualWith())).toBe(
+      "critic reviewed verify run run-9, not run-1",
+    );
+  });
+
+  it("requires the verify run id when the report has visual evidence", () => {
+    expect(bindVisual({ verify_run_id: undefined }, visualWith())).toBe(
+      "critic reviewed verify run missing, not run-1",
+    );
+  });
+
+  it("passes a visual objective only when the critic cites runtime screenshots for every required asset in all three viewports", () => {
+    const critique = bindVisual({}, visualWith());
+    if (typeof critique === "string") throw new Error(critique);
+    expect(critique.objectives[0]?.status).toBe("passed");
+    expect(critique.verdict).toBe("ready");
+    expect(critique.issues).toEqual([]);
+  });
+
+  it("counts a visual pass as unverified when the critic cites only one viewport", () => {
+    const [squareShot] = manifestShotPaths().slice(2);
+    const critique = bindVisual(
+      { objectives: [{ id: "AC3", verdict: "passed", evidence: [squareShot ?? ""] }] },
+      visualWith(),
+    );
+    if (typeof critique === "string") throw new Error(critique);
+    expect(critique.objectives[0]?.status).toBe("unverified");
+    expect(critique.verdict).toBe("not_ready");
+    expect(critique.notes.join("\n")).toContain("pipe-source is not cited");
+    expect(critique.issues[0]?.message).toContain("lacks proven runtime visibility");
+  });
+
+  it("counts a visual pass as unverified when the inventory lacks a viewport for a required asset", () => {
+    const visual = visualWith();
+    const asset = visual.requiredAssets[0];
+    if (!asset) throw new Error("fixture asset is missing");
+    const onlySquare = {
+      ...visual,
+      requiredAssets: [
+        {
+          ...asset,
+          projects: ["square"],
+          screenshots: asset.screenshots.filter((shot) => shot.project === "square"),
+          status: "unverified" as const,
+        },
+      ],
+    };
+    const critique = bindVisual({}, onlySquare);
+    if (typeof critique === "string") throw new Error(critique);
+    expect(critique.objectives[0]?.status).toBe("unverified");
+    expect(critique.notes.join("\n")).toContain(
+      "pipe-source lacks runtime screenshots in phone-portrait, desktop-landscape",
+    );
+  });
+
+  it("counts a visual pass as unverified for stale visual evidence and for an unvalidated contract", () => {
+    const staleDigest = bindVisual({}, visualWith({ buildDigest: "digest-old" }));
+    if (typeof staleDigest === "string") throw new Error(staleDigest);
+    expect(staleDigest.objectives[0]?.status).toBe("unverified");
+    expect(staleDigest.notes.join("\n")).toContain("stale for this verify run or build");
+
+    const staleRun = bindVisual({}, visualWith({ runId: "run-0" }));
+    if (typeof staleRun === "string") throw new Error(staleRun);
+    expect(staleRun.objectives[0]?.status).toBe("unverified");
+
+    const invalid = bindVisual(
+      {},
+      visualWith({ validated: false, problems: ["planDigest does not match the visual plan"] }),
+    );
+    if (typeof invalid === "string") throw new Error(invalid);
+    expect(invalid.objectives[0]?.status).toBe("unverified");
+    expect(invalid.notes.join("\n")).toContain("not validated for this build");
+  });
+
+  it("never lets the reference sample certify a runtime visual objective", () => {
+    const critique = bindVisual(
+      {
+        objectives: [{ id: "AC3", verdict: "passed", evidence: ["art/reference/main.png"] }],
+      },
+      visualWith(),
+    );
+    if (typeof critique === "string") throw new Error(critique);
+    expect(critique.objectives[0]?.status).toBe("unverified");
+    expect(critique.verdict).toBe("not_ready");
+
+    const visual = visualWith();
+    const asset = visual.requiredAssets[0];
+    if (!asset) throw new Error("fixture asset is missing");
+    const forged = {
+      ...reportWithVisual(visual),
+      evidence: [
+        {
+          path: "art/reference/main.png",
+          project: "square",
+          test: MANIFEST_CONTRACT_TEST_TITLE,
+          name: MANIFEST_CONTRACT_EVIDENCE_NAME,
+          sha256: "x",
+        },
+      ],
+      visual: {
+        ...visual,
+        requiredAssets: [
+          {
+            ...asset,
+            screenshots: [
+              {
+                project: "square",
+                path: "art/reference/main.png",
+                test: MANIFEST_CONTRACT_TEST_TITLE,
+                name: MANIFEST_CONTRACT_EVIDENCE_NAME,
+                sha256: "x",
+                via: "manifest-contract" as const,
+              },
+            ],
+          },
+        ],
+      },
+    } as unknown as VerifyReport;
+    const forgedCritique = bind(
+      {
+        verify_run_id: "run-1",
+        objectives: [{ id: "AC3", verdict: "passed", evidence: ["art/reference/main.png"] }],
+      },
+      forged,
+    );
+    if (typeof forgedCritique === "string") throw new Error(forgedCritique);
+    expect(forgedCritique.objectives[0]?.status).toBe("unverified");
+    expect(forgedCritique.notes.join("\n")).toContain("pipe-source lacks runtime screenshots");
   });
 });

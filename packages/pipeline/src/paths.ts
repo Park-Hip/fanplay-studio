@@ -28,6 +28,7 @@ export interface GamePaths {
   gdd: string;
   spec: string;
   visualPlan: string;
+  visualManifest: string;
   playtest: string;
   state: string;
   audit: string;
@@ -46,6 +47,7 @@ export function gamePaths(dir: string): GamePaths {
     gdd: path.join(dir, "GAME_DESIGN.md"),
     spec: path.join(dir, "design", "spec.json"),
     visualPlan: path.join(dir, "design", "visual-plan.json"),
+    visualManifest: path.join(dir, "public", "generated", "manifest.json"),
     playtest,
     state: path.join(playtest, "state.json"),
     audit: path.join(playtest, "audit.jsonl"),

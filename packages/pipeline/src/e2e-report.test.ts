@@ -5,6 +5,7 @@ import {
   objectiveCoverage,
   objectiveIds,
   parsePlaywrightReport,
+  VIEWPORT_PROJECTS,
   type TestOutcome,
 } from "./e2e-report.ts";
 import type { Objective } from "./spec.ts";
@@ -110,6 +111,7 @@ describe("objectiveCoverage", () => {
 
   it("keeps the Playables projects in sync with the E2E package", () => {
     expect(PROJECTS).toEqual(PLAYABLES_VIEWPORT_PROJECTS.map((project) => project.name));
+    expect(VIEWPORT_PROJECTS).toEqual(PROJECTS);
   });
 
   it("passes only with a passing run in every viewport and never drops an unproven objective", () => {

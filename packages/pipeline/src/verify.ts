@@ -7,6 +7,7 @@ import {
   objectiveCoverage,
   objectiveIds,
   parsePlaywrightReport,
+  VIEWPORT_PROJECTS,
   type ObjectiveStatus,
   type TestOutcome,
 } from "./e2e-report.ts";
@@ -17,8 +18,9 @@ import { issue, type Issue } from "./issues.ts";
 import { lockedFileProblems } from "./locked.ts";
 import { gamePaths, ROOT, TEMPLATE_DIR, toPosix } from "./paths.ts";
 import type { GameSpec } from "./spec.ts";
+import { prepareVisualEvidence, type VisualEvidence } from "./visual-evidence.ts";
 
-export const PROJECTS: readonly string[] = ["phone-portrait", "desktop-landscape", "square"];
+export const PROJECTS: readonly string[] = VIEWPORT_PROJECTS;
 
 interface StepResult {
   name: string;
@@ -48,6 +50,7 @@ export interface VerifyReport {
   objectives: ObjectiveStatus[];
   evidence: Evidence[];
   issues: Issue[];
+  visual?: VisualEvidence | undefined;
 }
 
 function freePort(): Promise<number> {
@@ -86,6 +89,53 @@ function safeName(text: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 80) || "shot"
   );
+}
+
+const AUTHORED_TEST_ENV_KEYS = [
+  "PATH",
+  "Path",
+  "HOME",
+  "USERPROFILE",
+  "SystemRoot",
+  "SYSTEMROOT",
+  "SystemDrive",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "LANG",
+  "LC_ALL",
+  "TERM",
+  "ComSpec",
+  "PATHEXT",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_STATE_HOME",
+  "PNPM_HOME",
+  "COREPACK_HOME",
+  "CI",
+  "NODE_ENV",
+  "PLAYWRIGHT_BROWSERS_PATH",
+  "PLAYWRIGHT_DOWNLOAD_HOST",
+  "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD",
+  "PLAYWRIGHT_JUNIT_OUTPUT_NAME",
+  "FANPLAY_E2E_PORT",
+  "FANPLAY_E2E_JSON",
+  "FANPLAY_MONKEY_SEED",
+] as const;
+
+export function authoredTestEnv(
+  base: NodeJS.ProcessEnv = process.env,
+  overrides: NodeJS.ProcessEnv = {},
+): NodeJS.ProcessEnv {
+  const clean: NodeJS.ProcessEnv = {};
+  for (const key of AUTHORED_TEST_ENV_KEYS) {
+    const value = Object.hasOwn(overrides, key) ? overrides[key] : base[key];
+    if (value !== undefined) clean[key] = value;
+  }
+  return clean;
 }
 
 export async function verifyGame(
@@ -151,12 +201,11 @@ export async function verifyGame(
     await mkdir(path.dirname(jsonFile), { recursive: true });
     await rm(path.join(dir, "test-results"), { recursive: true, force: true });
     const port = await freePort();
-    const env = {
-      ...process.env,
+    const env = authoredTestEnv(process.env, {
       CI: "1",
       FANPLAY_E2E_PORT: String(port),
       FANPLAY_E2E_JSON: jsonFile,
-    };
+    });
     await step("e2e", () =>
       exec(PNPM, ["exec", "playwright", "test"], { cwd: dir, env, timeoutMs }),
     );
@@ -200,13 +249,12 @@ export async function verifyGame(
   }
 
   const evidence = await keepEvidence(dir, runId, outcomes);
-  const identity = await buildIdentity(dir);
-  const report: VerifyReport = {
+  const provisional: VerifyReport = {
     runId,
     startedAt,
     finishedAt: new Date().toISOString(),
-    identity,
-    verdict: issues.length === 0 ? "pass" : "fail",
+    identity: { sourceHash: "", distHash: "", buildDigest: "" },
+    verdict: "fail",
     steps,
     tests: {
       passed: outcomes.filter((o) => o.status === "passed").length,
@@ -217,6 +265,15 @@ export async function verifyGame(
     objectives,
     evidence,
     issues,
+  };
+  const prepared = await prepareVisualEvidence(dir, provisional);
+  const identity = await buildIdentity(dir);
+  const report: VerifyReport = {
+    ...prepared,
+    identity,
+    finishedAt: new Date().toISOString(),
+    verdict: prepared.issues.length === 0 ? "pass" : "fail",
+    visual: prepared.visual ? { ...prepared.visual, buildDigest: identity.buildDigest } : undefined,
   };
   await mkdir(paths.verifyDir, { recursive: true });
   await writeFile(paths.verifyReport, `${JSON.stringify(report, null, 2)}\n`);

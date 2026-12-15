@@ -2,7 +2,8 @@ import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { GamePaths } from "./paths.ts";
 
-type Phase = "startup" | "design" | "implement" | "verify" | "critic" | "repair" | "done";
+type Phase =
+  "startup" | "design" | "assets" | "implement" | "verify" | "critic" | "repair" | "done";
 
 interface RunState {
   runId: string;

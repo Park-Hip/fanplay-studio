@@ -6,8 +6,17 @@ describe("mayWrite", () => {
     expect(mayWrite("design-agent", "GAME_DESIGN.md")).toBe(true);
     expect(mayWrite("design-agent", "design/spec.json")).toBe(true);
     expect(mayWrite("design-agent", "src/main.ts")).toBe(false);
+    expect(mayWrite("design-agent", "art/reference/main.png")).toBe(false);
+    expect(mayWrite("design-agent", "art/crops/lamp.png")).toBe(false);
+    expect(mayWrite("design-agent", "public/generated/manifest.json")).toBe(false);
+    expect(mayWrite("design-agent", "public/generated/lamp.png")).toBe(false);
     expect(mayWrite("implement-agent", "src/scenes/play-scene.ts")).toBe(true);
     expect(mayWrite("implement-agent", "e2e/gameplay.spec.ts")).toBe(true);
+    expect(mayWrite("implement-agent", "public/index.css")).toBe(true);
+    expect(mayWrite("implement-agent", "art/reference/main.png")).toBe(false);
+    expect(mayWrite("implement-agent", "art/crops/lamp.png")).toBe(false);
+    expect(mayWrite("implement-agent", "public/generated/manifest.json")).toBe(false);
+    expect(mayWrite("implement-agent", "public/generated/lamp.png")).toBe(false);
     expect(mayWrite("implement-agent", "design/spec.json")).toBe(false);
     expect(mayWrite("implement-agent", "PROMPT.md")).toBe(false);
     expect(mayWrite("critic-agent", "src/main.ts")).toBe(false);
