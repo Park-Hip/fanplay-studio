@@ -89,19 +89,18 @@ export interface ScreenPoint {
 
 /**
  * Turn-based playthrough hook registered by a game scene so the shared playthrough contract can
- * clear the first levels by tapping the real UI. `solution` reads the level data file; it must
- * never be computed by a solver at runtime. `pointFor` and `nextLevelPoint` are layout lookups
+ * clear the first levels by tapping the real UI. The steps come from the design-owned
+ * `design/spec.json`, never from the game: the hook only reports observed state and translates a
+ * step into the screen point a player taps. `pointFor` and `nextLevelPoint` are layout lookups
  * only (screen position of a cell or button), not rule checks.
  */
 export interface LevelPlaythroughHook<TStep = unknown> {
-  /** Total number of levels in the game (>= 3 for v0.4 games). */
+  /** Total number of levels in the game (at least 3). */
   levelCount(): number;
   /** Current level, 1-based, from the observed game state. */
   currentLevel(): number;
   /** Observed state of the current level. */
   status(): "playing" | "won" | "lost";
-  /** The stored solution steps for `level`, read from the level data file. */
-  solution(level: number): readonly TStep[];
   /** Where a player taps for this step, from the current layout (CSS pixels in the viewport). */
   pointFor(step: TStep): ScreenPoint;
   /** The visible "next level" button when `status() === "won"`, otherwise `null`. */
@@ -112,7 +111,6 @@ export interface LevelPlaythroughProbeHooks {
   levelCount(): number;
   currentLevel(): number;
   status(): string;
-  solution(level: number): unknown;
   pointFor(step: unknown): ScreenPoint;
   nextLevelPoint(): ScreenPoint | null;
 }
@@ -254,7 +252,6 @@ export function registerLevelPlaythrough<TStep>(hook: LevelPlaythroughHook<TStep
     levelCount: () => hook.levelCount(),
     currentLevel: () => hook.currentLevel(),
     status: () => hook.status(),
-    solution: (level: number) => hook.solution(level),
     pointFor: (step: unknown) => hook.pointFor(step as TStep),
     nextLevelPoint: () => hook.nextLevelPoint(),
   };

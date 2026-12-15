@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -6,8 +7,35 @@ import {
   definePlaythroughContract,
   DEFAULT_PLAYTHROUGH_LEVELS,
   isScreenPointInside,
+  readSpecSolutions,
   resolvePlaythroughLevels,
 } from "./playthrough.ts";
+
+async function specFile(content: string): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "fanplay-spec-"));
+  const file = path.join(dir, "spec.json");
+  await writeFile(file, content);
+  return file;
+}
+
+describe("readSpecSolutions", () => {
+  it("returns each level's stored solution in order", async () => {
+    const file = await specFile(
+      JSON.stringify({ levels: [{ solution: [{ cell: 1 }] }, { solution: [{ cell: 2 }, 3] }] }),
+    );
+    expect(readSpecSolutions(file)).toEqual([[{ cell: 1 }], [{ cell: 2 }, 3]]);
+  });
+
+  it("rejects a missing file, a spec without levels and an empty solution", async () => {
+    expect(() => readSpecSolutions(path.join(tmpdir(), "no-such-spec.json"))).toThrow(
+      /cannot read the design spec/,
+    );
+    const noLevels = await specFile(JSON.stringify({ title: "x" }));
+    expect(() => readSpecSolutions(noLevels)).toThrow(/no "levels" array/);
+    const empty = await specFile(JSON.stringify({ levels: [{ solution: [] }] }));
+    expect(() => readSpecSolutions(empty)).toThrow(/level 1 .* non-empty "solution"/);
+  });
+});
 
 describe("resolvePlaythroughLevels", () => {
   it("defaults to 3 levels and accepts an explicit positive integer", () => {

@@ -3,7 +3,7 @@
  *
  * @see https://developers.google.com/youtube/gaming/playables/certification/requirements_stability
  * @see https://developers.google.com/youtube/gaming/playables/certification/requirements_integration
- * @see docs/engineering/playables-checklist.md
+ * @see docs/playables-checklist.md
  */
 
 const KiB = 1024;
@@ -32,7 +32,7 @@ export const SDK_SCRIPT_PATTERN = /^https:\/\/www\.youtube\.com\/game_api\/v[01]
 
 export type Severity = "error" | "warning";
 
-export interface CodePattern {
+interface CodePattern {
   rule: string;
   severity: Severity;
   pattern: RegExp;

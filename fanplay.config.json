@@ -1,0 +1,28 @@
+{
+  "$comment": "Runtime limits of the idea-to-playtest pipeline. Thresholds live here, never in prompts; packages/pipeline enforces them.",
+  "agents": {
+    "design-agent": {
+      "runtime": "opencode",
+      "model": "openrouter/meta/muse-ember-1.1:free",
+      "timeoutMinutes": 25
+    },
+    "implement-agent": {
+      "runtime": "opencode",
+      "model": "openrouter/meta/muse-ember-1.1:free",
+      "timeoutMinutes": 60
+    },
+    "critic-agent": {
+      "runtime": "claude",
+      "model": "claude-sonnet-5-5",
+      "timeoutMinutes": 15,
+      "maxTurns": 60
+    }
+  },
+  "pipeline": {
+    "maxRepairRounds": 2,
+    "designRetries": 1,
+    "verifyTimeoutMinutes": 20
+  },
+  "spec": { "minLevels": 3, "minObjectives": 3 },
+  "critic": { "minScore": 3 }
+}

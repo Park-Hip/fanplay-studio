@@ -3,13 +3,11 @@ dist/
 *.tsbuildinfo
 .env
 .env.*
-!.env.example
 playwright-report/
 test-results/
-.factory/
 coverage/
 .DS_Store
 Thumbs.db
 
-# Local state of agent CLIs (Command Code writes its taste profile here)
-.commandcode/
+# Pipeline evidence and agent transcripts stay out of git (uploaded as Actions artifacts)
+.playtest/

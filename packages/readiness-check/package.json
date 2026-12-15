@@ -4,9 +4,6 @@
   "private": true,
   "description": "Static Playables Readiness Check for a built game directory (bundle limits, file names, SDK wiring, forbidden APIs).",
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "bin": {
     "playables-check": "./bin/playables-check.js"
   },

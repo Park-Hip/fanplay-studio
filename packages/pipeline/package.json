@@ -1,0 +1,13 @@
+{
+  "name": "@fanplay/pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Idea-to-playtest pipeline: design, implement, verify, critic, owner-routed repair and delivery.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@fanplay/playables-e2e": "workspace:*"
+  }
+}

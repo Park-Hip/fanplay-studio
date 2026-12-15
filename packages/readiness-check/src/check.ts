@@ -20,7 +20,7 @@ export interface Finding {
   acknowledged?: string;
 }
 
-export interface Report {
+interface Report {
   root: string;
   fileCount: number;
   totalBytes: number;
@@ -29,7 +29,7 @@ export interface Report {
   passed: boolean;
 }
 
-export interface CheckOptions {
+interface CheckOptions {
   /** Treat unacknowledged warnings as failures. */
   strict?: boolean;
   /** Reviewed exceptions, usually loaded from `readiness.allow.json`. */

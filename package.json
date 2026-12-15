@@ -1,15 +1,15 @@
 {
   "name": "fanplay-studio",
   "private": true,
-  "description": "Fanplay Studio (tên tạm): studio AI giúp creator YouTube có game Playable mang chất kênh của mình.",
+  "description": "Fanplay Studio: pipeline agent biến một ý tưởng thành game YouTube Playables, theo kiến trúc của Tencent GCA.",
   "type": "module",
   "packageManager": "pnpm@10.19.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "factory": "node tools/factory/src/cli.ts",
-    "dev": "pnpm --filter @fanplay/template-shell dev",
+    "fanplay": "node packages/pipeline/src/cli.ts",
+    "dev": "pnpm --filter @fanplay/template-game dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint . --max-warnings 0",
