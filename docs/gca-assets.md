@@ -58,6 +58,8 @@ Báo cáo smoke ghi model, số lần gọi thành công và thất bại, mã �
 Báo cáo không chứa secret ở mọi trạng thái.
 CLI còn ghi báo cáo chẩn đoán với trạng thái `failed` khi lỗi filesystem hoặc lỗi bất ngờ thoát ra trước khi lượt chạy hoàn tất.
 Báo cáo chẩn đoán đó không biến lỗi thành `passed` và không bịa số lần gọi provider.
+Báo cáo chẩn đoán đặt `calls` là mảng rỗng, đặt `callsSucceeded` và `callsFailed` là `null`, đồng thời đặt `callCountsKnown` là `false`.
+Các kết quả hoàn tất khác giữ số đếm thật với `callCountsKnown` là `true`, kể cả báo cáo `BLOCKED` trước provider với hai lần gọi chưa thử ở mức 0.
 
 ## Chạy smoke ở Actions
 

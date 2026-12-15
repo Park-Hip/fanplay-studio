@@ -12,6 +12,7 @@ import {
 } from "./e2e-report.ts";
 import { exec, PNPM, tail, type ExecResult } from "./exec.ts";
 import { buildIdentity, sha256, type BuildIdentity } from "./hash.ts";
+import { checkAssetIntegration } from "./asset-integration.ts";
 import { issue, type Issue } from "./issues.ts";
 import { lockedFileProblems } from "./locked.ts";
 import { gamePaths, ROOT, TEMPLATE_DIR, toPosix } from "./paths.ts";
@@ -130,11 +131,28 @@ export async function verifyGame(
   });
   for (const problem of locked) issues.push(issue("verify:locked-files", "implement", problem));
 
+  const assetStartedAt = Date.now();
+  const assets = await checkAssetIntegration(dir);
+  const assetsOk = assets.problems.length === 0;
+  steps.push({
+    name: "asset-integration",
+    ok: assetsOk,
+    durationMs: Date.now() - assetStartedAt,
+    output: assetsOk ? undefined : assets.problems.join("\n"),
+  });
+  for (const problem of assets.problems) {
+    issues.push(issue("verify:asset-integration", "implement", problem));
+  }
+
   await step("lint", () =>
     exec(PNPM, ["exec", "eslint", rel, "--max-warnings", "0"], { cwd: ROOT }),
   );
   await step("typecheck", () => exec(PNPM, ["--filter", pkg, "typecheck"], { cwd: ROOT }));
-  const built = await step("build", () => exec(PNPM, ["--filter", pkg, "build"], { cwd: ROOT }));
+  // The asset gate runs before the build: a broken manifest or an unreferenced required
+  // asset fails here instead of shipping a build that can never load its art.
+  const built = assetsOk
+    ? await step("build", () => exec(PNPM, ["--filter", pkg, "build"], { cwd: ROOT }))
+    : false;
   let outcomes: TestOutcome[] = [];
   if (built) {
     await step("readiness", () => exec(PNPM, ["--filter", pkg, "readiness"], { cwd: ROOT }));

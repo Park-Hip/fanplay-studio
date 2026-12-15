@@ -1,12 +1,24 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayablesHost } from "@fanplay/playables-kit";
 import { createPlayablesConfig, PLAYABLES_VIEWPORT_PROJECTS } from "./config.ts";
-import { definePlayablesContract, registerContractTests } from "./contract.ts";
+import {
+  definePlayablesContract,
+  manifestAssetExpectations,
+  registerContractTests,
+} from "./contract.ts";
 import { fakeSdkScript, installFakeYtgame, type FakeSdkControls } from "./fake-sdk.ts";
-import { evidenceFilename, resolvePoint } from "./fixtures.ts";
+import {
+  collectSceneTextureProbe,
+  evidenceFilename,
+  resolvePoint,
+  type PhaserProbeGame,
+  type PhaserProbeRect,
+} from "./fixtures.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -119,6 +131,93 @@ describe("fixture helpers and generic contract decouple game fields", () => {
     expect(() => resolvePoint({ rx: Number.POSITIVE_INFINITY, ry: 0 }, bounds, false)).toThrow(
       RangeError,
     );
+  });
+
+  it("collects only images whose bounds intersect the camera view, honouring hidden and transparent parents", () => {
+    const image = (key: string, bounds: PhaserProbeRect): unknown => ({
+      type: "Image",
+      texture: { key },
+      visible: true,
+      alpha: 1,
+      getBounds: () => bounds,
+    });
+    const game: PhaserProbeGame = {
+      textures: { getTextureKeys: () => ["inside", "__DEFAULT", "edge"] },
+      scene: {
+        getScenes: () => [
+          {
+            scene: { isVisible: () => true },
+            cameras: {
+              main: { visible: true, worldView: { x: 0, y: 0, width: 800, height: 600 } },
+            },
+            children: {
+              list: [
+                image("inside", { x: 10, y: 10, width: 100, height: 50 }),
+                image("edge", { x: 750, y: 0, width: 100, height: 50 }),
+                image("offscreen", { x: 900, y: 0, width: 100, height: 50 }),
+                image("flat", { x: 10, y: 10, width: 0, height: 50 }),
+                {
+                  type: "Container",
+                  visible: false,
+                  list: [image("nested-hidden", { x: 10, y: 10, width: 20, height: 20 })],
+                },
+                {
+                  type: "Container",
+                  alpha: 0,
+                  list: [image("nested-transparent", { x: 10, y: 10, width: 20, height: 20 })],
+                },
+                {
+                  type: "Container",
+                  visible: true,
+                  alpha: 1,
+                  list: [image("nested-visible", { x: 10, y: 10, width: 20, height: 20 })],
+                },
+                {
+                  type: "Text",
+                  texture: { key: "text-texture" },
+                  visible: true,
+                  alpha: 1,
+                  getBounds: () => ({ x: 0, y: 0, width: 50, height: 20 }),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const probe = collectSceneTextureProbe(game);
+    expect(probe.loadedTextureKeys).toEqual(["edge", "inside"]);
+    expect(probe.visibleImages.map((entry) => entry.key)).toEqual([
+      "edge",
+      "inside",
+      "nested-visible",
+    ]);
+    expect(collectSceneTextureProbe(undefined)).toEqual({
+      loadedTextureKeys: [],
+      visibleImages: [],
+    });
+  });
+
+  it("reads manifest expectations from disk and leaves legacy games without a manifest unchecked", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "fanplay-manifest-"));
+    try {
+      expect(manifestAssetExpectations(root)).toBeUndefined();
+      const manifestDir = path.join(root, "public", "generated");
+      mkdirSync(manifestDir, { recursive: true });
+      const sha256 = "a".repeat(64);
+      writeFileSync(
+        path.join(manifestDir, "manifest.json"),
+        `${JSON.stringify({
+          assets: [{ id: "pipe-source", sha256 }, { id: "sprout" }],
+        })}\n`,
+      );
+      expect(manifestAssetExpectations(root)).toEqual([
+        { id: "pipe-source", sha256 },
+        { id: "sprout", sha256: undefined },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("exports registerContractTests alias and keeps contract.ts free of bestScore/roundSeconds", async () => {

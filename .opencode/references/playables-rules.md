@@ -13,6 +13,17 @@ Tóm tắt từ [yêu cầu chứng nhận](https://developers.google.com/youtub
 - Không gọi mạng, không link ngoài, không nút thoát, không chia sẻ, không mã QR.
 - Nội dung hợp 13+; không dùng IP của bên thứ ba.
 
+## Tài nguyên hình ảnh đóng gói
+
+- PNG do pipeline sinh nằm ở `public/generated/<id>.png` trong thư mục game và được Vite chép nguyên vẹn vào bản build.
+- Runtime tải các PNG này bằng URL tương đối `generated/<id>.png` ngay trong cùng bản build.
+- Tài nguyên đóng gói như vậy không phải tài nguyên mạng ngoài và không vi phạm luật cấm gọi mạng.
+- Cấm tải ảnh từ URL `http` hoặc `https`, từ CDN, từ `fetch` hay `XMLHttpRequest`.
+- Cấm dùng URL tuyệt đối bắt đầu bằng `/generated/` vì đường dẫn đó làm hỏng cách chạy dưới đường dẫn con của Pages.
+- Thư mục `art/` chỉ chứa ảnh mẫu để tham chiếu thiết kế nên runtime không bao giờ tải ảnh trong `art/`.
+- Id của tài nguyên trong manifest là texture key của Phaser nên code phải dùng đúng id đó khi tải và khi hiển thị.
+- Kích thước khai báo trong manifest là kích thước thật của file PNG nên bố cục hiển thị phải suy ra từ đó và giữ nguyên tỷ lệ ảnh.
+
 ## Code đã được khóa sẵn
 
 Lint (`eslint.config.js`), readiness (`@fanplay/readiness-check`) và contract E2E (`@fanplay/playables-e2e`) kiểm tự động:

@@ -52,7 +52,7 @@ jobs:
           fi
 
       - name: Keep the E2E evidence
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-evidence
@@ -61,5 +61,7 @@ jobs:
             templates/*/test-results/
             games/*/playwright-report/
             games/*/test-results/
+            .playtest/asset-fixture-evidence/
+          include-hidden-files: true
           if-no-files-found: ${{ steps.e2e.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 14

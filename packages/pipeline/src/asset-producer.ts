@@ -99,8 +99,16 @@ export interface AssetSmokeReport {
     planDigest: string;
   };
   calls: AssetSmokeCallReport[];
-  callsSucceeded: number;
-  callsFailed: number;
+  /**
+   * Provider call totals. They are real numbers on every completed outcome
+   * (passed, provider-failed, and blocked before the provider). They are
+   * `null` with `callCountsKnown: false` and an empty `calls` list when an
+   * unexpected failure escaped the run and the true counts are unknown, so
+   * a diagnostic report never presents fabricated zeros as fact.
+   */
+  callsSucceeded: number | null;
+  callsFailed: number | null;
+  callCountsKnown: boolean;
   sample: AssetSmokeMeasuredImage | null;
   crop: (AssetSmokeMeasuredImage & { referenceWidth: number; referenceHeight: number }) | null;
   assets: (AssetSmokeMeasuredImage & { id: string })[];
@@ -208,6 +216,7 @@ function emptyAssetSmokeReport(
   status: AssetSmokeReport["status"],
   error: string | null,
   calls: AssetSmokeCallReport[],
+  callCountsKnown: boolean,
 ): AssetSmokeReport {
   return {
     schemaVersion: 1,
@@ -219,8 +228,11 @@ function emptyAssetSmokeReport(
       planDigest: computeVisualPlanDigest(ASSET_SMOKE_PLAN),
     },
     calls,
-    callsSucceeded: 0,
-    callsFailed: 0,
+    callsSucceeded: callCountsKnown ? calls.filter((call) => call.succeeded).length : null,
+    callsFailed: callCountsKnown
+      ? calls.filter((call) => call.attempted && !call.succeeded).length
+      : null,
+    callCountsKnown,
     sample: null,
     crop: null,
     assets: [],
@@ -231,12 +243,33 @@ function emptyAssetSmokeReport(
   };
 }
 
-/** Report for a run that never reached the provider because secrets were missing. */
+/**
+ * Report for a run that provably never reached the provider, for example
+ * because secrets were missing. The zero counts are known facts here: no
+ * call was attempted by construction, so `callCountsKnown` stays true.
+ */
 export function blockedAssetSmokeReport(generatedAt: string, error: string): AssetSmokeReport {
-  return emptyAssetSmokeReport(generatedAt, "blocked", error, [
-    { step: "sample", attempted: false, succeeded: false, requestId: null, error: null },
-    { step: "asset", attempted: false, succeeded: false, requestId: null, error: null },
-  ]);
+  return emptyAssetSmokeReport(
+    generatedAt,
+    "blocked",
+    error,
+    [
+      { step: "sample", attempted: false, succeeded: false, requestId: null, error: null },
+      { step: "asset", attempted: false, succeeded: false, requestId: null, error: null },
+    ],
+    true,
+  );
+}
+
+/**
+ * Report for a run that escaped through an unexpected failure (filesystem or
+ * otherwise), where provider calls may or may not have happened before the
+ * failure. Counts are unknown in that situation, so they are represented as
+ * `null` with an empty `calls` list and `callCountsKnown: false` instead of
+ * fabricated zeros that would read as facts.
+ */
+export function unexpectedAssetSmokeReport(generatedAt: string, error: string): AssetSmokeReport {
+  return emptyAssetSmokeReport(generatedAt, "failed", error, [], false);
 }
 
 async function contractSnapshot(
@@ -275,13 +308,17 @@ export async function runAssetSmoke(
     requestId: null,
     error: null,
   };
-  const report = emptyAssetSmokeReport(new Date().toISOString(), "failed", null, [
-    sampleCall,
-    assetCall,
-  ]);
+  const report = emptyAssetSmokeReport(
+    new Date().toISOString(),
+    "failed",
+    null,
+    [sampleCall, assetCall],
+    true,
+  );
 
   const finish = (status: "passed" | "failed"): AssetSmokeReport => {
     report.status = status;
+    report.callCountsKnown = true;
     report.callsSucceeded = report.calls.filter((call) => call.succeeded).length;
     report.callsFailed = report.calls.filter((call) => call.attempted && !call.succeeded).length;
     report.requestIds = report.calls

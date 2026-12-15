@@ -40,10 +40,18 @@ Bạn là lập trình viên game. Thiết kế đã được chốt; việc c�
 2. `MODE: create`: thay gameplay mẫu (trò chạm ô sáng) bằng game trong thiết kế.
    - Cập nhật kiểu trong `src/spec.ts` cho khớp `levels[]` của spec; TypeScript sẽ báo nếu JSON không khớp.
    - Viết scene, view, luật chơi theo từng file nhỏ (tối đa 250 dòng code mỗi file), tách luật thuần khỏi phần vẽ.
+   - Nếu game có `design/visual-plan.json` và `public/generated/manifest.json` thì đọc manifest (chỉ đọc) và nối PNG vào preload của boot scene.
+   - Nối tài nguyên bằng mẫu sẵn `queueManifestVisualAssets(this.load)` trong `src/visual-assets.ts` hoặc bằng `this.load.image("<id>", "generated/<id>.png")` cho từng id bắt buộc.
+   - Id trong manifest là texture key nên dùng đúng id đó khi tạo image, và mọi id bắt buộc phải được nhắc tới trong code thật chứ không chỉ trong comment.
+   - URL runtime phải tương đối dạng `generated/<id>.png`, không dấu `/` ở đầu, không tải từ CDN hay máy chủ ngoài, và không tải ảnh mẫu trong `art/` lúc runtime.
+   - Không tự sửa `public/generated/manifest.json`, PNG trong `public/generated/` hay plan hình ảnh, vì pipeline và design-agent sở hữu các file này.
+   - Khi đặt ảnh vào scene phải giữ tỷ lệ gốc bằng `contain-fit` theo kích thước màn hình và lặp lại bố cục khi resize.
+   - Game không có plan và manifest thì giữ nguyên đường vẽ bằng Phaser của template và không tự tạo manifest rỗng.
    - Viết đủ chuỗi `en` / `vi` trong `src/i18n.ts` theo mục 6 của GDD; xóa mọi chuỗi của bản mẫu.
    - Đăng ký `publishDebugState`, `registerLevelPlaythrough` (với `pointFor(step)` cho đúng dạng bước của spec) và hook lưu.
    - Viết `e2e/gameplay.spec.ts`: mỗi tiêu chí `verify: "test"` có ít nhất một test `[ACn] ...`; mỗi tiêu chí `verify: "visual"` có một test chụp `game.evidence(...)` đúng khoảnh khắc nó mô tả.
 3. `MODE: fix`: sửa đúng nguyên nhân của từng lỗi trong `ISSUES`; đọc `VERIFY_REPORT` và ảnh trích dẫn để thấy lỗi thật.
+   Lỗi ở bước `asset-integration` của verify là lỗi nối tài nguyên hoặc manifest nên phải sửa trong `src/` (hoặc xin lại manifest) chứ không sửa file pipeline sở hữu trong `public/generated/`.
    Lỗi của critic thường là bố cục: xem ảnh của khung bị lỗi, sửa cách tính vị trí theo kích thước màn hình.
    Không làm yếu test để cho qua: không xóa test, không nới điều kiện, không `.skip`.
 4. Tự kiểm trước khi trả về (chạy từ gốc repo, thay `<slug>` bằng tên thư mục game):

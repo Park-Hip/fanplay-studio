@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import {
   blockedAssetSmokeReport,
   runAssetSmoke,
+  unexpectedAssetSmokeReport,
   writeAssetSmokePlan,
   type AssetSmokeReport,
 } from "./asset-producer.ts";
@@ -21,9 +22,11 @@ import { createCloudflareFluxClient } from "./image-cloudflare.ts";
  * report are still written and no provider call is attempted. The report is
  * written on every outcome so a failed workflow run still uploads evidence.
  * A filesystem or other unexpected failure that escapes before or during the
- * run also lands in a diagnostic report (status `failed`, call counts not
- * fabricated) whenever the report path itself is writable; the stderr line
- * always carries the redacted detail.
+ * run also lands in a diagnostic report (status `failed`, empty `calls`,
+ * `null` counts and `callCountsKnown: false`, since provider calls may
+ * already have happened) whenever the report path itself is writable; the
+ * stderr line always carries the redacted detail. Completed outcomes keep
+ * their real counts instead.
  *
  * Usage: node packages/pipeline/src/image-smoke.ts [--out-dir <dir>] [--report <file>]
  */
@@ -101,11 +104,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
       accountId,
       apiToken,
     ]);
-    const diagnostic = blockedAssetSmokeReport(
+    const diagnostic = unexpectedAssetSmokeReport(
       new Date().toISOString(),
       `unexpected failure escaped the smoke run (provider call counts are unavailable for this run): ${detail}`,
     );
-    diagnostic.status = "failed";
     try {
       await writeReport(reportPath, diagnostic);
     } catch {

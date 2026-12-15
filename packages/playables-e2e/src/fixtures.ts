@@ -42,6 +42,186 @@ export interface Bounds {
   height: number;
 }
 
+/** One visible Phaser `Image` in the running game, keyed by its texture key. */
+export interface VisibleSceneImage {
+  readonly key: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What the running Phaser game actually holds: texture keys loaded into the texture
+ * manager (Phaser internals such as `__DEFAULT` excluded) and image objects that are
+ * visible in an active scene, inherit visible/alpha from their parents, and whose
+ * bounds intersect the scene camera view. Loaded alone does not prove display, and
+ * intersecting the view does not prove nothing occludes the image; tests assert both
+ * together and screenshots remain the layout evidence.
+ */
+export interface SceneTextureProbe {
+  readonly loadedTextureKeys: readonly string[];
+  readonly visibleImages: readonly VisibleSceneImage[];
+}
+
+export interface PhaserProbeRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface PhaserProbeObject {
+  readonly type?: unknown;
+  readonly texture?: { readonly key?: unknown } | undefined;
+  readonly visible?: unknown;
+  readonly alpha?: unknown;
+  readonly getBounds?: (() => PhaserProbeRect | undefined) | undefined;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly originX?: unknown;
+  readonly originY?: unknown;
+  readonly displayWidth?: unknown;
+  readonly displayHeight?: unknown;
+  readonly list?: unknown;
+}
+
+interface PhaserProbeScene {
+  readonly scene?: { readonly isVisible?: (() => boolean) | undefined } | undefined;
+  readonly cameras?:
+    | {
+        readonly main?:
+          | {
+              readonly visible?: unknown;
+              readonly worldView?: PhaserProbeRect | undefined;
+            }
+          | undefined;
+      }
+    | undefined;
+  readonly scale?: { readonly width?: unknown; readonly height?: unknown } | undefined;
+  readonly children?: { readonly list?: unknown } | undefined;
+}
+
+export interface PhaserProbeGame {
+  readonly textures?:
+    | {
+        readonly getTextureKeys?: (() => string[]) | undefined;
+        readonly list?: Readonly<Record<string, unknown>> | undefined;
+      }
+    | undefined;
+  readonly scene?:
+    | {
+        readonly getScenes?: ((active?: boolean) => PhaserProbeScene[]) | undefined;
+      }
+    | undefined;
+}
+
+/**
+ * Self-contained on purpose: Playwright serializes exactly this function into the page,
+ * so it may not close over module helpers. Unit tests call it with a fake game instead.
+ * Without an argument it reads `window.__phaserGame`, which games publish only under E2E.
+ */
+export function collectSceneTextureProbe(gameLike?: PhaserProbeGame): SceneTextureProbe {
+  const game =
+    gameLike ??
+    (typeof window !== "undefined"
+      ? (window as unknown as { __phaserGame?: PhaserProbeGame }).__phaserGame
+      : undefined);
+  if (!game) return { loadedTextureKeys: [], visibleImages: [] };
+  const rawLoaded =
+    typeof game.textures?.getTextureKeys === "function"
+      ? game.textures.getTextureKeys()
+      : Object.keys(game.textures?.list ?? {});
+  const loadedTextureKeys = rawLoaded
+    .filter((key) => typeof key === "string" && key.length > 0 && !key.startsWith("__"))
+    .sort((a, b) => a.localeCompare(b));
+  const visibleImages: VisibleSceneImage[] = [];
+  const intersects = (a: PhaserProbeRect, b: PhaserProbeRect): boolean =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  const boundsOf = (object: PhaserProbeObject): PhaserProbeRect | undefined => {
+    if (typeof object.getBounds === "function") {
+      try {
+        const rect = object.getBounds();
+        return rect &&
+          typeof rect.x === "number" &&
+          typeof rect.y === "number" &&
+          typeof rect.width === "number" &&
+          typeof rect.height === "number"
+          ? rect
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+    const { displayWidth, displayHeight, x, y } = object;
+    if (
+      typeof displayWidth !== "number" ||
+      typeof displayHeight !== "number" ||
+      typeof x !== "number" ||
+      typeof y !== "number"
+    ) {
+      return undefined;
+    }
+    const originX = typeof object.originX === "number" ? object.originX : 0.5;
+    const originY = typeof object.originY === "number" ? object.originY : 0.5;
+    return {
+      x: x - displayWidth * originX,
+      y: y - displayHeight * originY,
+      width: displayWidth,
+      height: displayHeight,
+    };
+  };
+  const visit = (
+    objects: unknown,
+    parentVisible: boolean,
+    parentAlpha: number,
+    view: PhaserProbeRect | undefined,
+  ): void => {
+    if (!Array.isArray(objects)) return;
+    for (const raw of objects) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const object = raw as PhaserProbeObject;
+      const ownAlpha = typeof object.alpha === "number" ? object.alpha : 1;
+      const alpha = parentAlpha * ownAlpha;
+      const visible = parentVisible && object.visible !== false && alpha > 0;
+      const key = object.texture?.key;
+      if (visible && object.type === "Image" && typeof key === "string" && key.length > 0) {
+        const bounds = boundsOf(object);
+        if (
+          bounds &&
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          (!view || intersects(bounds, view))
+        ) {
+          visibleImages.push({ key, width: bounds.width, height: bounds.height });
+        }
+      }
+      if (Array.isArray(object.list)) visit(object.list, visible, alpha, view);
+    }
+  };
+  const scenes = typeof game.scene?.getScenes === "function" ? game.scene.getScenes(true) : [];
+  for (const scene of scenes) {
+    const camera = scene.cameras?.main;
+    if (camera?.visible === false) continue;
+    const sceneVisible =
+      typeof scene.scene?.isVisible === "function" ? scene.scene.isVisible() : true;
+    let view = camera?.worldView;
+    if (!view) {
+      const scaleWidth = scene.scale?.width;
+      const scaleHeight = scene.scale?.height;
+      if (
+        typeof scaleWidth === "number" &&
+        typeof scaleHeight === "number" &&
+        scaleWidth > 0 &&
+        scaleHeight > 0
+      ) {
+        view = { x: 0, y: 0, width: scaleWidth, height: scaleHeight };
+      }
+    }
+    visit(scene.children?.list, sceneVisible, 1, view);
+  }
+  visibleImages.sort((a, b) => a.key.localeCompare(b.key));
+  return { loadedTextureKeys, visibleImages };
+}
+
 export interface GameDriver {
   page: Page;
   open<TGame extends object & E2EGameShape<TGame> = E2EGameConfig>(
@@ -59,6 +239,8 @@ export interface GameDriver {
   writeSampleSave<TSave = unknown>(): Promise<TSave>;
   /** Evaluates optional game-declared invariants (e.g. soft-lock detection) and returns violation messages. */
   checkInvariants(): Promise<string[]>;
+  /** Walks the running Phaser scene (via `window.__phaserGame`) for loaded textures and visible images. */
+  sceneTextures(): Promise<SceneTextureProbe>;
   calls(): Promise<FakeSdkCall[]>;
   savedData(): Promise<string>;
   consoleErrors(): readonly string[];
@@ -207,7 +389,9 @@ export const test = base.extend<{ game: GameDriver }>({
           await page.clock.resume();
         }
 
-        await page.goto("/");
+        // Relative to baseURL (not "/"): a game served under a subpath, as on Pages,
+        // must load from that subpath so its relative bundle and generated assets resolve.
+        await page.goto("./");
         await expect
           .poll(() => driver.calls().then((c) => c.map((call) => call.type)))
           .toContain("gameReady");
@@ -271,6 +455,9 @@ export const test = base.extend<{ game: GameDriver }>({
             .map((item) => item.trim())
             .filter((item) => item.length > 0);
         }),
+      async sceneTextures() {
+        return page.evaluate(collectSceneTextureProbe, undefined);
+      },
       calls: () => page.evaluate(() => window.__ytgameFake?.calls ?? []),
       savedData: () => page.evaluate(() => window.__ytgameFake?.savedData ?? ""),
       consoleErrors: () => [...recordedConsoleErrors],

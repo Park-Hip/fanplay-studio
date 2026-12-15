@@ -8,6 +8,12 @@ import { GAME_FONT_FAMILY, GridView } from "../grid-view.ts";
 import { stringsFor, type Strings } from "../i18n.ts";
 import { kit, type Language, type SaveData } from "../kit.ts";
 import { LEVELS, levelByNumber, type Level, type Step } from "../spec.ts";
+import {
+  layoutVisualImages,
+  visualAssetStates,
+  visualRefsFromRegistry,
+  type VisualAssetRef,
+} from "../visual-assets.ts";
 import { pixelRatio } from "../viewport.ts";
 
 export interface PlayData {
@@ -37,6 +43,8 @@ export class PlayScene extends Phaser.Scene {
   private nextBox!: Phaser.GameObjects.Rectangle;
   private nextText!: Phaser.GameObjects.Text;
   private nextCenter: ScreenPoint = { x: 0, y: 0 };
+  private visualRefs: VisualAssetRef[] = [];
+  private visualImages: { id: string; image: Phaser.GameObjects.Image }[] = [];
 
   constructor() {
     super("play");
@@ -52,6 +60,13 @@ export class PlayScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.visualRefs = visualRefsFromRegistry(this.registry.get("visualAssets") as unknown);
+    this.visualImages = [];
+    for (const ref of this.visualRefs) {
+      if (!this.textures.exists(ref.id)) continue;
+      const image = this.add.image(0, 0, ref.id).setOrigin(0.5);
+      this.visualImages.push({ id: ref.id, image });
+    }
     this.titleText = this.makeText(this.strings.title, "#f4f6ff", "700");
     this.levelText = this.makeText("", "#f4f6ff", "700");
     this.instructionText = this.makeText(this.strings.instruction, "#a9b0d6");
@@ -115,6 +130,7 @@ export class PlayScene extends Phaser.Scene {
       .setFontSize(`${String(Math.round(unit * 0.052))}px`)
       .setWordWrapWidth(wrapWidth);
     this.grid.layout(width, height, this.level.cols, this.level.rows);
+    layoutVisualImages(this.visualImages, width, unit);
 
     const nextWidth = Math.min(width * 0.66, unit * 0.78);
     const nextHeight = Math.max(unit * 0.11, height * 0.07);
@@ -210,10 +226,18 @@ export class PlayScene extends Phaser.Scene {
     const phaser = this.game;
     const sound = this.sound;
     const language = this.language;
-    const game = (): { level: number; step: number; status: string } => ({
+    const game = (): {
+      level: number;
+      step: number;
+      status: string;
+      visualAssets: ReturnType<typeof visualAssetStates>;
+    } => ({
       level: this.level.id,
       step: this.stepIndex,
       status: this.won ? "won" : "playing",
+      visualAssets: visualAssetStates(this.visualRefs, this.visualImages, (id) =>
+        this.textures.exists(id),
+      ),
     });
     publishDebugState<SaveData>(
       {

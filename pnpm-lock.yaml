@@ -41,6 +41,9 @@ importers:
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@24.19.4)
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
     devDependencies:
       '@fanplay/playables-e2e':
         specifier: workspace:*

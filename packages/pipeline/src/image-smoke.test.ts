@@ -39,6 +39,7 @@ describe("image-smoke CLI without secrets", () => {
       model: string;
       callsSucceeded: number;
       callsFailed: number;
+      callCountsKnown: boolean;
       calls: { attempted: boolean }[];
       error: string;
       plan: { planDigest: string };
@@ -47,6 +48,7 @@ describe("image-smoke CLI without secrets", () => {
     expect(report.model).toBe("@cf/black-forest-labs/flux-2-klein-4b");
     expect(report.callsSucceeded).toBe(0);
     expect(report.callsFailed).toBe(0);
+    expect(report.callCountsKnown).toBe(true);
     expect(report.calls.every((call) => !call.attempted)).toBe(true);
     expect(report.error).toContain("BLOCKED");
     expect(report.error).toContain("CLOUDFLARE_ACCOUNT_ID");
@@ -70,15 +72,17 @@ describe("image-smoke CLI without secrets", () => {
     const reportText = readFileSync(reportPath, "utf8");
     const report = JSON.parse(reportText) as {
       status: string;
-      callsSucceeded: number;
-      callsFailed: number;
+      callsSucceeded: number | null;
+      callsFailed: number | null;
+      callCountsKnown: boolean;
       calls: { attempted: boolean }[];
       error: string;
     };
     expect(report.status).toBe("failed");
-    expect(report.callsSucceeded).toBe(0);
-    expect(report.callsFailed).toBe(0);
-    expect(report.calls.every((call) => !call.attempted)).toBe(true);
+    expect(report.callsSucceeded).toBeNull();
+    expect(report.callsFailed).toBeNull();
+    expect(report.callCountsKnown).toBe(false);
+    expect(report.calls).toEqual([]);
     expect(report.error).toContain("unexpected failure");
     expect(reportText).not.toContain("account-must-not-leak");
     expect(reportText).not.toContain("token-must-not-leak");

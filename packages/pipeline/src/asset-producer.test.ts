@@ -9,8 +9,10 @@ import {
   ASSET_SMOKE_CROP_PATH,
   ASSET_SMOKE_PLAN,
   ASSET_SMOKE_SAMPLE_PATH,
+  blockedAssetSmokeReport,
   fitReferencePng,
   runAssetSmoke,
+  unexpectedAssetSmokeReport,
 } from "./asset-producer.ts";
 import { sha256 } from "./hash.ts";
 import {
@@ -261,5 +263,29 @@ describe("fitReferencePng", () => {
       width: fitted.width,
       height: fitted.height,
     });
+  });
+});
+
+describe("asset smoke report count honesty", () => {
+  it("keeps known zero counts for a run blocked before the provider", () => {
+    const report = blockedAssetSmokeReport("2026-12-15T00:00:00.000Z", "BLOCKED: missing secrets");
+    expect(report.status).toBe("blocked");
+    expect(report.callsSucceeded).toBe(0);
+    expect(report.callsFailed).toBe(0);
+    expect(report.callCountsKnown).toBe(true);
+    expect(report.calls).toHaveLength(2);
+    expect(report.calls.every((call) => !call.attempted)).toBe(true);
+  });
+
+  it("represents unknown counts as null with no calls for an unexpected failure", () => {
+    const report = unexpectedAssetSmokeReport(
+      "2026-12-15T00:00:00.000Z",
+      "unexpected failure escaped the smoke run",
+    );
+    expect(report.status).toBe("failed");
+    expect(report.callsSucceeded).toBeNull();
+    expect(report.callsFailed).toBeNull();
+    expect(report.callCountsKnown).toBe(false);
+    expect(report.calls).toEqual([]);
   });
 });
