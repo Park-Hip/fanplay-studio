@@ -28,6 +28,7 @@ export interface GamePaths {
   prompt: string;
   gdd: string;
   spec: string;
+  visualPlan: string;
   playtest: string;
   state: string;
   audit: string;
@@ -45,6 +46,7 @@ export function gamePaths(dir: string): GamePaths {
     prompt: path.join(dir, "PROMPT.md"),
     gdd: path.join(dir, "GAME_DESIGN.md"),
     spec: path.join(dir, "design", "spec.json"),
+    visualPlan: path.join(dir, "design", "visual-plan.json"),
     playtest,
     state: path.join(playtest, "state.json"),
     audit: path.join(playtest, "audit.jsonl"),

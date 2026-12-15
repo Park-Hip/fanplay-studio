@@ -45,7 +45,31 @@ const SPEC = {
   objectives: [
     { id: "AC1", action: "a", expected: "b", verify: "test" },
     { id: "AC2", action: "a", expected: "b", verify: "playthrough" },
-    { id: "AC3", action: "a", expected: "b", verify: "visual" },
+    {
+      id: "AC3",
+      action: "Mở màn chính",
+      expected: "Tài nguyên bắt buộc pipe-source hiện trên màn hình chính",
+      verify: "visual",
+    },
+  ],
+};
+const VISUAL_PLAN = {
+  schemaVersion: 1,
+  sample: {
+    id: "main-level",
+    path: "art/reference/main.png",
+    width: 1024,
+    height: 768,
+    prompt: "Flat 2D top-down puzzle board: pipes on the left, a sprout on the right.",
+  },
+  assets: [
+    {
+      id: "pipe-source",
+      role: "pipe source the player rotates",
+      appearsIn: "main level, left third of the board",
+      required: true,
+      referenceRegion: { x: 0.05, y: 0.3, width: 0.2, height: 0.4 },
+    },
   ],
 };
 const SHOT = ".playtest/verify/r/evidence/square--won.png";
@@ -53,12 +77,21 @@ const SCORES = { clarity: 4, rules_match_design: 4, layout: 4, feedback: 4, poli
 
 type Step = (call: AgentCall) => unknown;
 
-const designDone: Step = (call) => {
-  writeFileSync(path.join(call.gameDir, "GAME_DESIGN.md"), GDD);
-  mkdirSync(path.join(call.gameDir, "design"), { recursive: true });
-  writeFileSync(path.join(call.gameDir, "design", "spec.json"), JSON.stringify(SPEC));
-  return { status: "done", summary: "designed", issues: [] };
-};
+/** Writes a design (and a visual plan unless `plan` is undefined) like the design agent. */
+const designWriting =
+  (plan: unknown): Step =>
+  (call) => {
+    writeFileSync(path.join(call.gameDir, "GAME_DESIGN.md"), GDD);
+    mkdirSync(path.join(call.gameDir, "design"), { recursive: true });
+    writeFileSync(path.join(call.gameDir, "design", "spec.json"), JSON.stringify(SPEC));
+    if (plan !== undefined) {
+      const visualPlanPath =
+        call.fields.VISUAL_PLAN_PATH ?? path.join(call.gameDir, "design", "visual-plan.json");
+      writeFileSync(visualPlanPath, JSON.stringify(plan));
+    }
+    return { status: "done", summary: "designed", issues: [] };
+  };
+const designDone: Step = designWriting(VISUAL_PLAN);
 const done =
   (summary = "ok", issues: unknown[] = []): Step =>
   () => ({ status: "done", summary, issues });
@@ -95,7 +128,12 @@ function verifyReport(n: number, issues: Issue[]): VerifyReport {
 }
 
 function fakeRuntime(script: Record<string, Step[]>, verifies: Issue[][]) {
-  const calls: { name: string; mode: string | undefined; issues: string | undefined }[] = [];
+  const calls: {
+    name: string;
+    mode: string | undefined;
+    issues: string | undefined;
+    visualPlanPath: string | undefined;
+  }[] = [];
   let verifyCount = 0;
   const runtime: Runtime = {
     takenSlugs: () => Promise.resolve(new Set(["lamp-turn"])),
@@ -112,6 +150,7 @@ function fakeRuntime(script: Record<string, Step[]>, verifies: Issue[][]) {
         name: call.name,
         mode: call.fields.MODE,
         issues: call.fields.ISSUES ?? call.fields.PREVIOUS_ISSUES,
+        visualPlanPath: call.fields.VISUAL_PLAN_PATH,
       });
       const step = script[call.name]?.shift();
       if (!step) throw new Error(`unexpected ${call.name}`);
@@ -159,6 +198,7 @@ describe("runPipeline", () => {
       "implement-agent:create",
       "critic-agent:",
     ]);
+    expect(calls[0]?.visualPlanPath).toContain(path.join("design", "visual-plan.json"));
     expect(readFileSync(path.join(result.gameDir, "index.html"), "utf8")).toBe(
       "<title>Lamp Turn</title>",
     );
@@ -242,6 +282,38 @@ describe("runPipeline", () => {
     const result = await run(stuck.runtime);
     expect(result.verdict).toBe("BLOCKED");
     expect(result.reason).toMatch(/^the design gate still fails/);
+  });
+
+  it("retries design when the visual plan is missing, then passes on the revised plan", async () => {
+    const { runtime, calls } = fakeRuntime(
+      {
+        "design-agent": [designWriting(undefined), designDone],
+        "implement-agent": [done()],
+        "critic-agent": [critic()],
+      },
+      [[]],
+    );
+    expect((await run(runtime)).verdict).toBe("PASS");
+    expect(calls[0]?.visualPlanPath).toContain(path.join("design", "visual-plan.json"));
+    expect(calls[1]).toMatchObject({ name: "design-agent", mode: "revise" });
+    expect(calls[1]?.issues).toContain("design/visual-plan.json is missing");
+  });
+
+  it("blocks when the visual plan stays invalid after the design retries", async () => {
+    const duplicatePlan = structuredClone(VISUAL_PLAN);
+    const asset = duplicatePlan.assets[0];
+    if (!asset) throw new Error("fixture asset list is empty");
+    duplicatePlan.assets.push(structuredClone(asset));
+    const { runtime, calls } = fakeRuntime(
+      { "design-agent": [designWriting(duplicatePlan), designWriting(duplicatePlan)] },
+      [],
+    );
+    const result = await run(runtime);
+    expect(result.verdict).toBe("BLOCKED");
+    expect(result.reason).toContain("design/visual-plan.json");
+    expect(result.reason).toContain("assets[1].id pipe-source is duplicated");
+    expect(calls[1]).toMatchObject({ name: "design-agent", mode: "revise" });
+    expect(calls[1]?.issues).toContain("pipe-source is duplicated");
   });
 
   it("blocks when the design agent declares the idea out of scope", async () => {

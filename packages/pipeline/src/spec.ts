@@ -1,6 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { PipelineConfig } from "./config.ts";
 import type { GamePaths } from "./paths.ts";
+import {
+  validateVisualPlan,
+  VISUAL_PLAN_RELATIVE_PATH,
+  type VisualPlan,
+} from "./visual-contract.ts";
 
 /**
  * How an objective in `design/spec.json` is proven:
@@ -131,26 +136,107 @@ export function gddProblems(markdown: string | undefined): string[] {
   return problems;
 }
 
-/** The design gate: both halves of the design exist and pass their checks. */
+export interface DesignGateOptions {
+  /**
+   * When true, a run must carry a visual plan. When false (the default, for
+   * legacy callers such as `verify`), a missing plan is fine but a plan that
+   * is present is still schema-checked.
+   */
+  requireVisualPlan?: boolean;
+}
+
+/**
+ * Whether `text` names `id` as a full kebab-case identifier, not as a substring
+ * of a longer word: a letter, digit or dash on either side means the id is only
+ * part of another token (for example `tree` inside `street` or `treehouse`).
+ * Ids reaching this helper passed `validateVisualPlan`, so they contain only
+ * `[a-z0-9-]` and need no further escaping in the pattern.
+ */
+function namesAssetId(text: string, id: string): boolean {
+  return new RegExp(`(?<![A-Za-z0-9-])${id}(?![A-Za-z0-9-])`).test(text);
+}
+
+/**
+ * The visual objectives that prove required assets on screen: every required
+ * asset id from the plan must appear as a full id in the action or expected
+ * text of at least one `verify: "visual"` objective. One objective may name
+ * several ids; naming only some of them still fails for the missing ones.
+ */
+function visualObjectiveProblems(
+  spec: GameSpec | undefined,
+  plan: VisualPlan | undefined,
+): string[] {
+  if (!spec || !plan) return [];
+  const requiredIds = plan.assets.filter((asset) => asset.required).map((asset) => asset.id);
+  if (requiredIds.length === 0) return [];
+  const visualObjectives = spec.objectives.filter((objective) => objective.verify === "visual");
+  const missingIds = requiredIds.filter(
+    (id) =>
+      !visualObjectives.some((objective) =>
+        namesAssetId(`${objective.action}\n${objective.expected}`, id),
+      ),
+  );
+  if (missingIds.length === 0) return [];
+  return [
+    `design/spec.json: objectives with "verify": "visual" must name every required visual asset id as a full id in action or expected (missing: ${missingIds.join(", ")}) so screenshots can prove those assets appear on screen`,
+  ];
+}
+
+/**
+ * The design gate: the GDD, the spec, and - when required or present - the
+ * visual plan pass their checks. The visual plan check is schema-only
+ * (`validateVisualPlan`): the sample image and manifest do not exist yet at
+ * design time, because the pipeline creates them in a later step.
+ */
 export function designGate(
   paths: GamePaths,
   limits: PipelineConfig["spec"],
+  options: DesignGateOptions = {},
 ): { spec: GameSpec | undefined; problems: string[] } {
   const gdd = existsSync(paths.gdd) ? readFileSync(paths.gdd, "utf8") : undefined;
   const problems = gddProblems(gdd);
-  if (!existsSync(paths.spec))
-    return { spec: undefined, problems: [...problems, "design/spec.json is missing"] };
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(paths.spec, "utf8"));
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    return {
-      spec: undefined,
-      problems: [...problems, `design/spec.json is not valid JSON: ${message}`],
-    };
+
+  let spec: GameSpec | undefined;
+  if (!existsSync(paths.spec)) {
+    problems.push("design/spec.json is missing");
+  } else {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(readFileSync(paths.spec, "utf8"));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      problems.push(`design/spec.json is not valid JSON: ${message}`);
+    }
+    if (raw !== undefined) {
+      const checked = validateSpec(raw, limits);
+      spec = checked.spec;
+      problems.push(...checked.problems.map((problem) => `design/spec.json: ${problem}`));
+    }
   }
-  const checked = validateSpec(raw, limits);
-  const all = [...problems, ...checked.problems.map((problem) => `design/spec.json: ${problem}`)];
-  return { spec: all.length === 0 ? checked.spec : undefined, problems: all };
+
+  let plan: VisualPlan | undefined;
+  const visualPlanPath = paths.visualPlan;
+  if (!existsSync(visualPlanPath)) {
+    if (options.requireVisualPlan === true) {
+      problems.push(`${VISUAL_PLAN_RELATIVE_PATH} is missing`);
+    }
+  } else {
+    let rawPlan: unknown;
+    try {
+      rawPlan = JSON.parse(readFileSync(visualPlanPath, "utf8"));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      problems.push(`${VISUAL_PLAN_RELATIVE_PATH} is not valid JSON: ${message}`);
+    }
+    if (rawPlan !== undefined) {
+      const checkedPlan = validateVisualPlan(rawPlan);
+      plan = checkedPlan.plan;
+      problems.push(
+        ...checkedPlan.problems.map((problem) => `${VISUAL_PLAN_RELATIVE_PATH}: ${problem}`),
+      );
+    }
+  }
+
+  problems.push(...visualObjectiveProblems(spec, plan));
+  return { spec: problems.length === 0 ? spec : undefined, problems };
 }

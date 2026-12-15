@@ -1,7 +1,8 @@
 # Mẫu GAME_DESIGN.md
 
 `GAME_DESIGN.md` là nửa đọc-bằng-người của thiết kế; `design/spec.json` là nửa máy đọc ([spec-schema.md](spec-schema.md)).
-Hai nửa phải nói cùng một điều: tiêu chí, màn và lời giải trong GDD khớp từng mục với spec.
+Kế hoạch hình ảnh `design/visual-plan.json` là phần máy đọc cho màn chơi chính ([visual-plan.md](visual-plan.md)).
+Các phần phải nói cùng một điều: tiêu chí, màn và lời giải trong GDD khớp từng mục với spec.
 Gate kiểm đủ chín mục đánh số dưới đây, đúng thứ tự, tiêu đề bắt đầu bằng `## <số>. `, và không còn chữ `TODO`.
 Viết tiếng Việt; chuỗi hiển thị trong game ghi cả `en` và `vi`.
 
@@ -39,7 +40,12 @@ Lời giải ghi trong spec là chuỗi bước chạm; nêu cách tự kiểm l
 
 Bố cục theo ba khung: điện thoại dọc, máy tính ngang, vuông. Vùng nào chứa bảng chơi, chữ, nút.
 Kích thước tương đối (tỷ lệ theo cạnh ngắn của màn hình), vùng chạm tối thiểu khoảng 44 CSS pixel.
-Bảng màu (mã hex), hình khối dùng cho từng đối tượng; game vẽ bằng code, không dùng ảnh ngoài.
+Bảng màu (mã hex), hình khối dùng cho từng đối tượng; game vẽ bằng code cho phần động.
+Liệt kê tài nguyên hình ảnh của màn chính bằng đúng `id`, `role`, `appearsIn` và `required` trong `design/visual-plan.json`.
+Vùng tham chiếu chuẩn hóa trong kế hoạch hình ảnh chỉ nói hình lấy từ đâu trong ảnh mẫu.
+Vị trí và kích thước hiển thị của từng tài nguyên do mục này quyết cho từng khung hình.
+PNG do pipeline tạo và đóng gói cùng bản build được dùng bằng đường dẫn tương đối `generated/<id>.png`.
+Game không tải tài nguyên từ mạng ngoài khi chơi.
 Phản hồi thị giác cho từng sự kiện: chạm đúng, chạm sai, thắng, thua.
 
 ## 6. Chữ hiển thị
@@ -64,6 +70,10 @@ Bảng trùng khớp với `objectives` trong spec:
 | --- | -------- | ---------------- | --------- |
 
 `Kiểm bằng` là `test` (test tự động qua giao diện), `playthrough` (chơi lời giải màn 1-3) hoặc `visual` (critic xem ảnh).
+Mọi định danh của tài nguyên `"required": true` trong `design/visual-plan.json` phải xuất hiện như một định danh đầy đủ trong `action` hoặc `expected` của ít nhất một tiêu chí `visual`.
+Một tiêu chí `visual` có thể nêu nhiều định danh bắt buộc trong cùng một câu.
+Định danh chỉ xuất hiện bên trong một từ dài hơn không được tính là đã nêu.
+Tiêu chí hình ảnh mô tả khoảnh khắc chụp được cảnh từng tài nguyên bắt buộc đang hiện trên màn hình chính.
 Mỗi tiêu chí là một hành vi quan sát được, không phải cảm nhận ("chữ thắng hiện và không che bảng" thay vì "đẹp").
 
 ## 9. Ngoài phạm vi

@@ -168,6 +168,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         PROMPT_PATH: paths.prompt,
         GDD_PATH: paths.gdd,
         SPEC_PATH: paths.spec,
+        VISUAL_PLAN_PATH: paths.visualPlan,
         REF_DIR,
         MIN_LEVELS: String(config.spec.minLevels),
         MIN_OBJECTIVES: String(config.spec.minObjectives),
@@ -179,7 +180,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         throw new Stop("BLOCKED", `design-agent return: ${returned}`);
       if (returned.status === "blocked")
         throw new Stop("BLOCKED", `design-agent blocked: ${returned.summary}`);
-      const gate = designGate(paths, config.spec);
+      const gate = designGate(paths, config.spec, { requireVisualPlan: true });
       if (gate.spec) {
         spec = gate.spec;
         await syncTitle(paths, spec.title.en);
