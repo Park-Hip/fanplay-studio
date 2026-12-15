@@ -11,6 +11,11 @@ on:
       issue_number:
         description: "Idea issue number to run"
         required: true
+      mode:
+        description: "Run the game pipeline or the isolated image API smoke"
+        type: choice
+        options: [pipeline, asset-smoke]
+        default: pipeline
 
 concurrency:
   group: idea-${{ github.event.issue.number || inputs.issue_number }}
@@ -19,9 +24,18 @@ concurrency:
 permissions: {}
 
 jobs:
+  asset-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'asset-smoke' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/asset-smoke.yml
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
   run:
     name: Run lượt
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'idea' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'asset-smoke') || github.event.label.name == 'idea' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
