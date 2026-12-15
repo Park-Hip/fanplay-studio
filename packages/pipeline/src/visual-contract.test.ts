@@ -47,7 +47,6 @@ function readPlan(dir: string): VisualPlan {
   return raw as VisualPlan;
 }
 
-/** First entry of a fixture list, which every fixture guarantees to exist. */
 function firstAsset<T>(items: readonly T[]): T {
   const item = items[0];
   if (!item) throw new Error("fixture list is empty");
@@ -114,7 +113,7 @@ describe("readPngDimensions and cropRegionToPixels", () => {
       readPngDimensions(Buffer.from("not a png at all, just text")),
     ).resolves.toBeUndefined();
     await expect(readPngDimensions(Buffer.alloc(0))).resolves.toBeUndefined();
-    // PNG signature + a complete IHDR chunk and nothing else: no image data at all.
+
     await expect(readPngDimensions(sample.subarray(0, 33))).resolves.toBeUndefined();
     await expect(
       readPngDimensions(sample.subarray(0, Math.floor(sample.length / 2))),

@@ -7,7 +7,6 @@ import { enforceOwnership, takeSnapshot, type OwnershipResult, type Writer } fro
 import { ROOT } from "./paths.ts";
 import { agentEnv, invocation, summarize } from "./runtimes.ts";
 
-/** Dispatch fields in GCA's `KEY: value` form; multi-line values follow their key. */
 export function dispatchPrompt(fields: Readonly<Record<string, string>>): string {
   const lines = Object.entries(fields).map(([key, value]) =>
     value.includes("\n") ? `${key}:\n${value}` : `${key}: ${value}`,
@@ -27,19 +26,15 @@ export interface AgentCall {
 
 export interface AgentRun {
   name: AgentName;
-  /** The parsed JSON the agent wrote to RETURN_PATH, if any. */
+
   returned: unknown;
-  /** Why the call itself failed (exit code, timeout, no return file), when it did. */
+
   problem: string | undefined;
   durationMs: number;
   costUsd: number | undefined;
   ownership: OwnershipResult;
 }
 
-/**
- * Runs one agent headless on its configured runtime (see `runtimes.ts`), whose permissions bound
- * what it may touch, then enforces single-writer ownership on what it changed.
- */
 export async function runAgent(call: AgentCall): Promise<AgentRun> {
   const snapshot = await takeSnapshot(call.gameDir);
   await rm(call.returnPath, { force: true });
@@ -86,7 +81,6 @@ export async function runAgent(call: AgentCall): Promise<AgentRun> {
   };
 }
 
-/** The return every producer agent writes: GCA's done/blocked contract plus routed issues. */
 interface ProducerReturn {
   status: "done" | "blocked";
   summary: string;

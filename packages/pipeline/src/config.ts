@@ -7,25 +7,23 @@ export type AgentRuntime = "opencode" | "claude";
 
 export interface AgentLimits {
   runtime: AgentRuntime;
-  /** `provider/model` for OpenCode, a Claude model id for Claude Code. */
+
   model: string;
   timeoutMinutes: number;
-  /** Claude Code only; an OpenCode agent's step cap is `steps` in its definition. */
+
   maxTurns: number | undefined;
 }
 
 export interface PipelineConfig {
   agents: Record<AgentName, AgentLimits>;
   pipeline: {
-    /** Fix -> re-verify cycles after the first verify. */
     maxRepairRounds: number;
-    /** Extra design attempts when the design gate rejects the spec. */
+
     designRetries: number;
     verifyTimeoutMinutes: number;
   };
   spec: { minLevels: number; minObjectives: number };
   critic: {
-    /** Every score (1-5) must reach this for the critic gate to pass. */
     minScore: number;
   };
 }

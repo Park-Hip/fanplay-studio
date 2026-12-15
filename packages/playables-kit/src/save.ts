@@ -1,36 +1,27 @@
 import { KitError, toKitError } from "./errors.ts";
 import type { PlayablesHost } from "./host.ts";
 
-/** Hard limit from the certification rules (MUST be < 3 MiB). */
 export const SAVE_LIMIT_BYTES = 3 * 1024 * 1024;
-/** Recommended limit from the certification rules (SHOULD be < 500 KiB). */
+
 export const SAVE_SOFT_LIMIT_BYTES = 500 * 1024;
 
 export interface SaveOptions<T> {
-  /**
-   * Schema version of the save data. Bump it whenever the shape of `T` changes, and teach
-   * `migrate` how to read the previous versions: the rules require reading old saves.
-   */
   version: number;
-  /** Data for a player who has never saved. */
+
   initial: () => T;
-  /** Upgrades data written by an older `version`. */
+
   migrate?: (data: unknown, fromVersion: number) => T;
-  /** Receives non-fatal problems, such as an unreadable save or a save above the soft limit. */
+
   onWarning?: (message: string) => void;
 }
 
 export interface SaveStore<T> {
-  /** Loads the save. MUST resolve before the first `save()`. Safe to call more than once. */
   load(): Promise<T>;
-  /**
-   * Persists `data`. Writes are serialized: while one is in flight, only the latest pending
-   * value is written next. Resolves once `data` (or a newer value) is stored.
-   */
+
   save(data: T): Promise<void>;
-  /** The last loaded or saved value, or `undefined` before `load()` resolves. */
+
   readonly current: T | undefined;
-  /** Resolves once every queued write has settled. */
+
   flush(): Promise<void>;
 }
 
@@ -48,10 +39,6 @@ function isEnvelope(value: unknown): value is Envelope {
   );
 }
 
-/**
- * Size used for the limit check. The SDK does not say how it measures the string, so this
- * assumes the worst case of 2 bytes per UTF-16 code unit.
- */
 export function measureSaveBytes(serialized: string): number {
   return serialized.length * 2;
 }
@@ -125,8 +112,7 @@ export function createSaveStore<T>(host: PlayablesHost, options: SaveOptions<T>)
           new KitError("SAVE_BEFORE_LOAD", "save() called before load() resolved."),
         );
       }
-      // JSON.stringify always emits well-formed UTF-16 (lone surrogates are escaped), which the
-      // SDK requires.
+
       const serialized = JSON.stringify({ v: options.version, d: data } satisfies Envelope);
       const bytes = measureSaveBytes(serialized);
       if (bytes >= SAVE_LIMIT_BYTES) {

@@ -21,24 +21,6 @@ import {
   type VisualPlan,
 } from "./visual-contract.ts";
 
-/**
- * Version 1 asset producer smoke: exactly two sequential provider calls.
- *
- * Call one generates the sample mockup (768x1024 portrait) for a pipe-and-tree
- * puzzle level. The producer then crops the planned tree region out of that
- * exact mockup with sharp, writes the crop under `art/`, fits a reference
- * copy inside 511x511 when the crop is larger, and call two generates the
- * runtime asset PNG from that crop. If call one fails, call two never runs
- * and no other provider is tried.
- *
- * Outputs land in one output directory shaped like a game folder so the real
- * `checkVisualContract` gate can verify them: the plan at
- * `design/visual-plan.json`, the mockup and crop under `art/`, the runtime
- * PNG at `public/generated/<id>.png` and the manifest beside it. The returned
- * report is secret-free: model, call outcomes, request identifiers when the
- * provider sent them, measured sizes and hashes, and the specific error.
- */
-
 export const ASSET_SMOKE_SAMPLE_ID = "pipe-tree-level";
 export const ASSET_SMOKE_ASSET_ID = "tree";
 export const ASSET_SMOKE_SAMPLE_PATH = "art/reference/pipe-tree-level.png";
@@ -57,7 +39,6 @@ const ASSET_SMOKE_ASSET: VisualPlan["assets"][number] = {
   referenceRegion: ASSET_SMOKE_REGION,
 };
 
-/** The version 1 smoke plan: one portrait sample and one required tree asset. */
 export const ASSET_SMOKE_PLAN: VisualPlan = {
   schemaVersion: 1,
   sample: {
@@ -99,13 +80,7 @@ export interface AssetSmokeReport {
     planDigest: string;
   };
   calls: AssetSmokeCallReport[];
-  /**
-   * Provider call totals. They are real numbers on every completed outcome
-   * (passed, provider-failed, and blocked before the provider). They are
-   * `null` with `callCountsKnown: false` and an empty `calls` list when an
-   * unexpected failure escaped the run and the true counts are unknown, so
-   * a diagnostic report never presents fabricated zeros as fact.
-   */
+
   callsSucceeded: number | null;
   callsFailed: number | null;
   callCountsKnown: boolean;
@@ -145,7 +120,6 @@ async function writeOutputFile(
   await writeFile(absolute, contents);
 }
 
-/** Writes the smoke visual plan into the output directory and returns it. */
 export async function writeAssetSmokePlan(outDir: string): Promise<VisualPlan> {
   await writeOutputFile(
     outDir,
@@ -168,11 +142,6 @@ async function measurePng(bytes: Buffer, relative: string): Promise<AssetSmokeMe
   };
 }
 
-/**
- * Fits a reference crop for the provider: reference inputs must be strictly
- * smaller than 512x512, so a larger crop is resized inside 511x511 keeping
- * its aspect ratio. A crop already inside the limit is returned unchanged.
- */
 export async function fitReferencePng(
   cropPng: Uint8Array,
 ): Promise<{ png: Buffer; width: number; height: number; resized: boolean }> {
@@ -243,11 +212,6 @@ function emptyAssetSmokeReport(
   };
 }
 
-/**
- * Report for a run that provably never reached the provider, for example
- * because secrets were missing. The zero counts are known facts here: no
- * call was attempted by construction, so `callCountsKnown` stays true.
- */
 export function blockedAssetSmokeReport(generatedAt: string, error: string): AssetSmokeReport {
   return emptyAssetSmokeReport(
     generatedAt,
@@ -261,13 +225,6 @@ export function blockedAssetSmokeReport(generatedAt: string, error: string): Ass
   );
 }
 
-/**
- * Report for a run that escaped through an unexpected failure (filesystem or
- * otherwise), where provider calls may or may not have happened before the
- * failure. Counts are unknown in that situation, so they are represented as
- * `null` with an empty `calls` list and `callCountsKnown: false` instead of
- * fabricated zeros that would read as facts.
- */
 export function unexpectedAssetSmokeReport(generatedAt: string, error: string): AssetSmokeReport {
   return emptyAssetSmokeReport(generatedAt, "failed", error, [], false);
 }
@@ -283,12 +240,6 @@ async function contractSnapshot(
   }
 }
 
-/**
- * Runs the two-call smoke into `outDir` and returns the secret-free report.
- * Provider failures are reported, not thrown, so the CLI can always write the
- * report file. A pass is reported only after `checkVisualContract` succeeds
- * on the files written to disk.
- */
 export async function runAssetSmoke(
   outDir: string,
   client: ImageGenerationClient,

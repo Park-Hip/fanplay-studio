@@ -100,7 +100,7 @@ function specNamingRequiredAsset(): Record<string, unknown> {
       {
         id: "AC3",
         action: "Mở màn chính",
-        // One visual objective names every required id from VISUAL_PLAN.
+
         expected: "Tài nguyên bắt buộc pipe-source và sprout-goal hiện trên màn hình chính",
         verify: "visual",
       },
@@ -119,7 +119,6 @@ function writeGateFile(dir: string, relative: string, contents: string): void {
   writeFileSync(path.join(dir, relative), contents);
 }
 
-/** A temp game with a valid GDD and spec; the caller adds a visual plan (or not). */
 function tempGame(specValue: Record<string, unknown> = specNamingRequiredAsset()): string {
   const dir = mkdtempSync(path.join(tmpdir(), "fanplay-design-gate-"));
   gateDirs.push(dir);
@@ -136,7 +135,6 @@ function writeVisualPlan(dir: string, plan: unknown): void {
   writeGateFile(dir, "design/visual-plan.json", JSON.stringify(plan));
 }
 
-/** First entry of an asset list, which every fixture here guarantees to exist. */
 function firstAsset<T>(items: readonly T[]): T {
   const item = items[0];
   if (!item) throw new Error("fixture asset list is empty");
@@ -249,7 +247,7 @@ describe("designGate with a visual plan", () => {
         {
           id: "AC3",
           action: "Mở màn chính",
-          // "tree" occurs only inside "street" and "treehouse", never as an id.
+
           expected: "pipe-source hiện cạnh street và treehouse trên màn hình chính",
           verify: "visual",
         },

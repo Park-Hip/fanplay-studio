@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title>Game Shell</title>
-    <!-- The Playables SDK MUST load before any game code. Keep it first and blocking. -->
     <script src="https://www.youtube.com/game_api/v1"></script>
     <style>
       html,
@@ -21,8 +20,6 @@
         -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
       }
-      /* The game renders at physical pixels and zooms down (src/viewport.ts). Pin the canvas to
-         the exact viewport so fractional device pixel ratios never leave a sub-pixel overflow. */
       #game canvas {
         display: block;
         width: 100vw !important;

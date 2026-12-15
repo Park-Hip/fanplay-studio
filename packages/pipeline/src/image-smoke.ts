@@ -11,26 +11,6 @@ import {
 } from "./asset-producer.ts";
 import { createCloudflareFluxClient } from "./image-cloudflare.ts";
 
-/**
- * Smoke executable for the Cloudflare FLUX adapter: exactly two sequential
- * real requests when everything succeeds (sample mockup, then asset from the
- * cropped mockup region).
- *
- * This CLI is the only place that reads `CLOUDFLARE_ACCOUNT_ID` and
- * `CLOUDFLARE_API_TOKEN` from the environment. It never prints their values.
- * When either is missing, the run is BLOCKED: the plan and a secret-free
- * report are still written and no provider call is attempted. The report is
- * written on every outcome so a failed workflow run still uploads evidence.
- * A filesystem or other unexpected failure that escapes before or during the
- * run also lands in a diagnostic report (status `failed`, empty `calls`,
- * `null` counts and `callCountsKnown: false`, since provider calls may
- * already have happened) whenever the report path itself is writable; the
- * stderr line always carries the redacted detail. Completed outcomes keep
- * their real counts instead.
- *
- * Usage: node packages/pipeline/src/image-smoke.ts [--out-dir <dir>] [--report <file>]
- */
-
 export const ASSET_SMOKE_ACCOUNT_ENV = "CLOUDFLARE_ACCOUNT_ID";
 export const ASSET_SMOKE_TOKEN_ENV = "CLOUDFLARE_API_TOKEN";
 export const ASSET_SMOKE_DEFAULT_OUT_DIR = "asset-smoke-out";
@@ -44,7 +24,6 @@ function envValue(env: NodeJS.ProcessEnv, name: string): string {
   return env[name]?.trim() ?? "";
 }
 
-/** Strips the exact env credential values from an unexpected error message. */
 function redactEnvSecrets(message: string, secrets: readonly string[]): string {
   let result = message;
   for (const secret of secrets) {
@@ -53,7 +32,6 @@ function redactEnvSecrets(message: string, secrets: readonly string[]): string {
   return result.replace(/\s+/g, " ").trim().slice(0, 500);
 }
 
-/** Runs the smoke CLI. Returns the process exit code: 0 only on a contract-backed pass. */
 export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const { values } = parseArgs({
     args: argv,
@@ -97,9 +75,6 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     }
     return report.status === "passed" ? 0 : 1;
   } catch (error: unknown) {
-    // Unexpected failure (filesystem or otherwise) before a completed run:
-    // keep a diagnostic report instead of losing the evidence entirely. The
-    // run is failed, never passed, and call counts are not invented here.
     const detail = redactEnvSecrets(error instanceof Error ? error.message : String(error), [
       accountId,
       apiToken,
@@ -108,12 +83,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
       new Date().toISOString(),
       `unexpected failure escaped the smoke run (provider call counts are unavailable for this run): ${detail}`,
     );
-    try {
-      await writeReport(reportPath, diagnostic);
-    } catch {
-      // The report path itself may be the unwritable part; the stderr line
-      // below is then the remaining diagnostic channel.
-    }
+    await writeReport(reportPath, diagnostic).catch(() => undefined);
     process.stderr.write(`${diagnostic.error ?? "unexpected failure"}\n`);
     return 1;
   }

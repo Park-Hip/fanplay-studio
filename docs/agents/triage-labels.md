@@ -1,8 +1,12 @@
-# Nhãn giao việc
+# Nhãn triage
 
-| Vai trò             | Nhãn GitHub       | Ý nghĩa                                                    |
-| ------------------- | ----------------- | ---------------------------------------------------------- |
-| Sẵn sàng giao agent | `ready-for-agent` | Phạm vi, tiêu chí nghiệm thu và quan hệ chặn đã được chốt. |
+| Vai trò           | Nhãn GitHub       | Ý nghĩa                               |
+| ----------------- | ----------------- | ------------------------------------- |
+| `needs-triage`    | `needs-triage`    | Cần người duy trì đánh giá.           |
+| `needs-info`      | `needs-info`      | Chờ thông tin từ người báo.           |
+| `ready-for-agent` | `ready-for-agent` | Đủ phạm vi và tiêu chí để giao agent. |
+| `ready-for-human` | `ready-for-human` | Cần con người thực hiện.              |
+| `wontfix`         | `wontfix`         | Không thực hiện.                      |
 
-Nhãn này đã tồn tại trên repo và được người vận hành chọn cho các ticket áp dụng GCA.
-Quan hệ chặn quyết định ticket có thể bắt đầu hay chưa, kể cả khi ticket đã có nhãn.
+Khi skill nhắc một vai trò, dùng nhãn cùng hàng trong bảng.
+Quan hệ chặn vẫn quyết định ticket được bắt đầu hay chưa.

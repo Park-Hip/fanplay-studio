@@ -18,19 +18,17 @@ import { lockedFileProblems } from "./locked.ts";
 import { gamePaths, ROOT, TEMPLATE_DIR, toPosix } from "./paths.ts";
 import type { GameSpec } from "./spec.ts";
 
-/** The Playables viewport projects of `@fanplay/playables-e2e` (a unit test keeps them in sync). */
 export const PROJECTS: readonly string[] = ["phone-portrait", "desktop-landscape", "square"];
 
 interface StepResult {
   name: string;
   ok: boolean;
   durationMs: number;
-  /** Last lines of output when the step failed. */
+
   output?: string | undefined;
 }
 
 interface Evidence {
-  /** Relative to the game directory, under `.playtest/verify/<runId>/`. */
   path: string;
   project: string;
   test: string;
@@ -38,7 +36,6 @@ interface Evidence {
   sha256: string;
 }
 
-/** Everything one verify run proved about one exact build. The pipeline keeps it in memory. */
 export interface VerifyReport {
   runId: string;
   startedAt: string;
@@ -68,7 +65,6 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Signs that the machine, not the game, failed: these stop the run instead of costing a round. */
 const INFRA_PATTERNS = [
   /Executable doesn't exist/i,
   /browserType\.launch/i,
@@ -92,10 +88,6 @@ function safeName(text: string): string {
   );
 }
 
-/**
- * Formats, checks, builds and plays the game in every viewport, then binds the result to the
- * build digest. Formatting is the pipeline's job, so a slip never costs a repair round.
- */
 export async function verifyGame(
   dir: string,
   spec: GameSpec,
@@ -148,8 +140,7 @@ export async function verifyGame(
     exec(PNPM, ["exec", "eslint", rel, "--max-warnings", "0"], { cwd: ROOT }),
   );
   await step("typecheck", () => exec(PNPM, ["--filter", pkg, "typecheck"], { cwd: ROOT }));
-  // The asset gate runs before the build: a broken manifest or an unreferenced required
-  // asset fails here instead of shipping a build that can never load its art.
+
   const built = assetsOk
     ? await step("build", () => exec(PNPM, ["--filter", pkg, "build"], { cwd: ROOT }))
     : false;
@@ -232,16 +223,10 @@ export async function verifyGame(
   return report;
 }
 
-/**
- * Whether a test's screenshots are evidence of what a player sees. The monkey test ends on a random
- * state after random resizes (sometimes a blank canvas under the frozen test clock), so its
- * screenshots would only mislead the critic.
- */
 export function keepsEvidence(title: string): boolean {
   return !/\(@monkey\)|@monkey\b/.test(title);
 }
 
-/** Copies every screenshot out of `test-results/` (wiped by the next run) and hashes it. */
 async function keepEvidence(
   dir: string,
   runId: string,

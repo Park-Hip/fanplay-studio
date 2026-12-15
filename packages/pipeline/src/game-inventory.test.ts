@@ -35,18 +35,14 @@ describe("hasSourceFiles and listSourceGames", () => {
       const outputOnly = path.join(gamesDir, "output-only");
       const empty = path.join(gamesDir, "empty-game");
 
-      // A valid game: sources at the top level and below it.
       await writeFixtureFile(valid, "package.json");
       await writeFixtureFile(valid, "src/main.ts");
       await writeFixtureFile(valid, "dist/index.html");
 
-      // A broken game: package.json is gone, but its own sources remain, so no
-      // package.json-only filter may drop it from a gate.
       await writeFixtureFile(broken, "src/main.ts");
       await writeFixtureFile(broken, "vite.config.ts");
       await writeFixtureFile(broken, "node_modules/phaser/index.js");
 
-      // A leftover directory holding only build output, dependencies and evidence.
       await writeFixtureFile(outputOnly, "dist/index.html");
       await writeFixtureFile(outputOnly, "node_modules/phaser/index.js");
       await writeFixtureFile(outputOnly, ".factory/verify-report.json");

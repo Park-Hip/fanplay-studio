@@ -11,15 +11,6 @@ import {
   type VisualPlan,
 } from "./visual-contract.ts";
 
-/**
- * A real, buildable visual-contract fixture: a sample PNG, a PNG cropped from a plan
- * region of that sample, the plan, and a manifest whose sizes and hashes are measured
- * from the bytes written. Tests point the checker at a fresh temporary directory.
- *
- * Images are produced with sharp (raw pixels in, cropped PNG out). This is a test
- * fixture builder only; it makes no production provider choice.
- */
-
 export const VISUAL_FIXTURE_SAMPLE_PATH = "art/reference/main.png";
 export const VISUAL_FIXTURE_ASSET_ID = "pipe-source";
 export const VISUAL_FIXTURE_ASSET_PATH = "public/generated/pipe-source.png";
@@ -48,7 +39,6 @@ function samplePixels(width: number, height: number): Buffer {
   return pixels;
 }
 
-/** Writes the fixture game files under `dir` and returns the plan and manifest. */
 export async function createVisualFixture(dir: string): Promise<VisualFixture> {
   const region = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
   const crop = cropRegionToPixels(region, SAMPLE_WIDTH, SAMPLE_HEIGHT);

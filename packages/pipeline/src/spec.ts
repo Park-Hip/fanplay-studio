@@ -7,12 +7,6 @@ import {
   type VisualPlan,
 } from "./visual-contract.ts";
 
-/**
- * How an objective in `design/spec.json` is proven:
- * - `test`: a gameplay test titled `[<id>] ...` passes in every viewport;
- * - `playthrough`: the shared playthrough contract clears the stored solutions in every viewport;
- * - `visual`: the critic judges it from the screenshots.
- */
 type VerifyKind = "test" | "playthrough" | "visual";
 const VERIFY_KINDS: readonly VerifyKind[] = ["test", "playthrough", "visual"];
 
@@ -29,7 +23,6 @@ interface SpecLevel {
   [field: string]: unknown;
 }
 
-/** The machine-readable half of the design. `GAME_DESIGN.md` is the human-readable half. */
 export interface GameSpec {
   schemaVersion: 1;
   title: { en: string; vi: string };
@@ -38,7 +31,6 @@ export interface GameSpec {
   objectives: Objective[];
 }
 
-/** The numbered sections every `GAME_DESIGN.md` has, in order (see the GDD template). */
 export const GDD_SECTIONS = 9;
 
 const OBJECTIVE_ID = /^AC[1-9][0-9]*$/;
@@ -54,7 +46,6 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-/** Checks a parsed spec; returns it typed when every rule holds, plus every problem found. */
 export function validateSpec(
   raw: unknown,
   limits: PipelineConfig["spec"],
@@ -119,7 +110,6 @@ export function validateSpec(
   return { spec: problems.length === 0 ? (raw as GameSpec) : undefined, problems };
 }
 
-/** Problems with `GAME_DESIGN.md`: missing, unfinished, or without the template's sections. */
 export function gddProblems(markdown: string | undefined): string[] {
   if (markdown === undefined) return ["GAME_DESIGN.md is missing"];
   const problems: string[] = [];
@@ -137,31 +127,13 @@ export function gddProblems(markdown: string | undefined): string[] {
 }
 
 export interface DesignGateOptions {
-  /**
-   * When true, a run must carry a visual plan. When false (the default, for
-   * legacy callers such as `verify`), a missing plan is fine but a plan that
-   * is present is still schema-checked.
-   */
   requireVisualPlan?: boolean;
 }
 
-/**
- * Whether `text` names `id` as a full kebab-case identifier, not as a substring
- * of a longer word: a letter, digit or dash on either side means the id is only
- * part of another token (for example `tree` inside `street` or `treehouse`).
- * Ids reaching this helper passed `validateVisualPlan`, so they contain only
- * `[a-z0-9-]` and need no further escaping in the pattern.
- */
 function namesAssetId(text: string, id: string): boolean {
   return new RegExp(`(?<![A-Za-z0-9-])${id}(?![A-Za-z0-9-])`).test(text);
 }
 
-/**
- * The visual objectives that prove required assets on screen: every required
- * asset id from the plan must appear as a full id in the action or expected
- * text of at least one `verify: "visual"` objective. One objective may name
- * several ids; naming only some of them still fails for the missing ones.
- */
 function visualObjectiveProblems(
   spec: GameSpec | undefined,
   plan: VisualPlan | undefined,
@@ -182,12 +154,6 @@ function visualObjectiveProblems(
   ];
 }
 
-/**
- * The design gate: the GDD, the spec, and - when required or present - the
- * visual plan pass their checks. The visual plan check is schema-only
- * (`validateVisualPlan`): the sample image and manifest do not exist yet at
- * design time, because the pipeline creates them in a later step.
- */
 export function designGate(
   paths: GamePaths,
   limits: PipelineConfig["spec"],

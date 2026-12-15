@@ -42,7 +42,6 @@ interface RecordedTransport {
   requests: ImageTransportRequest[];
 }
 
-/** Fake transport that answers with a PNG of the requested size, like the real model. */
 function fakePngTransport(format: "png" | "jpeg" = "png"): RecordedTransport {
   const requests: ImageTransportRequest[] = [];
   const transport: ImageTransport = async (request) => {

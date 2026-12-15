@@ -8,9 +8,8 @@ import type { RunResult } from "./pipeline.ts";
 import { prBody } from "./report.ts";
 
 interface DeliverOptions {
-  /** `owner/repo`, from `GITHUB_REPOSITORY` on Actions. */
   repo: string;
-  /** Token that may push branches and open PRs (the GitHub App token on Actions). */
+
   token: string;
   pagesUrl: string;
   runUrl: string | undefined;
@@ -37,10 +36,6 @@ function remote(options: DeliverOptions): string {
   return `https://x-access-token:${options.token}@github.com/${options.repo}.git`;
 }
 
-/**
- * Hands one finished lượt to people: the game on its own branch, a PR into main (a draft unless
- * the verdict is PASS) and, for a PASS, the exact verified build on the playtest site.
- */
 export async function deliver(result: RunResult, options: DeliverOptions): Promise<Delivery> {
   const problems: string[] = [];
   const branch =
@@ -103,7 +98,6 @@ export async function deliver(result: RunResult, options: DeliverOptions): Promi
   return { branch, prUrl, previewUrl, problems };
 }
 
-/** Publishes `dist/` to `gh-pages/<slug>/` after proving it is the build the pipeline verified. */
 async function publishPreview(result: RunResult, options: DeliverOptions): Promise<string> {
   const verified = result.verify?.identity;
   const current = await buildIdentity(result.gameDir);

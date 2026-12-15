@@ -31,7 +31,6 @@ export interface RunResult {
   finishedAt: string;
 }
 
-/** Side effects the pipeline needs; tests replace them with fakes. */
 export interface Runtime {
   takenSlugs(): Promise<Set<string>>;
   scaffold(slug: string, idea: string): Promise<string>;
@@ -57,7 +56,6 @@ interface RunOptions {
   log?: ((line: string) => void) | undefined;
 }
 
-/** Ends a lượt early with a verdict; any other error is a bug and propagates. */
 class Stop extends Error {
   readonly verdict: Verdict;
 
@@ -75,7 +73,6 @@ function issuesField(issues: readonly Issue[]): string {
   );
 }
 
-/** One lượt: idea -> design -> implement -> (verify -> critic -> owner-routed repair)* -> verdict. */
 export async function runPipeline(options: RunOptions): Promise<RunResult> {
   const runtime = options.runtime ?? realRuntime;
   const config = options.config;
@@ -116,7 +113,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
   let spec: GameSpec | undefined;
   let report: VerifyReport | undefined;
   let critique: Critique | undefined;
-  /** Blocking issues the critic raised last time: the next critic checks they are fixed. */
+
   let previousCritic: Issue[] = [];
   let open: Issue[] = [];
   let calls = 0;
@@ -221,7 +218,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
     const returned = parseProducerReturn(run.returned);
     if (typeof returned === "string")
       throw new Stop("BLOCKED", `implement-agent return: ${returned}`);
-    // Out-of-scope writes are already reverted; the fixer learns about them next round.
+
     const reverted = run.ownership.reverted.map((file) =>
       issue(
         "gate:ownership",
@@ -357,7 +354,6 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
   };
 }
 
-/** The page title follows the design's English title; the pipeline owns index.html. */
 async function syncTitle(paths: GamePaths, title: string): Promise<void> {
   const file = path.join(paths.dir, "index.html");
   const escaped = title.replace(

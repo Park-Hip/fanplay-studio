@@ -7,11 +7,10 @@ import type {
 } from "@fanplay/playables-kit/test-hooks";
 import { fakeSdkScript, type FakeSdkCall, type FakeSdkConfig } from "./fake-sdk.ts";
 
-/** Playwright's fake `requestAnimationFrame` fires on 16ms tick boundaries. */
 const CLOCK_STEP_MS = 16;
-/** Far enough ahead of boot `Date.now()` that real-time asset/WebGL init never overtakes `pauseAt`. */
+
 const CLOCK_PAUSE_BUFFER_MS = 100_000;
-/** Ten 16ms frames fill Phaser's `TimeStep.deltaHistory` (length 10) before gameplay starts. */
+
 const CLOCK_SETTLE_MS = CLOCK_STEP_MS * 10;
 const INITIAL_CLOCK_EPOCH = 1_000_000;
 
@@ -20,18 +19,16 @@ export interface GameOptions<TGame extends object & E2EGameShape<TGame> = E2EGam
   hooks?: E2EConfig<TGame> | undefined;
 }
 
-/** Canvas/viewport CSS-pixel coordinates (`{ x, y }`) or `[0..1]` normalized ratios (`{ rx, ry }`). */
 export type DragPoint =
   { readonly x: number; readonly y: number } | { readonly rx: number; readonly ry: number };
 
 export interface DragOptions {
-  /** Number of intermediate pointer-move steps from `from` to `to` (default: `8`). */
   steps?: number | undefined;
-  /** Interpret `{ x, y }` coordinates as `[0..1]` ratios of the target bounds. */
+
   normalized?: boolean | undefined;
-  /** Coordinate frame for `{ x, y }` or normalized ratios (default: `"canvas"`). */
+
   space?: "canvas" | "viewport" | undefined;
-  /** Simulated game time in ms to advance across the drag before releasing (default: `0`). */
+
   durationMs?: number | undefined;
 }
 
@@ -42,21 +39,12 @@ export interface Bounds {
   height: number;
 }
 
-/** One visible Phaser `Image` in the running game, keyed by its texture key. */
 export interface VisibleSceneImage {
   readonly key: string;
   readonly width: number;
   readonly height: number;
 }
 
-/**
- * What the running Phaser game actually holds: texture keys loaded into the texture
- * manager (Phaser internals such as `__DEFAULT` excluded) and image objects that are
- * visible in an active scene, inherit visible/alpha from their parents, and whose
- * bounds intersect the scene camera view. Loaded alone does not prove display, and
- * intersecting the view does not prove nothing occludes the image; tests assert both
- * together and screenshots remain the layout evidence.
- */
 export interface SceneTextureProbe {
   readonly loadedTextureKeys: readonly string[];
   readonly visibleImages: readonly VisibleSceneImage[];
@@ -114,11 +102,6 @@ export interface PhaserProbeGame {
     | undefined;
 }
 
-/**
- * Self-contained on purpose: Playwright serializes exactly this function into the page,
- * so it may not close over module helpers. Unit tests call it with a fake game instead.
- * Without an argument it reads `window.__phaserGame`, which games publish only under E2E.
- */
 export function collectSceneTextureProbe(gameLike?: PhaserProbeGame): SceneTextureProbe {
   const game =
     gameLike ??
@@ -227,19 +210,19 @@ export interface GameDriver {
   open<TGame extends object & E2EGameShape<TGame> = E2EGameConfig>(
     options?: GameOptions<TGame>,
   ): Promise<void>;
-  /** Advances simulated browser + Phaser time deterministically by `ms` milliseconds. */
+
   advance(ms: number): Promise<void>;
-  /** Contract state: frame, paused, muted, language, plus the game-specific `game` record. */
+
   state(): Promise<DebugState>;
-  /** The game-specific part of the debug state, typed by the gameplay test. */
+
   gameState<T>(): Promise<T>;
-  /** Reads the game's live loaded save state via its registered `SaveRoundTripHook`. */
+
   readSave<TSave = unknown>(): Promise<TSave>;
-  /** Triggers a sample save via the game's registered `SaveRoundTripHook` and returns it. */
+
   writeSampleSave<TSave = unknown>(): Promise<TSave>;
-  /** Evaluates optional game-declared invariants (e.g. soft-lock detection) and returns violation messages. */
+
   checkInvariants(): Promise<string[]>;
-  /** Walks the running Phaser scene (via `window.__phaserGame`) for loaded textures and visible images. */
+
   sceneTextures(): Promise<SceneTextureProbe>;
   calls(): Promise<FakeSdkCall[]>;
   savedData(): Promise<string>;
@@ -247,11 +230,11 @@ export interface GameDriver {
   pageErrors(): readonly string[];
   tap(x: number, y: number): Promise<void>;
   tapCenter(): Promise<void>;
-  /** Smoothly drags from `from` to `to` using touch or mouse events and settles one Phaser frame. */
+
   drag(from: DragPoint, to: DragPoint, options?: DragOptions): Promise<void>;
   sdk(action: "pause" | "resume"): Promise<void>;
   setAudioEnabled(enabled: boolean): Promise<void>;
-  /** Writes a PNG screenshot to `testInfo.outputPath()` and attaches `{ path }` to the report. */
+
   evidence(name: string): Promise<string>;
 }
 
@@ -389,8 +372,6 @@ export const test = base.extend<{ game: GameDriver }>({
           await page.clock.resume();
         }
 
-        // Relative to baseURL (not "/"): a game served under a subpath, as on Pages,
-        // must load from that subpath so its relative bundle and generated assets resolve.
         await page.goto("./");
         await expect
           .poll(() => driver.calls().then((c) => c.map((call) => call.type)))

@@ -6,10 +6,6 @@ import type { PlayData } from "./play-scene.ts";
 const SHELL_BG_GLOW = 0x1d2357;
 const SHELL_ACCENT = 0xffc83d;
 
-/**
- * Shows a language-neutral loading screen, reports `firstFrameReady()` once that frame is on
- * screen, loads saved data and language from the Playables SDK, then hands off to `PlayScene`.
- */
 export class BootScene extends Phaser.Scene {
   private firstFrameRendered!: Promise<void>;
   private visualRefs: VisualAssetRef[] = [];

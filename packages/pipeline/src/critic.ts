@@ -6,17 +6,16 @@ import type { VerifyReport } from "./verify.ts";
 const SCORE_KEYS = ["clarity", "rules_match_design", "layout", "feedback", "polish"] as const;
 type ScoreKey = (typeof SCORE_KEYS)[number];
 
-/** The critic's report after the pipeline bound it to a build and dropped unprovable claims. */
 export interface Critique {
   buildDigest: string;
   verifyRunId: string;
   verdict: "ready" | "not_ready";
   scores: Record<ScoreKey, number>;
   summary: string;
-  /** Status of every `visual` objective, judged by the critic from the screenshots. */
+
   objectives: ObjectiveStatus[];
   issues: Issue[];
-  /** What the binding step rejected: stale digest, unknown evidence, inconsistent verdicts. */
+
   notes: string[];
 }
 
@@ -32,11 +31,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-/**
- * Binds the critic's raw return to the verify run it reviewed. Like GCA's critic gate, the
- * schema and identity are checked in code; unlike GCA, a visual objective only counts as passed
- * when the critic cites a screenshot from this exact run.
- */
 export function bindCritique(
   raw: unknown,
   report: VerifyReport,
@@ -106,8 +100,7 @@ export function bindCritique(
       status,
       detail: note || `critic: ${status}`,
     });
-    // A failed objective the critic already reported as a blocking issue on the same screenshot
-    // is one problem, not two.
+
     const reported =
       status === "failed" &&
       issues.some((item) => item.evidence?.some((p) => evidence.includes(p)) === true);
@@ -150,7 +143,6 @@ export function bindCritique(
   };
 }
 
-/** The evidence list as the critic reads it: one screenshot per line. */
 export function evidenceListing(report: VerifyReport): string {
   return report.evidence
     .map((item) => `- ${item.path} | ${item.project} | ${item.test} | ${item.name}`)

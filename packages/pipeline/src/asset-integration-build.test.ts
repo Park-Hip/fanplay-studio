@@ -125,13 +125,6 @@ interface PreparedFixture {
   readonly sourcePng: string;
 }
 
-/**
- * Copies the real template into an independent temporary directory, links the already
- * installed dependencies, and writes the sharp-built visual fixture (#142) into the copy
- * only. The real template never receives fixture files, and no install runs in a test.
- * With `breakVisualAssets`, only the temporary copy is mutated so BootScene queues
- * nothing: the static gate still passes, but no browser request or display can happen.
- */
 async function prepareBuiltFixture(options: {
   breakVisualAssets: boolean;
 }): Promise<PreparedFixture> {
@@ -152,8 +145,6 @@ async function prepareBuiltFixture(options: {
     "junction",
   );
 
-  // Test fixture only: sharp-built pixels from the visual-contract ticket, written into
-  // the temporary copy. This is not FLUX art and not a release proof.
   await createVisualFixture(gameDir);
   expect((await checkAssetIntegration(gameDir)).problems).toEqual([]);
 
@@ -163,12 +154,10 @@ async function prepareBuiltFixture(options: {
     const brokenText = bootText.replace("queueManifestVisualAssets(this.load)", "[]");
     expect(brokenText).not.toBe(bootText);
     writeFileSync(bootPath, brokenText);
-    // The manifest-driven pattern still exists in src/visual-assets.ts of the copy, so
-    // the static gate passes; only the browser contract test can catch the missing use.
+
     expect((await checkAssetIntegration(gameDir)).problems).toEqual([]);
   }
 
-  // Temp-copy-only path fixes: the real template keeps its locked configs untouched.
   const tsconfigPath = path.join(gameDir, "tsconfig.json");
   const tsconfig = JSON.parse(readFileSync(tsconfigPath, "utf8")) as Record<string, unknown>;
   tsconfig.extends = path.join(ROOT, "tsconfig.base.json").split(path.sep).join("/");
@@ -201,10 +190,6 @@ async function prepareBuiltFixture(options: {
   return { port, gameDir, sourcePng };
 }
 
-/**
- * Node-side HTTP proof for the subpath. This alone never proves browser use: the bad
- * fixture below passes this probe and still fails the browser contract test.
- */
 async function httpProbe(prepared: PreparedFixture): Promise<void> {
   const probeServer = spawn(process.execPath, [path.join(prepared.gameDir, "serve-dist.mjs")], {
     cwd: prepared.gameDir,
@@ -220,7 +205,7 @@ async function httpProbe(prepared: PreparedFixture): Promise<void> {
         const response = await fetch(`${prefixed}/generated/${VISUAL_FIXTURE_ASSET_ID}.png`);
         if (response.ok) pngBody = Buffer.from(await response.arrayBuffer());
       } catch {
-        // Server not listening yet; retry until the deadline loop ends.
+        pngBody = undefined;
       }
       if (!pngBody) await new Promise((resolve) => setTimeout(resolve, 100));
     }
@@ -266,11 +251,6 @@ async function runPlaywright(
   });
 }
 
-/**
- * Persists the durable evidence for this exact run before the temp copy is deleted:
- * screenshots per project, the fixture manifest, and a report naming the sharp-built
- * source and dist hashes. Supervisor opens these files, not the deleted temp output.
- */
 async function persistEvidence(prepared: PreparedFixture): Promise<string> {
   const runId = randomUUID();
   const dest = path.join(ROOT, ".playtest", "asset-fixture-evidence", runId);
@@ -318,8 +298,7 @@ describe("built fixture game (template copy in a temporary directory)", () => {
       ["e2e/contract.spec.ts", "e2e/gameplay.spec.ts"],
       PROJECTS,
     );
-    // Copy durable evidence before asserting on the run, so a failure still leaves
-    // the screenshots and hashes of this exact run for the supervisor to open.
+
     const evidenceDir = await persistEvidence(prepared);
     expect(existsSync(path.join(evidenceDir, "report.json"))).toBe(true);
     expect(run.code, tail(run, 80)).toBe(0);
@@ -339,11 +318,9 @@ describe("built fixture game (template copy in a temporary directory)", () => {
 
   it("fails the shared contract when the copy never queues or renders the manifest PNG", async () => {
     const prepared = await prepareBuiltFixture({ breakVisualAssets: true });
-    // Node HTTP still serves the packaged file in this bad copy...
+
     await httpProbe(prepared);
 
-    // ...but no browser request, loaded texture, or visible image can satisfy the
-    // manifest-driven contract test, even though the static gate passed above.
     const run = await runPlaywright(prepared, ["e2e/contract.spec.ts"], ["desktop-landscape"]);
     const combined = `${run.stdout}\n${run.stderr}`;
     expect(run.code, tail(run, 80)).not.toBe(0);

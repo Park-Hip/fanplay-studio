@@ -3,13 +3,10 @@ import { spawn } from "node:child_process";
 interface ExecOptions {
   cwd: string;
   env?: NodeJS.ProcessEnv | undefined;
-  /** Written to stdin, then stdin is closed. */
+
   input?: string | undefined;
   timeoutMs?: number | undefined;
-  /**
-   * Run through the shell. Defaults to true on Windows, where `pnpm` is a `.cmd` shim; pass
-   * `false` for real executables, so arguments with spaces stay intact.
-   */
+
   shell?: boolean | undefined;
 }
 
@@ -21,7 +18,6 @@ export interface ExecResult {
   durationMs: number;
 }
 
-/** Kills the whole process tree: pnpm and Playwright spawn grandchildren that outlive a plain kill. */
 function killTree(pid: number): void {
   if (process.platform === "win32") {
     spawn("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
@@ -30,11 +26,10 @@ function killTree(pid: number): void {
   try {
     process.kill(-pid, "SIGKILL");
   } catch {
-    // Already gone.
+    return;
   }
 }
 
-/** Quotes one argument for `cmd.exe` / `sh` when it holds anything but plain word characters. */
 export function quoteArg(arg: string): string {
   if (/^[\w@%+=:,./\\-]+$/.test(arg)) return arg;
   if (/["%!^&|<>\r\n]/.test(arg))
@@ -42,11 +37,6 @@ export function quoteArg(arg: string): string {
   return `"${arg}"`;
 }
 
-/**
- * Runs a command and collects its output. On Windows the command goes through the shell so
- * `pnpm` and `opencode` resolve to their `.cmd` shims; arguments are passed verbatim, so callers
- * never pass user text as an argument: free text goes through `input` instead.
- */
 export function exec(
   command: string,
   args: readonly string[],
@@ -55,7 +45,7 @@ export function exec(
   const started = Date.now();
   return new Promise((resolve) => {
     const shell = options.shell ?? process.platform === "win32";
-    // With a shell, pass one quoted command line: Node deprecates unescaped argument arrays.
+
     const child = spawn(
       shell ? [command, ...args].map(quoteArg).join(" ") : command,
       shell ? [] : [...args],
@@ -102,10 +92,8 @@ export function exec(
   });
 }
 
-/** `pnpm` on every platform (the Windows shim is found through the shell). */
 export const PNPM = "pnpm";
 
-/** The last `lines` lines of a command's combined output, for reports and agent feedback. */
 export function tail(result: Pick<ExecResult, "stdout" | "stderr">, lines = 60): string {
   const text = `${result.stdout}\n${result.stderr}`.trim();
   return text.split(/\r?\n/).slice(-lines).join("\n");

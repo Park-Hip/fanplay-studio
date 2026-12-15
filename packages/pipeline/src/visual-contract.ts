@@ -3,32 +3,13 @@ import path from "node:path";
 import sharp from "sharp";
 import { sha256 } from "./hash.ts";
 
-/**
- * Version 1 of the visual contract for one main level.
- *
- * Two game-relative JSON files share the work:
- * - `design/visual-plan.json` (design writes it): the sample image, its prompt, and
- *   one normalized reference region per planned asset.
- * - `public/generated/manifest.json` (pipeline writes it): the sample and asset PNGs
- *   that actually exist, each bound to the plan entry and sample it came from.
- *
- * Output namespaces are fixed so Vite can bundle runtime assets from `public/`:
- * the sample and reference crops live under `art/`, runtime PNGs live at
- * `public/generated/<id>.png`, and the manifest sits beside them. Both namespaces
- * are pipeline-owned; design writes only the plan.
- *
- * Scope of version 1: one sample image, static PNG assets only. No video, no sprite
- * animation, and no GCA role taxonomy. A game with neither file is a legacy game and
- * checks exactly as before; a game with only one of the two files is incomplete.
- */
-
 export const VISUAL_PLAN_SCHEMA_VERSION = 1;
 export const VISUAL_MANIFEST_SCHEMA_VERSION = 1;
 export const VISUAL_PLAN_RELATIVE_PATH = "design/visual-plan.json";
 export const VISUAL_MANIFEST_RELATIVE_PATH = "public/generated/manifest.json";
-/** Pipeline-owned namespace for the sample image and reference crops. */
+
 export const VISUAL_ART_ROOT = "art";
-/** Pipeline-owned namespace for runtime PNGs and the manifest, under Vite `public/`. */
+
 export const VISUAL_RUNTIME_ROOT = "public/generated";
 
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -36,7 +17,6 @@ const ID_MAX_LENGTH = 64;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const EPSILON = 1e-9;
 
-/** A box in sample-image space: origin at the top-left, every value in [0, 1]. */
 export interface NormalizedBox {
   x: number;
   y: number;
@@ -46,23 +26,22 @@ export interface NormalizedBox {
 
 export interface VisualPlanSample {
   id: string;
-  /** Game-relative .png path of the sample image, always under `art/`. */
+
   path: string;
   width: number;
   height: number;
-  /** Prompt that produces the sample image. */
+
   prompt: string;
 }
 
 export interface VisualPlanAsset {
-  /** Stable id reused by the manifest and, later, by game code. */
   id: string;
-  /** What the asset is, for example "lever the player rotates". */
+
   role: string;
-  /** Where the asset appears in the main level. */
+
   appearsIn: string;
   required: boolean;
-  /** Region of the sample image this asset is derived from. */
+
   referenceRegion: NormalizedBox;
 }
 
@@ -82,9 +61,9 @@ export interface VisualManifestSample {
 
 export interface VisualManifestAssetSource {
   sampleId: string;
-  /** SHA-256 of the exact sample bytes this asset was derived from. */
+
   sampleSha256: string;
-  /** Copy of the plan region; must equal the plan entry exactly. */
+
   referenceRegion: NormalizedBox;
 }
 
@@ -99,14 +78,13 @@ export interface VisualManifestAsset {
 
 export interface VisualManifest {
   schemaVersion: typeof VISUAL_MANIFEST_SCHEMA_VERSION;
-  /** Digest of the exact normalized plan this manifest was built from. */
+
   planDigest: string;
   sample: VisualManifestSample;
   assets: VisualManifestAsset[];
 }
 
 export interface VisualContractResult {
-  /** False only when neither file exists: a legacy game, checked as before. */
   present: boolean;
   problems: string[];
   plan: VisualPlan | undefined;
@@ -155,12 +133,6 @@ function checkSha256(value: unknown, at: string, problems: string[]): void {
   }
 }
 
-/**
- * Why a value is not a safe game-relative .png path, or undefined when it is one.
- * Rejects absolute paths, drive paths, URLs, percent-encoding, backslashes and any
- * `..`, `.` or empty segment, so a manifest can never point outside the game folder
- * or at a network resource.
- */
 export function pngPathProblem(value: unknown): string | undefined {
   if (typeof value !== "string" || value.trim().length === 0 || value.trim() !== value) {
     return "must be a non-empty relative path string without surrounding whitespace";
@@ -194,7 +166,6 @@ function checkNotContractFile(value: unknown, at: string, problems: string[]): v
   }
 }
 
-/** Sample images live in the pipeline-owned `art/` namespace. */
 function checkArtPath(value: unknown, at: string, problems: string[]): void {
   checkPngPath(value, at, problems);
   checkNotContractFile(value, at, problems);
@@ -203,7 +174,6 @@ function checkArtPath(value: unknown, at: string, problems: string[]): void {
   }
 }
 
-/** Runtime PNGs live at exactly `public/generated/<id>.png` so Vite serves them as `generated/<id>.png`. */
 function checkRuntimeAssetPath(value: unknown, id: unknown, at: string, problems: string[]): void {
   checkPngPath(value, at, problems);
   checkNotContractFile(value, at, problems);
@@ -245,12 +215,6 @@ function collectRegionProblems(value: unknown, at: string, problems: string[]): 
   }
 }
 
-/**
- * Stable digest of a plan: the manifest records it so any later edit to the prompt,
- * a role, an appearance note or a reference region invalidates the old manifest even
- * when every image byte stays the same. Assets are sorted by id and fields are
- * picked in a fixed order, so the digest does not depend on JSON key order.
- */
 export function computeVisualPlanDigest(plan: VisualPlan): string {
   const canonical = {
     schemaVersion: plan.schemaVersion,
@@ -279,7 +243,6 @@ export function computeVisualPlanDigest(plan: VisualPlan): string {
   return sha256(JSON.stringify(canonical));
 }
 
-/** Structural checks for a parsed visual plan. Collects every problem found. */
 export function validateVisualPlan(raw: unknown): {
   plan: VisualPlan | undefined;
   problems: string[];
@@ -338,7 +301,6 @@ export function validateVisualPlan(raw: unknown): {
   return { plan: problems.length === 0 ? (raw as VisualPlan) : undefined, problems };
 }
 
-/** Structural checks for a parsed visual manifest. Collects every problem found. */
 export function validateVisualManifest(raw: unknown): {
   manifest: VisualManifest | undefined;
   problems: string[];
@@ -420,7 +382,6 @@ function regionsEqual(a: NormalizedBox, b: NormalizedBox): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
-/** Plan-to-manifest binding: the plan digest, ids, the sample, and every source reference. */
 function crossProblems(plan: VisualPlan, manifest: VisualManifest): string[] {
   const problems: string[] = [];
   if (manifest.planDigest !== computeVisualPlanDigest(plan)) {
@@ -476,12 +437,6 @@ function crossProblems(plan: VisualPlan, manifest: VisualManifest): string[] {
   return problems;
 }
 
-/**
- * Dimensions from fully decoding a PNG with sharp, or undefined when the bytes are
- * not a PNG or decoding fails for any reason (truncated file, corrupt image data).
- * A header-only or truncated PNG therefore never passes the gate, even when the
- * manifest hash honestly matches the broken bytes.
- */
 export async function readPngDimensions(
   bytes: Uint8Array,
 ): Promise<{ width: number; height: number } | undefined> {
@@ -497,11 +452,6 @@ export async function readPngDimensions(
   }
 }
 
-/**
- * Pixel rectangle for a normalized region of a `sampleWidth` x `sampleHeight` image.
- * Left/top edges floor and right/bottom edges ceil, so the crop always covers the
- * region and stays inside the image. Undefined for an invalid region or size.
- */
 export function cropRegionToPixels(
   region: NormalizedBox,
   sampleWidth: number,
@@ -519,7 +469,6 @@ export function cropRegionToPixels(
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-/** Resolves a manifest path inside the game, refusing symlink escapes. */
 function resolveGameFile(
   gameDir: string,
   relative: string,
@@ -600,15 +549,6 @@ function readJson(
   }
 }
 
-/**
- * The visual gate for one game directory.
- *
- * - Neither file exists: `{ present: false, problems: [] }`, so legacy games without a
- *   visual plan are checked exactly as before.
- * - Both files exist: structural checks, plan-to-manifest binding, then a measurement
- *   pass that reads the real sample and asset PNGs and compares size and SHA-256.
- * - Exactly one file exists: the game is incomplete and the gate fails.
- */
 export async function checkVisualContract(gameDir: string): Promise<VisualContractResult> {
   const planAbsolute = path.join(gameDir, VISUAL_PLAN_RELATIVE_PATH);
   const manifestAbsolute = path.join(gameDir, VISUAL_MANIFEST_RELATIVE_PATH);

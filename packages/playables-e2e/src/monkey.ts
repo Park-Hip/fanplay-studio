@@ -19,7 +19,6 @@ interface MonkeyPageSurface {
   setViewportSize(size: MonkeyViewport): Promise<void>;
 }
 
-/** Structural subset of `GameDriver` required by the deterministic monkey runner. */
 export interface MonkeyTarget {
   readonly page: MonkeyPageSurface;
   open(options?: GameOptions): Promise<void>;
@@ -35,26 +34,25 @@ export interface MonkeyTarget {
 
 interface MonkeyPrng {
   readonly seed: number;
-  /** Uniform float in `[0, 1)`. */
+
   next(): number;
-  /** Inclusive integer in `[min, max]`. */
+
   int(min: number, max: number): number;
-  /** Uniform float in `[min, max)`. */
+
   range(min: number, max: number): number;
 }
 
 interface MonkeySessionOptions {
-  /** Deterministic seed override; defaults to `FANPLAY_MONKEY_SEED` or `DEFAULT_MONKEY_SEED`. */
   seed?: number | string | undefined;
-  /** Number of pseudo-random actions to execute (default: `24`). */
+
   steps?: number | undefined;
-  /** Options forwarded to `game.open(...)` unless `skipOpen` is set. */
+
   openOptions?: GameOptions | undefined;
-  /** Skip calling `game.open()` when the caller has already booted the page. */
+
   skipOpen?: boolean | undefined;
-  /** Custom log sink; defaults to `console.log` so Playwright always prints the seed. */
+
   logger?: ((line: string) => void) | undefined;
-  /** Optional environment map used when `seed` is omitted. */
+
   env?: NodeJS.ProcessEnv | undefined;
 }
 
@@ -113,7 +111,6 @@ function hashSeedString(input: string): number {
   return hash >>> 0;
 }
 
-/** Resolves an explicit or `FANPLAY_MONKEY_SEED` value to an unsigned 32-bit integer seed. */
 export function resolveMonkeySeed(
   explicit?: number | string,
   env: NodeJS.ProcessEnv = process.env,
@@ -137,7 +134,6 @@ export function resolveMonkeySeed(
   return hashSeedString(trimmed);
 }
 
-/** Extracts the numeric seed printed by `runMonkeySession` (`[monkey] seed=<n> ...`). */
 export function parseMonkeySeedFromLog(output: string): number | null {
   const match = /\[monkey\]\s+seed=(\d+)\b/.exec(output);
   if (!match?.[1]) return null;
@@ -145,7 +141,6 @@ export function parseMonkeySeedFromLog(output: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed >>> 0 : null;
 }
 
-/** Mulberry32 deterministic 32-bit PRNG. */
 export function createMonkeyPrng(rawSeed: number): MonkeyPrng {
   const seed = Math.trunc(rawSeed) >>> 0;
   let state = seed;
@@ -199,11 +194,6 @@ function chooseResizeTarget(prng: MonkeyPrng, base: MonkeyViewport): MonkeyViewp
   return { width: side, height: side };
 }
 
-/**
- * Runs a deterministic seeded monkey session on an opened or bootable `MonkeyTarget` (`GameDriver`).
- * Always logs the seed up front and fails immediately on any page error, console error, or
- * game-declared invariant violation.
- */
 export async function runMonkeySession(
   game: MonkeyTarget,
   options: MonkeySessionOptions = {},
@@ -361,7 +351,6 @@ export async function runMonkeySession(
   };
 }
 
-/** Registers the shared deterministic seeded monkey test in Playwright. */
 export function defineMonkeyTest(options: MonkeyTestOptions = {}): void {
   test(options.title ?? MONKEY_TEST_TITLE, { tag: "@monkey" }, async ({ game }, testInfo) => {
     const seed = resolveMonkeySeed(options.seed);

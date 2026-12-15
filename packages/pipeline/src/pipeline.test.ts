@@ -77,7 +77,6 @@ const SCORES = { clarity: 4, rules_match_design: 4, layout: 4, feedback: 4, poli
 
 type Step = (call: AgentCall) => unknown;
 
-/** Writes a design (and a visual plan unless `plan` is undefined) like the design agent. */
 const designWriting =
   (plan: unknown): Step =>
   (call) => {

@@ -1,13 +1,5 @@
 import type Phaser from "phaser";
 
-/**
- * Runtime view of the pipeline-owned visual manifest at `public/generated/manifest.json`.
- * The eager glob is optional at build time: a legacy game without a visual plan has no
- * manifest file, the glob is empty, and nothing is queued. When the manifest exists, each
- * asset id is the Phaser texture key and the runtime URL is the manifest path without the
- * leading `public/` segment, so it stays relative under any Pages subpath (`base: "./"`).
- * The sample image under `art/` is a design reference only and is never queued here.
- */
 export interface VisualAssetRef {
   readonly id: string;
   readonly path: string;
@@ -30,7 +22,6 @@ function positiveInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
 
-/** Manifest entries that resolve to a packaged PNG, in manifest order and deduplicated by id. */
 export function manifestVisualAssets(): VisualAssetRef[] {
   const modules: unknown[] = Object.values(manifestModules);
   const first = modules.find((candidate) => candidate !== undefined);
@@ -54,12 +45,6 @@ export function manifestVisualAssets(): VisualAssetRef[] {
   return refs;
 }
 
-/**
- * Queues every manifest PNG with the Phaser loader, using the manifest id as the texture
- * key. Returns the queued refs so scenes can lay the images out without re-reading the
- * manifest; a game with no manifest simply gets an empty list. Loading is still checked
- * before build by the pipeline asset-integration gate.
- */
 export function queueManifestVisualAssets(load: Phaser.Loader.LoaderPlugin): VisualAssetRef[] {
   const refs = manifestVisualAssets();
   for (const ref of refs) {
@@ -68,7 +53,6 @@ export function queueManifestVisualAssets(load: Phaser.Loader.LoaderPlugin): Vis
   return refs;
 }
 
-/** Validates the refs BootScene parked in the registry; malformed entries are dropped. */
 export function visualRefsFromRegistry(raw: unknown): VisualAssetRef[] {
   if (!Array.isArray(raw)) return [];
   const refs: VisualAssetRef[] = [];
@@ -95,11 +79,6 @@ export interface VisualAssetState {
   readonly height: number;
 }
 
-/**
- * Places loaded manifest images in a top-right slot row, right-aligned with a margin.
- * Each image keeps its own aspect ratio (`contain` fit inside a square slot whose size
- * follows the smaller screen dimension), so no viewport stretches or crops the art.
- */
 export function layoutVisualImages(
   images: readonly PlacedVisualImage[],
   width: number,
@@ -121,7 +100,6 @@ export function layoutVisualImages(
   });
 }
 
-/** Live loaded+visible state of every queued ref, for the published debug hook. */
 export function visualAssetStates(
   refs: readonly VisualAssetRef[],
   images: readonly PlacedVisualImage[],

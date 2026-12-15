@@ -81,7 +81,6 @@ describe("test-hooks", () => {
     expect(globalThis.__fanplayPlaythrough?.pointFor({ cell: 4 })).toEqual({ x: 40, y: 20 });
     expect(globalThis.__fanplayPlaythrough?.nextLevelPoint()).toBeNull();
 
-    // Republishing debug state (scene restart) drops the stale hook until it re-registers.
     publishDebugState({ frame: 1, paused: false, muted: false, language: "en", game: {} });
     expect(globalThis.__fanplayPlaythrough).toBeUndefined();
 

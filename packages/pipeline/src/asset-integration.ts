@@ -3,30 +3,12 @@ import path from "node:path";
 import ts from "typescript";
 import { checkVisualContract, type VisualContractResult } from "./visual-contract.ts";
 
-/**
- * Asset-integration gate: the visual contract must hold on the real files, and every
- * required manifest asset must be referenced by real game code before the build runs.
- *
- * A reference is one of:
- * - a string literal in `src/` equal to the manifest id (comments never count, because
- *   the TypeScript parser does not surface them as literals),
- * - a `generated/<id>.png` (or `public/generated/<id>.png`) path literal naming the id,
- * - a manifest-driven loader: an eager `import.meta.glob` (or static import) of
- *   `public/generated/manifest.json` plus a Phaser `load.image(<asset>.id, ...)` call,
- *   which queues every manifest id as its texture key at runtime.
- *
- * Texture keys used in loader/display calls must exist in the manifest (or be textures
- * the game generates itself in code); a key or generated path naming an id the manifest
- * does not declare fails the gate. This gate is static by design: it cannot prove an
- * image is displayed, which the built-game E2E check owns.
- */
 export interface AssetIntegrationResult {
-  /** False for a legacy game with neither visual-plan nor manifest file, checked as before. */
   present: boolean;
   problems: string[];
-  /** Ids the plan marks required, when the contract itself is readable. */
+
   requiredIds: string[];
-  /** Ids referenced from `src/` by the rules above, sorted. */
+
   referencedIds: string[];
   contract: VisualContractResult;
 }
@@ -37,10 +19,10 @@ const MANIFEST_REFERENCE = "public/generated/manifest.json";
 
 interface SourceFacts {
   literals: Set<string>;
-  /** Texture-key literals from loader/display calls, minus keys the game generates itself. */
+
   textureKeyLiterals: Set<string>;
   generatedKeys: Set<string>;
-  /** Ids named by `generated/<id>.png` path literals. */
+
   pathIds: Set<string>;
   hasManifestSource: boolean;
   hasManifestDrivenLoad: boolean;
@@ -90,7 +72,6 @@ function propertyName(node: ts.Node): string | undefined {
   return undefined;
 }
 
-/** Object-chain tail name: `this.load` -> "load", `scene.add` -> "add", `load` -> "load". */
 function chainTailName(node: ts.Node): string | undefined {
   if (ts.isPropertyAccessExpression(node)) return node.name.text;
   if (ts.isIdentifier(node)) return node.text;
@@ -117,7 +98,6 @@ function analyzeCall(node: ts.CallExpression, facts: SourceFacts): void {
   const firstArg = node.arguments[0];
   const firstLiteral = stringLiteralValue(firstArg);
 
-  // import.meta.glob("../public/generated/manifest.json", { eager: true, ... })
   if (
     ts.isPropertyAccessExpression(callee) &&
     ts.isMetaProperty(callee.expression) &&
@@ -128,7 +108,6 @@ function analyzeCall(node: ts.CallExpression, facts: SourceFacts): void {
     return;
   }
 
-  // Keys the game creates in code are not manifest ids and must never be flagged.
   if (
     firstLiteral !== undefined &&
     (name === "generateTexture" ||
@@ -140,22 +119,18 @@ function analyzeCall(node: ts.CallExpression, facts: SourceFacts): void {
     return;
   }
 
-  // loader.image(key, url): a literal key is a manifest reference; `<asset>.id` is the
-  // manifest-driven pattern. Both forms must name a manifest id.
   if (name === "image" && objectTail === "load") {
     if (firstLiteral !== undefined) facts.textureKeyLiterals.add(firstLiteral);
     else if (firstArg && containsIdAccess(firstArg)) facts.hasManifestDrivenLoad = true;
     return;
   }
 
-  // add.image(x, y, key) / add.sprite(x, y, key) display the texture by key.
   if ((name === "image" || name === "sprite") && objectTail === "add") {
     const key = stringLiteralValue(node.arguments[2]);
     if (key !== undefined) facts.textureKeyLiterals.add(key);
     return;
   }
 
-  // make.image({ key }) builds a display object from a config object.
   if (
     name === "image" &&
     objectTail === "make" &&
@@ -174,7 +149,6 @@ function analyzeCall(node: ts.CallExpression, facts: SourceFacts): void {
     return;
   }
 
-  // textures.exists(key) probes a loaded texture by key.
   if (name === "exists" && objectTail === "textures" && firstLiteral !== undefined) {
     facts.textureKeyLiterals.add(firstLiteral);
   }
@@ -234,17 +208,12 @@ function collectFactsFromFile(gameDir: string, file: string, facts: SourceFacts)
   collectIntoFacts(readFileSync(file, "utf8"), file, relative, facts);
 }
 
-/** String literals and loader patterns found in one source text. Exported for focused tests. */
 export function collectSourceFacts(sourceText: string, fileName = "scene.ts"): SourceFacts {
   const facts = emptyFacts();
   collectIntoFacts(sourceText, fileName, fileName, facts);
   return facts;
 }
 
-/**
- * Runs the visual contract on the real files, then checks `src/` references against it.
- * Legacy games (no plan, no manifest) return `present: false` with no problems.
- */
 export async function checkAssetIntegration(gameDir: string): Promise<AssetIntegrationResult> {
   const contract = await checkVisualContract(gameDir);
   const base: AssetIntegrationResult = {

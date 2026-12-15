@@ -5,15 +5,13 @@ import { expect, test } from "./fixtures.ts";
 import { defineMonkeyTest, type MonkeyTestOptions } from "./monkey.ts";
 
 interface PlayablesContractOptions {
-  /** Additional locales to verify alongside mandatory `"en"` and `"vi"`. */
   extraLocales?: readonly { readonly input: string; readonly expected: string }[] | undefined;
-  /** Seeded monkey test options, or `false` to omit monkey registration. */
+
   monkey?: MonkeyTestOptions | false | undefined;
 }
 
 const callTypes = async (calls: Promise<{ type: string }[]>) => (await calls).map((c) => c.type);
 
-/** One PNG the game's own manifest declares, read in the test process (never from game state). */
 export interface ManifestAssetExpectation {
   readonly id: string;
   readonly sha256: string | undefined;
@@ -21,11 +19,6 @@ export interface ManifestAssetExpectation {
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
-/**
- * Expectations straight from `public/generated/manifest.json` under the game root.
- * Undefined means the game has no manifest at all (legacy) and keeps the old behaviour.
- * A present but unreadable manifest is a hard error instead of a silent pass.
- */
 export function manifestAssetExpectations(
   gameRoot: string,
 ): ManifestAssetExpectation[] | undefined {
@@ -52,14 +45,6 @@ export function manifestAssetExpectations(
   });
 }
 
-/**
- * Shared YouTube Playables platform contract suite.
- *
- * Every game runs this suite via a thin locked wrapper (`e2e/contract.spec.ts`) across all
- * three Playables viewports (`phone-portrait`, `desktop-landscape`, `square`). It checks only
- * platform-level requirements and never assumes game-specific fields like `bestScore` or
- * `roundSeconds`.
- */
 export function definePlayablesContract(options: PlayablesContractOptions = {}): void {
   test("boots with the Playables lifecycle in order and fills the screen", async ({
     game,
@@ -91,12 +76,10 @@ export function definePlayablesContract(options: PlayablesContractOptions = {}):
         ? path.dirname(configFile)
         : testInfo.config.rootDir;
     const expected = manifestAssetExpectations(gameRoot);
-    // Legacy games have no manifest and keep exactly the old contract behaviour.
+
     if (!expected) return;
     expect(expected.length, "a present manifest declares at least one asset").toBeGreaterThan(0);
 
-    // Expectations come from the manifest on disk, never from what the game publishes
-    // about itself, so an empty or missing gameState.visualAssets cannot pass here.
     const seen = new Map<string, { status: number; sha256: string }[]>();
     const pending: Promise<void>[] = [];
     page.on("response", (response) => {

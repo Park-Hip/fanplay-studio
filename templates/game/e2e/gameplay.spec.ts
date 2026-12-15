@@ -16,7 +16,6 @@ interface PlayState {
   visualAssets?: VisualAssetState[];
 }
 
-/** CSS-pixel center of a grid cell, from the game's layout lookup (never a rule check). */
 async function cellPoint(page: Page, cell: number) {
   const point = await page.evaluate(
     (index) => window.__fanplayPlaythrough?.pointFor({ cell: index }),
@@ -26,9 +25,6 @@ async function cellPoint(page: Page, cell: number) {
   return point;
 }
 
-// Every objective with "verify": "test" in design/spec.json needs at least one test whose title
-// starts with its id in brackets. The pipeline counts an objective as verified only when those
-// tests pass in all three viewports.
 test("[AC1] tapping the glowing cell advances; tapping another cell does nothing", async ({
   game,
 }) => {
@@ -44,11 +40,6 @@ test("[AC1] tapping the glowing cell advances; tapping another cell does nothing
   await game.evidence("ac1-level-won");
 });
 
-// A legacy game without a visual manifest publishes no assets and this loop is empty; a game
-// with a manifest must show every queued PNG both in its published state and in an independent
-// walk of the running Phaser scene (loaded texture keys plus visible image objects).
-// The shared contract suite owns the manifest-driven expectation, so this loop alone never
-// proves an asset exists: it only checks what the game chose to publish stays consistent.
 test("manifest PNG assets are loaded and visible in the play scene", async ({ game }) => {
   await game.open();
   await game.advance(50);

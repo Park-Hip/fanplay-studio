@@ -80,10 +80,6 @@ interface FakeProvider {
   requests: ImageTransportRequest[];
 }
 
-/**
- * Offline fake provider behind the real adapter. `failOnCall` is the 1-based
- * request number that should fail; 0 means every request succeeds.
- */
 function fakeProvider(failOnCall: number): FakeProvider {
   const requests: ImageTransportRequest[] = [];
   const transport: ImageTransport = async (request) => {

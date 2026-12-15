@@ -9,17 +9,11 @@ export type LifecyclePhase = "booting" | "loading" | "ready";
 type Unsubscribe = () => void;
 
 export interface PlayablesKitOptions<T, L extends string> {
-  /**
-   * Languages the game ships, first one is the fallback. English is mandatory for Playables.
-   */
   languages: readonly [L, ...L[]];
   save: SaveOptions<T>;
-  /**
-   * Host to use. Defaults to the real SDK inside YouTube, and to an in-memory local host
-   * everywhere else.
-   */
+
   host?: PlayablesHost;
-  /** Receives non-fatal problems. Defaults to `console.warn`. */
+
   onWarning?: (message: string) => void;
 }
 
@@ -28,42 +22,41 @@ export interface PlayablesKit<T, L extends string> {
   readonly host: PlayablesHost;
   readonly lifecycle: {
     readonly phase: LifecyclePhase;
-    /** Call as soon as a loading screen is on screen. */
+
     firstFrameReady(): void;
-    /** Call once the player can interact. Never while a loading or splash screen shows. */
+
     gameReady(): void;
   };
   readonly pause: {
     readonly paused: boolean;
-    /** The game MUST stop all execution, including audio, until resumed. */
+
     onPause(callback: () => void): Unsubscribe;
     onResume(callback: () => void): Unsubscribe;
   };
   readonly audio: {
     readonly enabled: boolean;
-    /** Calls `callback` immediately with the current state, then on every change. */
+
     subscribe(callback: (enabled: boolean) => void): Unsubscribe;
   };
   readonly save: SaveStore<T>;
-  /** The supported language that best matches the player's YouTube language. */
+
   language(): Promise<L>;
-  /** Reports a score. YouTube shows the best one. */
+
   sendScore(value: number): Promise<void>;
-  /** Opens one of the creator's videos (mini player on mobile, new tab on web). */
+
   openVideo(videoId: string): Promise<void>;
-  /** Opens another Playable, replacing the current one. */
+
   openPlayable(playableId: string): Promise<void>;
   readonly health: {
     logError(): void;
     logWarning(): void;
   };
   readonly ads: {
-    /** No guarantee an ad was shown: never reward the player for it. */
     interstitial(): Promise<void>;
-    /** Resolves `true` when the player earned the reward. `rewardId` must not contain user data. */
+
     rewarded(rewardId: string): Promise<boolean>;
   };
-  /** Removes every SDK listener the kit registered. */
+
   dispose(): void;
 }
 
@@ -109,7 +102,7 @@ export function createPlayablesKit<T, L extends string>(
       if (paused) return;
       paused = true;
       notify(pauseListeners);
-      // Best effort: YouTube may evict the game shortly after pausing it.
+
       if (save.current !== undefined) void save.flush();
     }),
     host.system.onResume(() => {

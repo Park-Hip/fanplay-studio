@@ -61,6 +61,11 @@ Một luật chỉ là luật cứng khi có cổng thi hành nó.
 
 ## Khi sửa repo
 
+- Code và test là tài liệu chính mô tả hành vi, schema và hợp đồng của hệ thống.
+  Dùng tên rõ nghĩa, kiểu dữ liệu và test để diễn đạt ý định; không thêm hoặc giữ comment giải thích trong code.
+  Giữ nguyên thông báo bản quyền, giấy phép và chỉ thị công cụ có tác dụng thực thi; không sửa file sinh tự động hoặc mã bên thứ ba để xóa comment.
+- Không tạo tài liệu GCA mô tả lại code, schema hoặc tiến độ triển khai.
+  Theo dõi công việc và bằng chứng trên GitHub Issues hoặc PR; chỉ giữ hướng dẫn vận hành cần thiết, glossary và ADR giải thích quyết định đủ điều kiện.
 - Sửa pipeline: viết test cho gate hoặc luồng mới (`packages/pipeline/src/*.test.ts`), rồi chạy một lượt thật (`workflow_dispatch` với `--ref` của nhánh) trước khi merge; lỗi thường nằm ở chỗ code gặp môi trường thật.
 - Sửa agent: prompt ở `.opencode/agents/*.md` hoặc `.claude/agents/*.md` tùy runtime; runtime, model, thời gian và ngưỡng ở `fanplay.config.json`, không nhúng trong prompt.
 - Sửa template hay gói Playables: chạy `pnpm check`; mọi game hiện có phải vẫn xanh.

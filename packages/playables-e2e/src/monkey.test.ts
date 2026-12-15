@@ -34,10 +34,6 @@ interface FixtureGameOptions {
   ignorePause?: boolean;
 }
 
-/**
- * Deterministic stateful puzzle fixture wired to the real `@fanplay/playables-kit/test-hooks`
- * `publishDebugState` API so tests verify end-to-end invariant detection and seed replay.
- */
 function createStatefulFixture(config: FixtureGameOptions = {}): {
   target: MonkeyTarget;
   viewport: () => MonkeyViewport;
@@ -59,8 +55,7 @@ function createStatefulFixture(config: FixtureGameOptions = {}): {
     if (config.pageErrorAtStep !== undefined && interactions === config.pageErrorAtStep) {
       pageErrors.push(`Uncaught TypeError on interaction #${interactions}`);
     }
-    // Intentional soft-lock: once enough moves push the token into the upper-left dead-end or
-    // exceed the configured trap threshold, legal moves drop to 0 while still in "playing" phase.
+
     if (
       config.softLockAfterInteractions !== undefined &&
       interactions >= config.softLockAfterInteractions &&
@@ -237,7 +232,6 @@ describe("seeded monkey PRNG and seed parsing", () => {
     const printedSeed = parseMonkeySeedFromLog(firstLogs.join("\n"));
     expect(printedSeed).toBe(2026_0067);
 
-    // Re-run on a brand-new fixture using ONLY the printed seed via FANPLAY_MONKEY_SEED.
     const replayLogs: string[] = [];
     const replayFixture = createStatefulFixture({ softLockAfterInteractions: 3 });
     let replayFailure: MonkeyFailureError | undefined;

@@ -9,9 +9,6 @@ import { scaffoldGame } from "./scaffold.ts";
 
 describe("lockedFileProblems", () => {
   it("keeps every source game's locked files identical to templates/game (the CI gate for rule 3)", async () => {
-    // Only directories holding source data are games for this gate: a leftover folder
-    // with nothing but build output, dependencies or evidence has no locked files to
-    // keep identical, while a damaged game with sources left is still checked below.
     for (const dir of await listSourceGames(GAMES_DIR)) {
       expect(await lockedFileProblems(dir, TEMPLATE_DIR), path.basename(dir)).toEqual([]);
     }
@@ -47,7 +44,6 @@ describe("lockedFileProblems", () => {
       await rm(path.join(broken, "package.json"));
       await rm(path.join(broken, "vite.config.ts"));
 
-      // A leftover folder from an older run: only build output, dependencies and evidence.
       const leftover = path.join(gamesDir, "old-game");
       for (const relative of [
         "dist/index.html",

@@ -1,8 +1,3 @@
-/**
- * A stand-in for https://www.youtube.com/game_api/v1 that behaves like YouTube Playables
- * (`IN_PLAYABLES_ENV === true`) and records every call so Playwright tests verify the exact
- * integration the Playables certification reviewers check.
- */
 export interface FakeSdkConfig {
   language?: string | undefined;
   audioEnabled?: boolean | undefined;
@@ -29,7 +24,6 @@ declare global {
   }
 }
 
-/** Runs inside the browser page (or a test scope). Keep self-contained for `toString()`. */
 export function installFakeYtgame(config: FakeSdkConfig, target: object = globalThis): void {
   const calls: FakeSdkCall[] = [];
   const pauseListeners = new Set<() => void>();

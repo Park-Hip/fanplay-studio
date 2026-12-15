@@ -23,7 +23,6 @@ const game = new Phaser.Game({
   scene: [BootScene, PlayScene],
 });
 
-// Only the E2E harness may reach the whole game object; production never publishes it.
 if (e2eConfig) window.__phaserGame = game;
 
 game.events.once(Phaser.Core.Events.READY, () => {

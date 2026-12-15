@@ -21,12 +21,6 @@ export interface PlayData {
   language: Language;
 }
 
-/**
- * Minimal placeholder gameplay: tap the glowing cell, then the next glowing cell, following each
- * level's stored `solution` in `design/spec.json`. It exists so the template passes the shared
- * playthrough contract out of the box; the implement agent replaces this scene with the game in
- * `GAME_DESIGN.md`, keeping the debug state and playthrough hook registration pattern.
- */
 export class PlayScene extends Phaser.Scene {
   private save!: SaveData;
   private language!: Language;
@@ -201,7 +195,6 @@ export class PlayScene extends Phaser.Scene {
     this.renderLevel();
   }
 
-  /** Layout lookup only: CSS-pixel center of a grid cell in the current layout. */
   private pointForCell(cellIndex: number): ScreenPoint {
     const ratio = pixelRatio();
     const center = this.grid.centerOf(cellIndex);

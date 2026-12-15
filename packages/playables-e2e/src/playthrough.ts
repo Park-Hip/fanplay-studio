@@ -5,9 +5,8 @@ import type { ScreenPoint } from "@fanplay/playables-kit/test-hooks";
 import { expect, test, type GameDriver } from "./fixtures.ts";
 
 interface PlaythroughContractOptions {
-  /** Number of initial levels the contract must clear (default: `3`). */
   levels?: number | undefined;
-  /** The design-owned spec holding each level's stored solution (default: `design/spec.json`). */
+
   specPath?: string | undefined;
 }
 
@@ -17,7 +16,6 @@ export const DEFAULT_PLAYTHROUGH_LEVELS = 3;
 
 type HookMethod = "levelCount" | "currentLevel" | "status" | "pointFor" | "nextLevelPoint";
 
-/** Resolves the number of levels to clear, rejecting non-positive or non-integer values. */
 export function resolvePlaythroughLevels(options: PlaythroughContractOptions = {}): number {
   const levels = options.levels ?? DEFAULT_PLAYTHROUGH_LEVELS;
   if (!Number.isInteger(levels) || levels < 1) {
@@ -26,7 +24,6 @@ export function resolvePlaythroughLevels(options: PlaythroughContractOptions = {
   return levels;
 }
 
-/** True when `point` is a finite screen point inside a `width` x `height` CSS-pixel viewport. */
 export function isScreenPointInside(point: unknown, width: number, height: number): boolean {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
     return false;
@@ -118,10 +115,6 @@ async function hookStatus(page: Page, context: string): Promise<string> {
   return raw;
 }
 
-/**
- * Reads the stored solution of every level from the design-owned spec. The game never supplies
- * its own solution, so a game cannot pass the playthrough by agreeing with itself.
- */
 export function readSpecSolutions(file: string): readonly (readonly unknown[])[] {
   let raw: unknown;
   try {
@@ -186,7 +179,6 @@ async function assertHealthy(game: GameDriver, context: string): Promise<void> {
   expect(await game.checkInvariants(), `${context}: invariant violations`).toEqual([]);
 }
 
-/** Lets the game run one more frame, then waits until the frame counter moved. */
 async function expectSettled(
   game: GameDriver,
   frameBefore: number,
@@ -235,14 +227,6 @@ async function expectCurrentLevel(
     .toBe(true);
 }
 
-/**
- * Shared turn-based playthrough contract (`@fanplay/playables-e2e`).
- *
- * Runs in every viewport project via the locked `e2e/playthrough.spec.ts` wrapper. For each of
- * the first `levels` levels it reads the stored solution from the design-owned spec, taps the
- * real UI at `pointFor(step)` (touch on touch projects, mouse otherwise), and checks the observed
- * state. It never calls the game's rule functions to decide success.
- */
 export function definePlaythroughContract(options: PlaythroughContractOptions = {}): void {
   const levels = resolvePlaythroughLevels(options);
   const specFile = path.resolve(options.specPath ?? DEFAULT_SPEC_PATH);
@@ -321,7 +305,6 @@ export function definePlaythroughContract(options: PlaythroughContractOptions = 
           );
           await assertHealthy(game, `${levelContext} next level`);
         } else if (nextPoint !== null) {
-          // Final required level: a campaign may end here, so a next button is optional.
           await game.tap(nextPoint.x, nextPoint.y);
           await expect
             .poll(

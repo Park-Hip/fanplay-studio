@@ -8,10 +8,6 @@ interface PreflightTarget {
   token: string;
 }
 
-/**
- * Proves every credential with a real, side-effect-free call before a lượt spends agent time:
- * a missing credential must not be discovered an hour into a run.
- */
 export async function preflight(
   config: PipelineConfig,
   target: PreflightTarget | undefined,

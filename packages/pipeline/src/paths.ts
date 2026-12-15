@@ -22,7 +22,6 @@ export function gameDir(slug: string): string {
   return path.join(GAMES_DIR, slug);
 }
 
-/** Every path the pipeline tracks inside a game, relative and with forward slashes. */
 export interface GamePaths {
   dir: string;
   prompt: string;
@@ -58,7 +57,6 @@ export function gamePaths(dir: string): GamePaths {
   };
 }
 
-/** Build output, dependencies and evidence: never part of a game's sources. */
 export const GENERATED_DIRS: ReadonlySet<string> = new Set([
   "node_modules",
   "dist",

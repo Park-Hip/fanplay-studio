@@ -1,11 +1,3 @@
-/**
- * Read-only debug state, typed E2E overrides, deterministic loop stepping, generic save
- * round-trip hooks, and game-declared invariant checks shared by every Fanplay game
- * (`@fanplay/playables-kit/test-hooks`).
- *
- * Every hook is inert unless the page defines `globalThis.__FANPLAY_E2E__` before the game loads,
- * which only the Playwright harness (`@fanplay/playables-e2e`) does.
- */
 export type E2EValue = number | string | boolean;
 
 export type E2EGameConfig = Readonly<Record<string, E2EValue | undefined>>;
@@ -15,17 +7,11 @@ export type E2EGameShape<TGame> = {
 };
 
 export interface E2EConfig<TGame extends object & E2EGameShape<TGame> = E2EGameConfig> {
-  /** Optional round duration override for games with timed rounds. */
   roundSeconds?: number | undefined;
-  /** Game-specific E2E overrides, read via runtime-checked helpers (`e2eNumber`, `e2eBoolean`, `e2eString`). */
+
   game?: Readonly<TGame> | undefined;
 }
 
-/**
- * Result of a game-declared invariant check:
- * - `null`, `undefined`, `""`, or `[]` means all invariants hold.
- * - A non-empty string or array of strings reports invariant violation message(s) (e.g. soft-lock).
- */
 export type InvariantCheckResult = string | readonly string[] | null | undefined;
 
 export type InvariantCheckHook = () => InvariantCheckResult;
@@ -38,21 +24,19 @@ export interface NamedInvariant {
 export type GameInvariant = InvariantCheckHook | NamedInvariant;
 
 export interface DebugState {
-  /** Frames the game loop has run. Stops increasing while the game is paused. */
   readonly frame: number;
   readonly paused: boolean;
   readonly muted: boolean;
-  /** The language the game resolved from ytgame.system.getLanguage(). */
+
   readonly language: string;
-  /** Game-specific values read by that game's own gameplay tests. */
+
   readonly game: Readonly<Record<string, unknown>>;
-  /** Optional callback returning an invariant violation message (`null`/`undefined` when valid). */
+
   readonly checkInvariants?: InvariantCheckHook | undefined;
-  /** Optional active invariant violation messages (empty when all invariants hold). */
+
   readonly invariants?: readonly string[] | undefined;
 }
 
-/** Structural subset of `Phaser.Game` needed to skip WebGL rendering on intermediate fast-forward frames. */
 export interface StepControllableGame {
   readonly loop: {
     callback: (time: number, delta: number) => void;
@@ -65,14 +49,9 @@ export interface TestRunnerHooks {
   setHeadless(headless: boolean): void;
 }
 
-/**
- * Genre-agnostic hook registered by a game scene so the shared Playables contract can verify
- * versioned save persistence and restoration without assuming game-specific field names.
- */
 export interface SaveRoundTripHook<TSave = unknown> {
-  /** Returns a snapshot of the save data currently loaded into the active game scene. */
   read(): TSave;
-  /** Writes a non-initial sample save through `kit.save.save(...)` and returns the written value. */
+
   writeSample(): Promise<TSave>;
 }
 
@@ -81,29 +60,20 @@ export interface SaveProbeHooks {
   writeSampleSave(): Promise<unknown>;
 }
 
-/** A point in CSS pixels relative to the page viewport, where a player would tap. */
 export interface ScreenPoint {
   readonly x: number;
   readonly y: number;
 }
 
-/**
- * Turn-based playthrough hook registered by a game scene so the shared playthrough contract can
- * clear the first levels by tapping the real UI. The steps come from the design-owned
- * `design/spec.json`, never from the game: the hook only reports observed state and translates a
- * step into the screen point a player taps. `pointFor` and `nextLevelPoint` are layout lookups
- * only (screen position of a cell or button), not rule checks.
- */
 export interface LevelPlaythroughHook<TStep = unknown> {
-  /** Total number of levels in the game (at least 3). */
   levelCount(): number;
-  /** Current level, 1-based, from the observed game state. */
+
   currentLevel(): number;
-  /** Observed state of the current level. */
+
   status(): "playing" | "won" | "lost";
-  /** Where a player taps for this step, from the current layout (CSS pixels in the viewport). */
+
   pointFor(step: TStep): ScreenPoint;
-  /** The visible "next level" button when `status() === "won"`, otherwise `null`. */
+
   nextLevelPoint(): ScreenPoint | null;
 }
 
@@ -122,9 +92,9 @@ export interface InvariantProbeHooks {
 export interface PublishDebugOptions<TSave = unknown> {
   game?: StepControllableGame | undefined;
   save?: SaveRoundTripHook<TSave> | undefined;
-  /** Optional callback returning failure message(s) when a gameplay invariant (e.g. soft-lock) fails. */
+
   checkInvariants?: InvariantCheckHook | undefined;
-  /** Optional list of callback or named invariants evaluated during monkey testing. */
+
   invariants?: readonly GameInvariant[] | undefined;
 }
 
@@ -151,19 +121,16 @@ function activeConfig(): E2EConfig | undefined {
 
 export const e2eConfig: E2EConfig | undefined = activeConfig();
 
-/** Reads a finite numeric game-specific E2E override, or returns `fallback` when unset. */
 export function e2eNumber(key: string, fallback: number): number {
   const value = activeConfig()?.game?.[key];
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-/** Reads a boolean game-specific E2E override, or returns `fallback` when unset. */
 export function e2eBoolean(key: string, fallback: boolean): boolean {
   const value = activeConfig()?.game?.[key];
   return typeof value === "boolean" ? value : fallback;
 }
 
-/** Reads a string game-specific E2E override, or returns `fallback` when unset. */
 export function e2eString(key: string, fallback: string): string {
   const value = activeConfig()?.game?.[key];
   return typeof value === "string" ? value : fallback;
@@ -233,7 +200,6 @@ function createInvariantProbe(entries: readonly GameInvariant[]): InvariantProbe
   };
 }
 
-/** Registers a generic save read/write probe for the shared Playables contract suite. */
 export function registerSaveRoundTrip<TSave>(hook: SaveRoundTripHook<TSave>): void {
   if (!activeConfig()) return;
   globalThis.__fanplaySave = {
@@ -242,10 +208,6 @@ export function registerSaveRoundTrip<TSave>(hook: SaveRoundTripHook<TSave>): vo
   };
 }
 
-/**
- * Registers the turn-based playthrough hook the shared playthrough contract taps through.
- * Call this after `publishDebugState(...)`, which clears any previous playthrough hook.
- */
 export function registerLevelPlaythrough<TStep>(hook: LevelPlaythroughHook<TStep>): void {
   if (!activeConfig()) return;
   globalThis.__fanplayPlaythrough = {
@@ -257,7 +219,6 @@ export function registerLevelPlaythrough<TStep>(hook: LevelPlaythroughHook<TStep
   };
 }
 
-/** Registers game-specific invariant checks evaluated after every deterministic monkey step. */
 export function registerInvariants(hook: InvariantCheckHook | readonly GameInvariant[]): void {
   if (!activeConfig()) return;
   const entries = typeof hook === "function" ? [hook] : [...hook];
@@ -270,7 +231,6 @@ function isStepControllableGame<TSave>(
   return "step" in value && "headlessStep" in value;
 }
 
-/** Publishes live getters, optional fast-step loop control, save round-trip, and invariant hooks. */
 export function publishDebugState<TSave = unknown>(
   state: DebugState,
   gameOrOptions?: StepControllableGame | PublishDebugOptions<TSave>,
