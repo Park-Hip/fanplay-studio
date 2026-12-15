@@ -9,5 +9,8 @@
   },
   "devDependencies": {
     "@fanplay/playables-e2e": "workspace:*"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
   }
 }
