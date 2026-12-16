@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "planDigest": "872cb9ef89ca44e00907797f70508a56f5ed6bce4e0184b55b326a9ec51d2b32",
+  "sample": {
+    "id": "main-garden-board",
+    "path": "art/reference/garden-board.png",
+    "width": 1024,
+    "height": 768,
+    "sha256": "aaba43eb607039197fbad23746688a7fa33c0dc808f656a459ce51ca0bb946ca"
+  },
+  "assets": [
+    {
+      "id": "plant-pot",
+      "path": "public/generated/plant-pot.png",
+      "width": 512,
+      "height": 512,
+      "sha256": "14996d26e14fe1678a0ba4afe0349258852484e3c24ee3f43a3e9cf82847e1a3",
+      "source": {
+        "sampleId": "main-garden-board",
+        "sampleSha256": "aaba43eb607039197fbad23746688a7fa33c0dc808f656a459ce51ca0bb946ca",
+        "referenceRegion": {
+          "x": 0.72,
+          "y": 0.36,
+          "width": 0.17,
+          "height": 0.31
+        }
+      }
+    }
+  ]
+}
