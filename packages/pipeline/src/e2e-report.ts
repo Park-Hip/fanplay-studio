@@ -1,6 +1,11 @@
 import type { Objective } from "./spec.ts";
 
-/** One test in one viewport project, flattened from Playwright's JSON report. */
+export const VIEWPORT_PROJECTS: readonly string[] = [
+  "phone-portrait",
+  "desktop-landscape",
+  "square",
+];
+
 export interface TestOutcome {
   file: string;
   title: string;
@@ -14,7 +19,7 @@ export interface ObjectiveStatus {
   id: string;
   verify: Objective["verify"];
   status: "passed" | "failed" | "unverified";
-  /** Why, in one line: which tests, viewports or critic verdict decided the status. */
+
   detail: string;
 }
 
@@ -50,12 +55,10 @@ function stripAnsi(text: string): string {
 }
 
 function firstLine(text: string | undefined): string | undefined {
-  // Playwright colors its messages; strip ANSI codes before keeping the first line.
   const clean = stripAnsi(text ?? "").trim();
   return clean.length > 0 ? clean.split(/\r?\n/).slice(0, 6).join("\n") : undefined;
 }
 
-/** Flattens a Playwright JSON report into one outcome per test and project. */
 export function parsePlaywrightReport(raw: unknown): TestOutcome[] {
   const outcomes: TestOutcome[] = [];
   const visit = (suite: JsonSuite, file: string) => {
@@ -86,7 +89,6 @@ export function parsePlaywrightReport(raw: unknown): TestOutcome[] {
   return outcomes;
 }
 
-/** Objective ids a test title claims, from a leading `[AC1]` or `[AC1][AC2]` prefix. */
 export function objectiveIds(title: string): string[] {
   const prefix = /^\s*((?:\[AC[1-9][0-9]*\]\s*)+)/.exec(title)?.[1] ?? "";
   return [...prefix.matchAll(/\[(AC[1-9][0-9]*)\]/g)].map((match) => match[1] ?? "");
@@ -116,10 +118,6 @@ function judge(
   };
 }
 
-/**
- * Coverage of every objective in the spec. An objective without evidence stays `unverified`: it
- * is never dropped from the count, the gap GCA's accuracy metric left open.
- */
 export function objectiveCoverage(
   objectives: readonly Objective[],
   outcomes: readonly TestOutcome[],

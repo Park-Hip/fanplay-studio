@@ -2,9 +2,9 @@ import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { GamePaths } from "./paths.ts";
 
-type Phase = "startup" | "design" | "implement" | "verify" | "critic" | "repair" | "done";
+type Phase =
+  "startup" | "design" | "assets" | "implement" | "verify" | "critic" | "repair" | "done";
 
-/** Breadcrumbs, not proof: state says where a run is; reports and digests say what it proved. */
 interface RunState {
   runId: string;
   slug: string;
@@ -17,7 +17,6 @@ interface RunState {
   updatedAt: string;
 }
 
-/** Writes `.playtest/state.json` and appends every event to `.playtest/audit.jsonl`. */
 export class Journal {
   readonly state: RunState;
   private readonly paths: GamePaths;

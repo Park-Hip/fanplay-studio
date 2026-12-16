@@ -1,16 +1,9 @@
 import { readFile } from "node:fs/promises";
 import type { Finding } from "./check.ts";
 
-/**
- * A reviewed exception to a warning, kept in the game's `readiness.allow.json`.
- *
- * Exceptions are small, explicit and reviewed decisions: each needs a reason, only warnings can
- * be acknowledged (a MUST rule can never be waived), and an entry that no longer matches anything
- * is reported so stale exceptions get deleted.
- */
 export interface AllowEntry {
   rule: string;
-  /** Build-relative path; `*` matches within one path segment. Omit to match any file. */
+
   file?: string;
   reason: string;
 }
@@ -46,7 +39,6 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${escaped}$`);
 }
 
-/** Marks acknowledged warnings and reports entries that are invalid or no longer needed. */
 export function applyAllowList(findings: Finding[], entries: readonly AllowEntry[]): Finding[] {
   const used = new Set<AllowEntry>();
   const result = findings.map((finding) => {

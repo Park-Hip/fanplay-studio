@@ -7,11 +7,10 @@ import type {
 } from "@fanplay/playables-kit/test-hooks";
 import { fakeSdkScript, type FakeSdkCall, type FakeSdkConfig } from "./fake-sdk.ts";
 
-/** Playwright's fake `requestAnimationFrame` fires on 16ms tick boundaries. */
 const CLOCK_STEP_MS = 16;
-/** Far enough ahead of boot `Date.now()` that real-time asset/WebGL init never overtakes `pauseAt`. */
+
 const CLOCK_PAUSE_BUFFER_MS = 100_000;
-/** Ten 16ms frames fill Phaser's `TimeStep.deltaHistory` (length 10) before gameplay starts. */
+
 const CLOCK_SETTLE_MS = CLOCK_STEP_MS * 10;
 const INITIAL_CLOCK_EPOCH = 1_000_000;
 
@@ -20,18 +19,16 @@ export interface GameOptions<TGame extends object & E2EGameShape<TGame> = E2EGam
   hooks?: E2EConfig<TGame> | undefined;
 }
 
-/** Canvas/viewport CSS-pixel coordinates (`{ x, y }`) or `[0..1]` normalized ratios (`{ rx, ry }`). */
 export type DragPoint =
   { readonly x: number; readonly y: number } | { readonly rx: number; readonly ry: number };
 
 export interface DragOptions {
-  /** Number of intermediate pointer-move steps from `from` to `to` (default: `8`). */
   steps?: number | undefined;
-  /** Interpret `{ x, y }` coordinates as `[0..1]` ratios of the target bounds. */
+
   normalized?: boolean | undefined;
-  /** Coordinate frame for `{ x, y }` or normalized ratios (default: `"canvas"`). */
+
   space?: "canvas" | "viewport" | undefined;
-  /** Simulated game time in ms to advance across the drag before releasing (default: `0`). */
+
   durationMs?: number | undefined;
 }
 
@@ -42,34 +39,202 @@ export interface Bounds {
   height: number;
 }
 
+export interface VisibleSceneImage {
+  readonly key: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface SceneTextureProbe {
+  readonly loadedTextureKeys: readonly string[];
+  readonly visibleImages: readonly VisibleSceneImage[];
+}
+
+export interface PhaserProbeRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface PhaserProbeObject {
+  readonly type?: unknown;
+  readonly texture?: { readonly key?: unknown } | undefined;
+  readonly visible?: unknown;
+  readonly alpha?: unknown;
+  readonly getBounds?: (() => PhaserProbeRect | undefined) | undefined;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly originX?: unknown;
+  readonly originY?: unknown;
+  readonly displayWidth?: unknown;
+  readonly displayHeight?: unknown;
+  readonly list?: unknown;
+}
+
+interface PhaserProbeScene {
+  readonly scene?: { readonly isVisible?: (() => boolean) | undefined } | undefined;
+  readonly cameras?:
+    | {
+        readonly main?:
+          | {
+              readonly visible?: unknown;
+              readonly worldView?: PhaserProbeRect | undefined;
+            }
+          | undefined;
+      }
+    | undefined;
+  readonly scale?: { readonly width?: unknown; readonly height?: unknown } | undefined;
+  readonly children?: { readonly list?: unknown } | undefined;
+}
+
+export interface PhaserProbeGame {
+  readonly textures?:
+    | {
+        readonly getTextureKeys?: (() => string[]) | undefined;
+        readonly list?: Readonly<Record<string, unknown>> | undefined;
+      }
+    | undefined;
+  readonly scene?:
+    | {
+        readonly getScenes?: ((active?: boolean) => PhaserProbeScene[]) | undefined;
+      }
+    | undefined;
+}
+
+export function collectSceneTextureProbe(gameLike?: PhaserProbeGame): SceneTextureProbe {
+  const game =
+    gameLike ??
+    (typeof window !== "undefined"
+      ? (window as unknown as { __phaserGame?: PhaserProbeGame }).__phaserGame
+      : undefined);
+  if (!game) return { loadedTextureKeys: [], visibleImages: [] };
+  const rawLoaded =
+    typeof game.textures?.getTextureKeys === "function"
+      ? game.textures.getTextureKeys()
+      : Object.keys(game.textures?.list ?? {});
+  const loadedTextureKeys = rawLoaded
+    .filter((key) => typeof key === "string" && key.length > 0 && !key.startsWith("__"))
+    .sort((a, b) => a.localeCompare(b));
+  const visibleImages: VisibleSceneImage[] = [];
+  const intersects = (a: PhaserProbeRect, b: PhaserProbeRect): boolean =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  const boundsOf = (object: PhaserProbeObject): PhaserProbeRect | undefined => {
+    if (typeof object.getBounds === "function") {
+      try {
+        const rect = object.getBounds();
+        return rect &&
+          typeof rect.x === "number" &&
+          typeof rect.y === "number" &&
+          typeof rect.width === "number" &&
+          typeof rect.height === "number"
+          ? rect
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+    const { displayWidth, displayHeight, x, y } = object;
+    if (
+      typeof displayWidth !== "number" ||
+      typeof displayHeight !== "number" ||
+      typeof x !== "number" ||
+      typeof y !== "number"
+    ) {
+      return undefined;
+    }
+    const originX = typeof object.originX === "number" ? object.originX : 0.5;
+    const originY = typeof object.originY === "number" ? object.originY : 0.5;
+    return {
+      x: x - displayWidth * originX,
+      y: y - displayHeight * originY,
+      width: displayWidth,
+      height: displayHeight,
+    };
+  };
+  const visit = (
+    objects: unknown,
+    parentVisible: boolean,
+    parentAlpha: number,
+    view: PhaserProbeRect | undefined,
+  ): void => {
+    if (!Array.isArray(objects)) return;
+    for (const raw of objects) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const object = raw as PhaserProbeObject;
+      const ownAlpha = typeof object.alpha === "number" ? object.alpha : 1;
+      const alpha = parentAlpha * ownAlpha;
+      const visible = parentVisible && object.visible !== false && alpha > 0;
+      const key = object.texture?.key;
+      if (visible && object.type === "Image" && typeof key === "string" && key.length > 0) {
+        const bounds = boundsOf(object);
+        if (
+          bounds &&
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          (!view || intersects(bounds, view))
+        ) {
+          visibleImages.push({ key, width: bounds.width, height: bounds.height });
+        }
+      }
+      if (Array.isArray(object.list)) visit(object.list, visible, alpha, view);
+    }
+  };
+  const scenes = typeof game.scene?.getScenes === "function" ? game.scene.getScenes(true) : [];
+  for (const scene of scenes) {
+    const camera = scene.cameras?.main;
+    if (camera?.visible === false) continue;
+    const sceneVisible =
+      typeof scene.scene?.isVisible === "function" ? scene.scene.isVisible() : true;
+    let view = camera?.worldView;
+    if (!view) {
+      const scaleWidth = scene.scale?.width;
+      const scaleHeight = scene.scale?.height;
+      if (
+        typeof scaleWidth === "number" &&
+        typeof scaleHeight === "number" &&
+        scaleWidth > 0 &&
+        scaleHeight > 0
+      ) {
+        view = { x: 0, y: 0, width: scaleWidth, height: scaleHeight };
+      }
+    }
+    visit(scene.children?.list, sceneVisible, 1, view);
+  }
+  visibleImages.sort((a, b) => a.key.localeCompare(b.key));
+  return { loadedTextureKeys, visibleImages };
+}
+
 export interface GameDriver {
   page: Page;
   open<TGame extends object & E2EGameShape<TGame> = E2EGameConfig>(
     options?: GameOptions<TGame>,
   ): Promise<void>;
-  /** Advances simulated browser + Phaser time deterministically by `ms` milliseconds. */
+
   advance(ms: number): Promise<void>;
-  /** Contract state: frame, paused, muted, language, plus the game-specific `game` record. */
+
   state(): Promise<DebugState>;
-  /** The game-specific part of the debug state, typed by the gameplay test. */
+
   gameState<T>(): Promise<T>;
-  /** Reads the game's live loaded save state via its registered `SaveRoundTripHook`. */
+
   readSave<TSave = unknown>(): Promise<TSave>;
-  /** Triggers a sample save via the game's registered `SaveRoundTripHook` and returns it. */
+
   writeSampleSave<TSave = unknown>(): Promise<TSave>;
-  /** Evaluates optional game-declared invariants (e.g. soft-lock detection) and returns violation messages. */
+
   checkInvariants(): Promise<string[]>;
+
+  sceneTextures(): Promise<SceneTextureProbe>;
   calls(): Promise<FakeSdkCall[]>;
   savedData(): Promise<string>;
   consoleErrors(): readonly string[];
   pageErrors(): readonly string[];
   tap(x: number, y: number): Promise<void>;
   tapCenter(): Promise<void>;
-  /** Smoothly drags from `from` to `to` using touch or mouse events and settles one Phaser frame. */
+
   drag(from: DragPoint, to: DragPoint, options?: DragOptions): Promise<void>;
   sdk(action: "pause" | "resume"): Promise<void>;
   setAudioEnabled(enabled: boolean): Promise<void>;
-  /** Writes a PNG screenshot to `testInfo.outputPath()` and attaches `{ path }` to the report. */
+
   evidence(name: string): Promise<string>;
 }
 
@@ -207,7 +372,7 @@ export const test = base.extend<{ game: GameDriver }>({
           await page.clock.resume();
         }
 
-        await page.goto("/");
+        await page.goto("./");
         await expect
           .poll(() => driver.calls().then((c) => c.map((call) => call.type)))
           .toContain("gameReady");
@@ -271,6 +436,9 @@ export const test = base.extend<{ game: GameDriver }>({
             .map((item) => item.trim())
             .filter((item) => item.length > 0);
         }),
+      async sceneTextures() {
+        return page.evaluate(collectSceneTextureProbe, undefined);
+      },
       calls: () => page.evaluate(() => window.__ytgameFake?.calls ?? []),
       savedData: () => page.evaluate(() => window.__ytgameFake?.savedData ?? ""),
       consoleErrors: () => [...recordedConsoleErrors],

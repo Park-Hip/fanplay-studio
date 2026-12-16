@@ -15,10 +15,6 @@ interface CellView {
   readonly label: Phaser.GameObjects.Text;
 }
 
-/**
- * The placeholder tappable grid: one zone, box and number label per cell. Layout only -
- * the scene owns the rules (which cell glows, when the level is won).
- */
 export class GridView {
   private cells: CellView[] = [];
   private centers: { x: number; y: number }[] = [];
@@ -102,7 +98,6 @@ export class GridView {
     }
   }
 
-  /** Physical-pixel center of a cell in the current layout. */
   centerOf(index: number): { x: number; y: number } {
     const center = this.centers[index];
     if (!center) throw new Error(`Grid has no cell ${String(index)}`);

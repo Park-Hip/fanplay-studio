@@ -1,6 +1,3 @@
-# Idea: a labeled idea issue (MausBot opens it) or a manual dispatch runs one lượt in one job:
-# design -> implement -> verify -> critic -> owner-routed repair -> PR + playtest + one comment.
-# See docs/pipeline.md.
 name: Idea
 
 on:
@@ -11,6 +8,11 @@ on:
       issue_number:
         description: "Idea issue number to run"
         required: true
+      mode:
+        description: "Run the game pipeline or the isolated image API smoke"
+        type: choice
+        options: [pipeline, asset-smoke]
+        default: pipeline
 
 concurrency:
   group: idea-${{ github.event.issue.number || inputs.issue_number }}
@@ -19,9 +21,18 @@ concurrency:
 permissions: {}
 
 jobs:
+  asset-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'asset-smoke' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/asset-smoke.yml
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
   run:
     name: Run lượt
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'idea' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'asset-smoke') || github.event.label.name == 'idea' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -42,9 +53,6 @@ jobs:
             exit 1
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
-
-      # The GitHub App pushes the game branch, opens the PR, publishes the playtest and comments.
-      # Its token never reaches an agent: agents run with an allowlisted environment.
       - name: Mint GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v3
@@ -54,9 +62,6 @@ jobs:
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
-
-      # A labeled issue runs main; a manual dispatch runs the chosen branch, so a pipeline change
-      # can be tried end to end on its PR branch before merge.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -83,7 +88,7 @@ jobs:
         run: pnpm --filter @fanplay/playables-e2e exec playwright install --with-deps chromium
 
       - name: Install agent runtimes
-        run: npm i -g @opencode/cli@2.1.3 @anthropic-ai/claude-code@latest
+        run: npm i -g @opencode/cli@2.5.1 @anthropic-ai/claude-code@latest
 
       - name: Write the idea file
         env:
@@ -100,6 +105,8 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           FANPLAY_PAGES_URL: https://park-hip.github.io/fanplay-studio
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NUMBER: ${{ steps.issue.outputs.number }}
@@ -116,6 +123,14 @@ jobs:
             ${{ runner.temp }}/run/
             games/*/.playtest/
             games/*/playwright-report/
+            games/*/art/
+            games/*/public/generated/
+            games/*/design/visual-plan.json
+            games/*/design/spec.json
+            games/*/GAME_DESIGN.md
+            games/*/src/
+            games/*/e2e/
+            games/*/dist/
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

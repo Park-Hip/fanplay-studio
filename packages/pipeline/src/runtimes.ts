@@ -2,22 +2,11 @@ import path from "node:path";
 import type { AgentLimits, AgentName, AgentRuntime } from "./config.ts";
 import { ROOT } from "./paths.ts";
 
-/**
- * Two agent runtimes, chosen per agent in `fanplay.config.json`:
- * - `opencode`: `opencode run --agent <name>`, definition and permissions in
- *   `.opencode/agents/<name>.md`;
- * - `claude`: `claude -p --agent <name>` on the Claude subscription, definition in
- *   `.claude/agents/<name>.md`, path permissions in `CLAUDE_PERMISSIONS` below.
- */
 export const DEFINITION_DIRS: Record<AgentRuntime, string> = {
   opencode: path.join(ROOT, ".opencode", "agents"),
   claude: path.join(ROOT, ".claude", "agents"),
 };
 
-/**
- * Claude Code permission rules for agents that run on the `claude` runtime, relative to the repo
- * root. Anything not allowed is refused in `-p` mode; deny rules win over allow rules.
- */
 export const CLAUDE_PERMISSIONS: Partial<Record<AgentName, { allow: string[]; deny: string[] }>> = {
   "critic-agent": {
     allow: ["Read", "Glob", "Edit(./games/*/.playtest/returns/**)"],
@@ -50,13 +39,11 @@ const BASE_ENV_KEYS = [
   "PLAYWRIGHT_BROWSERS_PATH",
 ];
 
-/** Each runtime gets only its own model credential. */
 const CREDENTIAL_KEYS: Record<AgentRuntime, string[]> = {
   opencode: ["OPENROUTER_API_KEY", "OPENCODE_API_KEY"],
   claude: ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"],
 };
 
-/** The environment an agent sees: the basics and its model credential, never a GitHub token. */
 export function agentEnv(
   runtime: AgentRuntime,
   env: NodeJS.ProcessEnv = process.env,
@@ -72,11 +59,10 @@ export function agentEnv(
 interface Invocation {
   command: string;
   args: string[];
-  /** `claude` is a real executable; `opencode` is a `.cmd` shim on Windows. */
+
   shell: boolean | undefined;
 }
 
-/** The command that runs `agent` (or, without one, a bare model call) headless; input on stdin. */
 export function invocation(
   runtime: AgentRuntime,
   agent: AgentName | undefined,
@@ -85,7 +71,7 @@ export function invocation(
   if (runtime === "opencode") {
     return {
       command: "opencode",
-      // Standalone: no background service, so the agent sees only `agentEnv()`.
+
       args: [
         "run",
         "--standalone",
@@ -112,7 +98,7 @@ export function invocation(
       "json",
       "--max-turns",
       String(limits.maxTurns ?? 1),
-      // Project settings and agents only: no personal hooks, plugins or MCP servers.
+
       "--setting-sources",
       "project",
       "--strict-mcp-config",
@@ -123,14 +109,12 @@ export function invocation(
   };
 }
 
-/** What a run reported, whatever the runtime. */
 interface RunSummary {
-  /** Model steps (OpenCode) or turns (Claude Code). */
   steps: number;
-  /** The model's last text reply. */
+
   text: string;
   costUsd: number;
-  /** Provider refusals, usage limits, unknown models. */
+
   errors: string[];
 }
 
@@ -144,13 +128,12 @@ function jsonLines(stdout: string): Record<string, unknown>[] {
       if (typeof parsed === "object" && parsed !== null)
         events.push(parsed as Record<string, unknown>);
     } catch {
-      // Not JSON.
+      continue;
     }
   }
   return events;
 }
 
-/** `opencode run --format json`: one event per line; the last step can lack a `step_finish`. */
 function summarizeOpencode(events: Record<string, unknown>[]): RunSummary {
   const summary: RunSummary = { steps: 0, text: "", costUsd: 0, errors: [] };
   for (const event of events) {
@@ -168,7 +151,6 @@ function summarizeOpencode(events: Record<string, unknown>[]): RunSummary {
   return summary;
 }
 
-/** `claude -p --output-format json`: one `result` object; a usage limit still says `success`. */
 function summarizeClaude(events: Record<string, unknown>[]): RunSummary {
   const result = events.findLast((event) => event.type === "result");
   const text = typeof result?.result === "string" ? result.result : "";

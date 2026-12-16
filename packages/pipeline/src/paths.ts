@@ -22,12 +22,13 @@ export function gameDir(slug: string): string {
   return path.join(GAMES_DIR, slug);
 }
 
-/** Every path the pipeline tracks inside a game, relative and with forward slashes. */
 export interface GamePaths {
   dir: string;
   prompt: string;
   gdd: string;
   spec: string;
+  visualPlan: string;
+  visualManifest: string;
   playtest: string;
   state: string;
   audit: string;
@@ -45,6 +46,8 @@ export function gamePaths(dir: string): GamePaths {
     prompt: path.join(dir, "PROMPT.md"),
     gdd: path.join(dir, "GAME_DESIGN.md"),
     spec: path.join(dir, "design", "spec.json"),
+    visualPlan: path.join(dir, "design", "visual-plan.json"),
+    visualManifest: path.join(dir, "public", "generated", "manifest.json"),
     playtest,
     state: path.join(playtest, "state.json"),
     audit: path.join(playtest, "audit.jsonl"),
@@ -56,7 +59,6 @@ export function gamePaths(dir: string): GamePaths {
   };
 }
 
-/** Build output, dependencies and evidence: never part of a game's sources. */
 export const GENERATED_DIRS: ReadonlySet<string> = new Set([
   "node_modules",
   "dist",

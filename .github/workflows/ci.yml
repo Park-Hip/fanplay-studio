@@ -1,5 +1,3 @@
-# The same checks as `pnpm check`, for every pull request and every push to main. A game is only
-# mergeable when it passes here on the exact commit, whatever the pipeline reported.
 name: CI
 
 on:
@@ -37,7 +35,6 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      # Includes locked.test.ts: every game's locked files match templates/game.
       - run: pnpm test
       - run: pnpm build
       - run: pnpm readiness
@@ -52,7 +49,7 @@ jobs:
           fi
 
       - name: Keep the E2E evidence
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: e2e-evidence
@@ -61,5 +58,7 @@ jobs:
             templates/*/test-results/
             games/*/playwright-report/
             games/*/test-results/
+            .playtest/asset-fixture-evidence/
+          include-hidden-files: true
           if-no-files-found: ${{ steps.e2e.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 14

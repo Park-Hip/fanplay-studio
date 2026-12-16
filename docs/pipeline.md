@@ -5,23 +5,29 @@ Kiến trúc học từ [Tencent Game-Creation-Agents](https://github.com/Tencen
 Fanplay chép cách GCA chia vai, giữ một nguồn sự thật cho thiết kế, đặt cổng kiểm trong code và gắn bằng chứng với bản build.
 Fanplay không chép code của GCA, vì GCA nhắm tới game Phaser tải qua CDN, cần API tạo ảnh và VLM riêng, còn Playables cấm gọi mạng và đòi SDK, song ngữ, ba khung hình.
 
+Code và test trong [`packages/pipeline/src/`](../packages/pipeline/src/) là nguồn mô tả hành vi và hợp đồng hiện hành.
+Tài liệu này phục vụ vận hành; tiến độ, quyết định đang triển khai và bằng chứng nghiệm thu nằm tại [PR #150](https://github.com/Park-Hip/fanplay-studio/pull/150) và các issue liên quan.
+
 ## Một lượt chạy thế nào
 
 ```mermaid
 flowchart TD
     I[Ý tưởng: issue gắn nhãn idea hoặc file] --> S[Startup: chọn slug, chép template, ghi PROMPT.md]
     S --> D[design-agent: GAME_DESIGN.md + design/spec.json]
-    D --> DG{Gate thiết kế}
+    D --> DG{Gate thiết kế và kế hoạch hình ảnh}
     DG -->|lỗi, còn lượt thử| D
-    DG -->|đạt| M[implement-agent: src/ + e2e/]
+    DG -->|đạt| A[Pipeline tạo ảnh mẫu]
+    A --> CR[design-agent: chỉnh vùng cắt theo ảnh thật]
+    CR --> AP[Pipeline kiểm kế hoạch, tạo PNG và manifest]
+    AP --> M[implement-agent: src/ + e2e/]
     M --> V[Verify: lint, typecheck, build, readiness, E2E 3 khung, monkey]
     V --> VG{Verify đạt?}
     VG -->|lỗi hạ tầng| B[BLOCKED]
-    VG -->|đạt| C[critic-agent: chỉ xem GDD, spec và ảnh]
+    VG -->|đạt| C[critic-agent: thiết kế, ảnh mẫu và ảnh runtime]
     VG -->|lỗi game| R
     C --> CG{Gate critic}
     CG -->|sẵn sàng| P[PASS: PR + bản chơi thử + comment]
-    CG -->|lỗi chặn| R[Sửa theo chủ: lỗi thiết kế cho design, còn lại cho implement]
+    CG -->|lỗi chặn| R[Sửa theo chủ: design, công đoạn ảnh, implement]
     R -->|tối đa 2 vòng| V
     R -->|hết vòng| F[FAIL: PR nháp + lỗi còn mở]
 ```
@@ -33,7 +39,7 @@ Người vận hành chạm hai lần: đưa ý tưởng (qua MausBot hoặc m�
 | GCA                                              | Fanplay                                                                     | Vì sao                                                                                |
 | ------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Skill `game-pipeline`: Claude điều phối bằng lời | Máy trạng thái trong `packages/pipeline/src/pipeline.ts`                    | Chạy headless trên Actions; code không bỏ bước. GCA cũng phải thêm hook để giữ thứ tự |
-| 8 subagent trong `.claude/agents/`               | 3 agent: design, implement (OpenCode), critic (Claude Code)                 | Không có asset ngoài nên bỏ assets và integration; scaffold là code; verify là code   |
+| 8 subagent trong `.claude/agents/`               | 3 agent: design, implement (OpenCode), critic (Claude Code)                 | Công cụ ảnh, scaffold và verify do pipeline đảm nhiệm, không thêm vai LLM             |
 | `GAME_DESIGN.md` một người ghi                   | `GAME_DESIGN.md` + `design/spec.json`, chỉ design-agent ghi                 | Spec máy đọc để gate kiểm và để test chơi lời giải mà game không tự khai              |
 | Level DSL `levels/*.json` của level-design-agent | `levels[]` trong `spec.json`, có `solution` cho từng màn                    | Một người ghi cho luật và màn; lời giải là bằng chứng màn thắng được                  |
 | MCP server Python (tool + gate)                  | Module TypeScript gọi trực tiếp                                             | Một runtime (Node 24) cho cả game lẫn công cụ; không có server để giữ sống            |

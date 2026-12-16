@@ -14,9 +14,9 @@ export interface Finding {
   rule: string;
   severity: Severity;
   message: string;
-  /** Path relative to the build root, with forward slashes. */
+
   file?: string;
-  /** Reason from the allow list when a reviewed exception covers this warning. */
+
   acknowledged?: string;
 }
 
@@ -25,14 +25,13 @@ interface Report {
   fileCount: number;
   totalBytes: number;
   findings: Finding[];
-  /** `true` when there is no error (and, in strict mode, no unacknowledged warning). */
+
   passed: boolean;
 }
 
 interface CheckOptions {
-  /** Treat unacknowledged warnings as failures. */
   strict?: boolean;
-  /** Reviewed exceptions, usually loaded from `readiness.allow.json`. */
+
   allow?: readonly AllowEntry[];
 }
 

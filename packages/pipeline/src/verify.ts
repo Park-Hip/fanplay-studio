@@ -7,29 +7,30 @@ import {
   objectiveCoverage,
   objectiveIds,
   parsePlaywrightReport,
+  VIEWPORT_PROJECTS,
   type ObjectiveStatus,
   type TestOutcome,
 } from "./e2e-report.ts";
 import { exec, PNPM, tail, type ExecResult } from "./exec.ts";
 import { buildIdentity, sha256, type BuildIdentity } from "./hash.ts";
+import { checkAssetIntegration } from "./asset-integration.ts";
 import { issue, type Issue } from "./issues.ts";
 import { lockedFileProblems } from "./locked.ts";
 import { gamePaths, ROOT, TEMPLATE_DIR, toPosix } from "./paths.ts";
 import type { GameSpec } from "./spec.ts";
+import { prepareVisualEvidence, type VisualEvidence } from "./visual-evidence.ts";
 
-/** The Playables viewport projects of `@fanplay/playables-e2e` (a unit test keeps them in sync). */
-export const PROJECTS: readonly string[] = ["phone-portrait", "desktop-landscape", "square"];
+export const PROJECTS: readonly string[] = VIEWPORT_PROJECTS;
 
 interface StepResult {
   name: string;
   ok: boolean;
   durationMs: number;
-  /** Last lines of output when the step failed. */
+
   output?: string | undefined;
 }
 
 interface Evidence {
-  /** Relative to the game directory, under `.playtest/verify/<runId>/`. */
   path: string;
   project: string;
   test: string;
@@ -37,7 +38,6 @@ interface Evidence {
   sha256: string;
 }
 
-/** Everything one verify run proved about one exact build. The pipeline keeps it in memory. */
 export interface VerifyReport {
   runId: string;
   startedAt: string;
@@ -50,6 +50,7 @@ export interface VerifyReport {
   objectives: ObjectiveStatus[];
   evidence: Evidence[];
   issues: Issue[];
+  visual?: VisualEvidence | undefined;
 }
 
 function freePort(): Promise<number> {
@@ -67,7 +68,6 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Signs that the machine, not the game, failed: these stop the run instead of costing a round. */
 const INFRA_PATTERNS = [
   /Executable doesn't exist/i,
   /browserType\.launch/i,
@@ -91,10 +91,53 @@ function safeName(text: string): string {
   );
 }
 
-/**
- * Formats, checks, builds and plays the game in every viewport, then binds the result to the
- * build digest. Formatting is the pipeline's job, so a slip never costs a repair round.
- */
+const AUTHORED_TEST_ENV_KEYS = [
+  "PATH",
+  "Path",
+  "HOME",
+  "USERPROFILE",
+  "SystemRoot",
+  "SYSTEMROOT",
+  "SystemDrive",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "LANG",
+  "LC_ALL",
+  "TERM",
+  "ComSpec",
+  "PATHEXT",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_STATE_HOME",
+  "PNPM_HOME",
+  "COREPACK_HOME",
+  "CI",
+  "NODE_ENV",
+  "PLAYWRIGHT_BROWSERS_PATH",
+  "PLAYWRIGHT_DOWNLOAD_HOST",
+  "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD",
+  "PLAYWRIGHT_JUNIT_OUTPUT_NAME",
+  "FANPLAY_E2E_PORT",
+  "FANPLAY_E2E_JSON",
+  "FANPLAY_MONKEY_SEED",
+] as const;
+
+export function authoredTestEnv(
+  base: NodeJS.ProcessEnv = process.env,
+  overrides: NodeJS.ProcessEnv = {},
+): NodeJS.ProcessEnv {
+  const clean: NodeJS.ProcessEnv = {};
+  for (const key of AUTHORED_TEST_ENV_KEYS) {
+    const value = Object.hasOwn(overrides, key) ? overrides[key] : base[key];
+    if (value !== undefined) clean[key] = value;
+  }
+  return clean;
+}
+
 export async function verifyGame(
   dir: string,
   spec: GameSpec,
@@ -130,11 +173,30 @@ export async function verifyGame(
   });
   for (const problem of locked) issues.push(issue("verify:locked-files", "implement", problem));
 
+  const assetStartedAt = Date.now();
+  const assets = await checkAssetIntegration(dir);
+  const assetsOk = assets.problems.length === 0;
+  steps.push({
+    name: "asset-integration",
+    ok: assetsOk,
+    durationMs: Date.now() - assetStartedAt,
+    output: assetsOk ? undefined : assets.problems.join("\n"),
+  });
+  const contractProblems = new Set(assets.contract.problems);
+  for (const problem of assets.problems) {
+    let owner: "design" | "assets" | "implement" = "implement";
+    if (contractProblems.has(problem)) owner = assets.contract.plan ? "assets" : "design";
+    issues.push(issue("verify:asset-integration", owner, problem));
+  }
+
   await step("lint", () =>
     exec(PNPM, ["exec", "eslint", rel, "--max-warnings", "0"], { cwd: ROOT }),
   );
   await step("typecheck", () => exec(PNPM, ["--filter", pkg, "typecheck"], { cwd: ROOT }));
-  const built = await step("build", () => exec(PNPM, ["--filter", pkg, "build"], { cwd: ROOT }));
+
+  const built = assetsOk
+    ? await step("build", () => exec(PNPM, ["--filter", pkg, "build"], { cwd: ROOT }))
+    : false;
   let outcomes: TestOutcome[] = [];
   if (built) {
     await step("readiness", () => exec(PNPM, ["--filter", pkg, "readiness"], { cwd: ROOT }));
@@ -142,12 +204,11 @@ export async function verifyGame(
     await mkdir(path.dirname(jsonFile), { recursive: true });
     await rm(path.join(dir, "test-results"), { recursive: true, force: true });
     const port = await freePort();
-    const env = {
-      ...process.env,
+    const env = authoredTestEnv(process.env, {
       CI: "1",
       FANPLAY_E2E_PORT: String(port),
       FANPLAY_E2E_JSON: jsonFile,
-    };
+    });
     await step("e2e", () =>
       exec(PNPM, ["exec", "playwright", "test"], { cwd: dir, env, timeoutMs }),
     );
@@ -191,13 +252,12 @@ export async function verifyGame(
   }
 
   const evidence = await keepEvidence(dir, runId, outcomes);
-  const identity = await buildIdentity(dir);
-  const report: VerifyReport = {
+  const provisional: VerifyReport = {
     runId,
     startedAt,
     finishedAt: new Date().toISOString(),
-    identity,
-    verdict: issues.length === 0 ? "pass" : "fail",
+    identity: { sourceHash: "", distHash: "", buildDigest: "" },
+    verdict: "fail",
     steps,
     tests: {
       passed: outcomes.filter((o) => o.status === "passed").length,
@@ -209,21 +269,24 @@ export async function verifyGame(
     evidence,
     issues,
   };
+  const prepared = await prepareVisualEvidence(dir, provisional);
+  const identity = await buildIdentity(dir);
+  const report: VerifyReport = {
+    ...prepared,
+    identity,
+    finishedAt: new Date().toISOString(),
+    verdict: prepared.issues.length === 0 ? "pass" : "fail",
+    visual: prepared.visual ? { ...prepared.visual, buildDigest: identity.buildDigest } : undefined,
+  };
   await mkdir(paths.verifyDir, { recursive: true });
   await writeFile(paths.verifyReport, `${JSON.stringify(report, null, 2)}\n`);
   return report;
 }
 
-/**
- * Whether a test's screenshots are evidence of what a player sees. The monkey test ends on a random
- * state after random resizes (sometimes a blank canvas under the frozen test clock), so its
- * screenshots would only mislead the critic.
- */
 export function keepsEvidence(title: string): boolean {
   return !/\(@monkey\)|@monkey\b/.test(title);
 }
 
-/** Copies every screenshot out of `test-results/` (wiped by the next run) and hashes it. */
 async function keepEvidence(
   dir: string,
   runId: string,

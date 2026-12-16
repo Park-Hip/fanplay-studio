@@ -13,36 +13,27 @@ export type LocalHostCall =
   | { type: "requestRewardedAd"; rewardId: string };
 
 export interface LocalHostOptions {
-  /** BCP-47 tag returned by `getLanguage()`. Defaults to "en-US". */
   language?: string;
-  /** Initial audio state. Defaults to `true`. */
+
   audioEnabled?: boolean;
-  /** Initial cloud-save content. Defaults to "" (no save yet), like a first-time player. */
+
   savedData?: string;
-  /** Whether a rewarded ad grants its reward. Defaults to `true`. */
+
   rewardGranted?: boolean;
 }
 
-/** A `PlayablesHost` plus controls to simulate what YouTube would do. */
 export interface LocalHost extends PlayablesHost {
-  /** Every SDK call the game made, in order. */
   readonly calls: readonly LocalHostCall[];
-  /** Current cloud-save content. */
+
   readonly savedData: string;
-  /** Simulates YouTube pausing the game (backgrounding, opening a video, exiting). */
+
   pause(): void;
-  /** Simulates YouTube resuming the game. */
+
   resume(): void;
-  /** Simulates the player toggling mute in YouTube or on the device. */
+
   setAudioEnabled(enabled: boolean): void;
 }
 
-/**
- * In-memory stand-in for the Playables SDK, used for local development and tests.
- *
- * It keeps saves in memory only: the certification rules forbid any save mechanism other than
- * `saveData`, and this code ships in the game bundle.
- */
 export function createLocalHost(options: LocalHostOptions = {}): LocalHost {
   const calls: LocalHostCall[] = [];
   const pauseListeners = new Set<() => void>();

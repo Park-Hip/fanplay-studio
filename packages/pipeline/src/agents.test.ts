@@ -103,6 +103,8 @@ describe("agentEnv", () => {
       CLAUDE_CODE_OAUTH_TOKEN: "c",
       GH_TOKEN: "t",
       GITHUB_TOKEN: "t",
+      CLOUDFLARE_ACCOUNT_ID: "account",
+      CLOUDFLARE_API_TOKEN: "cloudflare-token",
     };
     expect(agentEnv("opencode", env)).toEqual({ PATH: "/bin", OPENROUTER_API_KEY: "k" });
     expect(agentEnv("claude", env)).toEqual({ PATH: "/bin", CLAUDE_CODE_OAUTH_TOKEN: "c" });
@@ -127,6 +129,14 @@ describe("agent definitions", () => {
         expect(frontmatter, name).toMatch(/^steps: \d+$/m);
         const rules = frontmatter.split("\n").filter((line) => line.startsWith("  - {"));
         expect(rules[0], name).toBe('  - { action: "*", resource: "*", effect: deny }');
+        expect(frontmatter, name).toContain(
+          '  - { action: edit, resource: "*games/*/public/generated/*", effect: deny }',
+        );
+        if (name === "design-agent") {
+          expect(frontmatter, name).toContain(
+            '  - { action: edit, resource: "*games/*/art/*", effect: deny }',
+          );
+        }
       } else {
         expect(frontmatter, name).toMatch(new RegExp(`^name: ${name}$`, "m"));
         expect(CLAUDE_PERMISSIONS[name as keyof typeof CLAUDE_PERMISSIONS], name).toBeDefined();

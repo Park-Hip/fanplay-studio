@@ -4,7 +4,6 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { GENERATED_DIRS, toPosix } from "./paths.ts";
 
-/** Every file under `dir` as sorted forward-slash relative paths, skipping `ignore` segments. */
 export async function listFiles(
   dir: string,
   ignore: ReadonlySet<string> = new Set(),
@@ -22,7 +21,6 @@ export function sha256(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
-/** Content hash of a directory: changes when any file is added, removed, renamed or edited. */
 async function hashDirectory(
   dir: string,
   ignore: ReadonlySet<string> = new Set(),
@@ -38,7 +36,6 @@ async function hashDirectory(
   return hash.digest("hex");
 }
 
-/** Hash of a game's sources: everything except dependencies, build output and evidence. */
 function hashSources(gameDir: string): Promise<string> {
   return hashDirectory(gameDir, GENERATED_DIRS);
 }
@@ -46,7 +43,7 @@ function hashSources(gameDir: string): Promise<string> {
 export interface BuildIdentity {
   sourceHash: string;
   distHash: string;
-  /** One value naming this exact build: sources plus the bundle built from them. */
+
   buildDigest: string;
 }
 

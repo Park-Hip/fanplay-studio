@@ -68,7 +68,7 @@ async function main(argv: string[]): Promise<number> {
       if (problems.length > 0) throw new Error(`Preflight failed:\n- ${problems.join("\n- ")}`);
       const outcome: Outcome = { result: undefined, delivery: undefined };
       outcome.result = await runPipeline({ idea, slug: values.slug, issue, config: loadConfig() });
-      // A BLOCKED lượt has no game worth a PR; its files stay in the run's artifact.
+
       if (target && outcome.result.verdict !== "BLOCKED") {
         outcome.delivery = await deliver(outcome.result, {
           ...target,

@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { LOCKED_FILES } from "./ownership.ts";
 
-/** index.html and package.json differ from the template only in what the pipeline writes. */
 function normalize(relative: string, content: string): string {
   if (relative === "index.html") return content.replace(/<title>[^<]*<\/title>/, "<title></title>");
   if (relative === "package.json") {
@@ -15,7 +14,6 @@ function normalize(relative: string, content: string): string {
   return content.replace(/\r\n/g, "\n");
 }
 
-/** Every locked file of a game that is missing or differs from `templates/game`. */
 export async function lockedFileProblems(gameDir: string, templateDir: string): Promise<string[]> {
   const problems: string[] = [];
   for (const relative of LOCKED_FILES) {

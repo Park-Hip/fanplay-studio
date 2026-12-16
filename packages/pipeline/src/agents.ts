@@ -6,8 +6,8 @@ import { exec } from "./exec.ts";
 import { enforceOwnership, takeSnapshot, type OwnershipResult, type Writer } from "./ownership.ts";
 import { ROOT } from "./paths.ts";
 import { agentEnv, invocation, summarize } from "./runtimes.ts";
+import type { Issue, Owner } from "./issues.ts";
 
-/** Dispatch fields in GCA's `KEY: value` form; multi-line values follow their key. */
 export function dispatchPrompt(fields: Readonly<Record<string, string>>): string {
   const lines = Object.entries(fields).map(([key, value]) =>
     value.includes("\n") ? `${key}:\n${value}` : `${key}: ${value}`,
@@ -27,19 +27,15 @@ export interface AgentCall {
 
 export interface AgentRun {
   name: AgentName;
-  /** The parsed JSON the agent wrote to RETURN_PATH, if any. */
+
   returned: unknown;
-  /** Why the call itself failed (exit code, timeout, no return file), when it did. */
+
   problem: string | undefined;
   durationMs: number;
   costUsd: number | undefined;
   ownership: OwnershipResult;
 }
 
-/**
- * Runs one agent headless on its configured runtime (see `runtimes.ts`), whose permissions bound
- * what it may touch, then enforces single-writer ownership on what it changed.
- */
 export async function runAgent(call: AgentCall): Promise<AgentRun> {
   const snapshot = await takeSnapshot(call.gameDir);
   await rm(call.returnPath, { force: true });
@@ -86,11 +82,10 @@ export async function runAgent(call: AgentCall): Promise<AgentRun> {
   };
 }
 
-/** The return every producer agent writes: GCA's done/blocked contract plus routed issues. */
 interface ProducerReturn {
   status: "done" | "blocked";
   summary: string;
-  issues: { owner: "design" | "implement"; message: string }[];
+  issues: Omit<Issue, "source">[];
 }
 
 export function parseProducerReturn(raw: unknown): ProducerReturn | string {
@@ -100,15 +95,31 @@ export function parseProducerReturn(raw: unknown): ProducerReturn | string {
     return 'status must be "done" or "blocked"';
   if (typeof value.summary !== "string" || value.summary.trim() === "")
     return "summary must be a non-empty string";
+  if (value.issues !== undefined && !Array.isArray(value.issues)) return "issues must be an array";
   const issues: ProducerReturn["issues"] = [];
-  for (const entry of Array.isArray(value.issues) ? value.issues : []) {
+  const owners: readonly Owner[] = ["design", "assets", "implement", "infra"];
+  const strings = (input: unknown): string[] =>
+    Array.isArray(input)
+      ? input.filter(
+          (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,
+        )
+      : [];
+  for (const [index, entry] of (Array.isArray(value.issues) ? value.issues : []).entries()) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry))
+      return `issues[${String(index)}] must be an object`;
     const item = entry as Record<string, unknown>;
-    if (
-      (item.owner === "design" || item.owner === "implement") &&
-      typeof item.message === "string"
-    ) {
-      issues.push({ owner: item.owner, message: item.message });
-    }
+    const owner = owners.find((candidate) => candidate === item.owner);
+    if (!owner) return `issues[${String(index)}].owner must be design, assets, implement or infra`;
+    if (typeof item.message !== "string" || item.message.trim().length === 0)
+      return `issues[${String(index)}].message must be a non-empty string`;
+    const evidence = strings(item.evidence);
+    const assetIds = strings(item.assetIds);
+    issues.push({
+      owner,
+      message: item.message,
+      ...(evidence.length ? { evidence } : {}),
+      ...(assetIds.length ? { assetIds } : {}),
+    });
   }
   return { status: value.status, summary: value.summary, issues };
 }

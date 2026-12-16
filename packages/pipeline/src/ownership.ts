@@ -7,11 +7,6 @@ import { GENERATED_DIRS, ROOT, toPosix } from "./paths.ts";
 
 export type Writer = "design-agent" | "implement-agent" | "critic-agent";
 
-/**
- * Files that every game keeps identical to `templates/game` (index.html and package.json up to
- * the title and name the pipeline writes). No agent may change them: they hold the Playables
- * runtime contract and the locked test wrappers.
- */
 export const LOCKED_FILES: readonly string[] = [
   "AGENTS.md",
   "CLAUDE.md",
@@ -27,31 +22,26 @@ export const LOCKED_FILES: readonly string[] = [
   "vite.config.ts",
 ];
 
-/** Single writer per artifact, as in GCA: which agent may write a path inside a game. */
 export function mayWrite(writer: Writer, relative: string): boolean {
   if (LOCKED_FILES.includes(relative)) return false;
   switch (writer) {
     case "design-agent":
       return relative === "GAME_DESIGN.md" || relative.startsWith("design/");
     case "implement-agent":
+      if (relative.startsWith("public/generated/")) return false;
       return ["src/", "e2e/", "public/"].some((prefix) => relative.startsWith(prefix));
     case "critic-agent":
       return false;
   }
 }
 
-/** The content of every source file of a game, taken before an agent runs. */
 interface Snapshot {
   gameDir: string;
   files: Map<string, Buffer>;
-  /**
-   * Repository paths outside the game that were already dirty (a workstation with work in
-   * progress), with their content, so a change to them is still caught and restored.
-   */
+
   dirtyOutside: Map<string, Buffer | undefined>;
 }
 
-/** Paths from `git status --porcelain=v1 -z`; a rename's second entry (old path) is skipped. */
 export function parsePorcelainZ(stdout: string): string[] {
   const entries = stdout.split("\0");
   const paths: string[] = [];
@@ -65,7 +55,6 @@ export function parsePorcelainZ(stdout: string): string[] {
 }
 
 async function dirtyRepoPaths(gameDir: string): Promise<string[]> {
-  // Raw output: trimming would eat the leading space of a " M path" status column.
   const status = await exec("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], {
     cwd: ROOT,
   });
@@ -88,17 +77,11 @@ export async function takeSnapshot(gameDir: string): Promise<Snapshot> {
 }
 
 export interface OwnershipResult {
-  /** Paths inside the game the writer changed, added or removed within its scope. */
   changed: string[];
-  /** Paths written out of scope; each one has been restored to its snapshot state. */
+
   reverted: string[];
 }
 
-/**
- * Compares the game and the repository with `before`, keeps the writer's in-scope changes, and
- * restores everything else. An agent's tool list limits what it can do; this check limits what it
- * did, whatever tool it used.
- */
 export async function enforceOwnership(writer: Writer, before: Snapshot): Promise<OwnershipResult> {
   const { gameDir } = before;
   const after = await listFiles(gameDir, GENERATED_DIRS);

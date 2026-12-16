@@ -4,3 +4,8 @@ pnpm-lock.yaml
 playwright-report
 test-results
 packages/playables-kit/types/ytgame.d.ts
+
+# Generated pipeline evidence and local presentation artifacts
+**/.playtest/**
+**/.factory/**
+draft_*_folder/

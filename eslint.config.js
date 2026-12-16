@@ -3,7 +3,6 @@ import prettier from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-/** Game code: every game the pipeline makes, and the template they start from. */
 const GAME_SOURCES = ["games/*/src/**/*.ts", "templates/*/src/**/*.ts"];
 const TEST_HOOK_SOURCES = ["packages/playables-kit/src/test-hooks.ts"];
 const E2E_SOURCES = [
@@ -119,11 +118,6 @@ const BASE_GAME_SYNTAX_SELECTORS = [
   ...E2E_CAST_SELECTORS,
 ];
 
-/**
- * Factory rules for game code. Each one encodes a YouTube Playables requirement or a review
- * comment that kept coming back, so bots get the feedback from lint instead of from a person.
- * The message says what to do instead; keep it that way when adding rules.
- */
 const gameRules = {
   "no-restricted-globals": [
     "error",
@@ -195,7 +189,7 @@ const gameRules = {
       ],
     },
   ],
-  // Small files are cheap for an agent to read and safe to rewrite. Split by responsibility.
+
   "max-lines": ["error", { max: 250, skipBlankLines: true, skipComments: true }],
 };
 
@@ -206,6 +200,8 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/playwright-report/**",
       "**/test-results/**",
+      "**/.playtest/**",
+      "**/.factory/**",
       "**/*.d.ts",
     ],
   },
@@ -231,8 +227,6 @@ export default tseslint.config(
     rules: gameRules,
   },
   {
-    // Shared test-hooks module in playables-kit ships in game bundles: enforce game browser rules
-    // while allowing it to read/publish `__FANPLAY_*` / `__fanplay*` hooks on `globalThis`.
     files: TEST_HOOK_SOURCES,
     languageOptions: { globals: globals.browser },
     rules: {
@@ -268,7 +262,6 @@ export default tseslint.config(
     },
   },
   {
-    // Contract driver: serializes live getters on `window.__fanplay` across Playwright's page boundary.
     files: E2E_FIXTURE_SOURCES,
     rules: {
       "no-restricted-syntax": ["error", ...E2E_CONFIG_CAST_SELECTORS],

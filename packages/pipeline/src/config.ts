@@ -7,25 +7,25 @@ export type AgentRuntime = "opencode" | "claude";
 
 export interface AgentLimits {
   runtime: AgentRuntime;
-  /** `provider/model` for OpenCode, a Claude model id for Claude Code. */
+
   model: string;
   timeoutMinutes: number;
-  /** Claude Code only; an OpenCode agent's step cap is `steps` in its definition. */
+
   maxTurns: number | undefined;
 }
 
 export interface PipelineConfig {
   agents: Record<AgentName, AgentLimits>;
   pipeline: {
-    /** Fix -> re-verify cycles after the first verify. */
     maxRepairRounds: number;
-    /** Extra design attempts when the design gate rejects the spec. */
+
     designRetries: number;
     verifyTimeoutMinutes: number;
+    assetOutputWidth: number;
+    assetOutputHeight: number;
   };
   spec: { minLevels: number; minObjectives: number };
   critic: {
-    /** Every score (1-5) must reach this for the critic gate to pass. */
     minScore: number;
   };
 }
@@ -73,6 +73,17 @@ export function parseConfig(raw: unknown): PipelineConfig {
     };
   };
   const pipeline = record(root.pipeline, "pipeline");
+  const assetOutputWidth = positive(pipeline.assetOutputWidth ?? 512, "pipeline.assetOutputWidth");
+  const assetOutputHeight = positive(
+    pipeline.assetOutputHeight ?? 512,
+    "pipeline.assetOutputHeight",
+  );
+  if (assetOutputWidth < 256 || assetOutputWidth > 1920) {
+    throw new Error("fanplay.config.json: pipeline.assetOutputWidth must be between 256 and 1920");
+  }
+  if (assetOutputHeight < 256 || assetOutputHeight > 1920) {
+    throw new Error("fanplay.config.json: pipeline.assetOutputHeight must be between 256 and 1920");
+  }
   const spec = record(root.spec, "spec");
   const critic = record(root.critic, "critic");
   return {
@@ -88,6 +99,8 @@ export function parseConfig(raw: unknown): PipelineConfig {
         pipeline.verifyTimeoutMinutes,
         "pipeline.verifyTimeoutMinutes",
       ),
+      assetOutputWidth,
+      assetOutputHeight,
     },
     spec: {
       minLevels: positive(spec.minLevels, "spec.minLevels"),

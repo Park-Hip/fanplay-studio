@@ -4,7 +4,6 @@ import path from "node:path";
 import { exec, PNPM, tail } from "./exec.ts";
 import { assertSlug, GAMES_DIR, GENERATED_DIRS, ROOT, TEMPLATE_DIR, UsageError } from "./paths.ts";
 
-/** A filesystem-safe slug from free text, Vietnamese diacritics included ("Chuyển Đèn" -> "chuyen-den"). */
 export function slugify(text: string): string {
   const slug = text
     .normalize("NFD")
@@ -18,7 +17,6 @@ export function slugify(text: string): string {
   return slug.length > 0 ? slug : "game";
 }
 
-/** The first free slug among `base`, `base-2`, `base-3`, ... given the taken ones. */
 export function freeSlug(base: string, taken: ReadonlySet<string>): string {
   if (!taken.has(base)) return base;
   for (let n = 2; ; n += 1) {
@@ -40,10 +38,6 @@ function escapeHtml(text: string): string {
   );
 }
 
-/**
- * Copies `templates/game` into `games/<slug>` and writes what only the pipeline owns: the package
- * name, the page title and `PROMPT.md`, the operator's idea kept verbatim.
- */
 export async function scaffoldGame(
   slug: string,
   idea: string,
@@ -77,7 +71,6 @@ export async function scaffoldGame(
   return target;
 }
 
-/** Links the new workspace package. Never frozen: a new game adds an importer to the lockfile. */
 export async function installWorkspace(): Promise<void> {
   const result = await exec(PNPM, ["install", "--no-frozen-lockfile", "--prefer-offline"], {
     cwd: ROOT,

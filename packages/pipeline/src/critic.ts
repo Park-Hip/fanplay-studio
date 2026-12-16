@@ -1,22 +1,30 @@
-import type { ObjectiveStatus } from "./e2e-report.ts";
+import { VIEWPORT_PROJECTS, type ObjectiveStatus } from "./e2e-report.ts";
 import { issue, type Issue } from "./issues.ts";
 import type { GameSpec } from "./spec.ts";
 import type { VerifyReport } from "./verify.ts";
 
+export { prepareVisualEvidence, visualCriticFields } from "./visual-evidence.ts";
+export type {
+  VisualAssetEvidence,
+  VisualEvidence,
+  VisualRuntimeScreenshot,
+  VisualSampleEvidence,
+} from "./visual-evidence.ts";
+
 const SCORE_KEYS = ["clarity", "rules_match_design", "layout", "feedback", "polish"] as const;
+const CRITIC_OWNERS = ["design", "assets", "implement"] as const;
 type ScoreKey = (typeof SCORE_KEYS)[number];
 
-/** The critic's report after the pipeline bound it to a build and dropped unprovable claims. */
 export interface Critique {
   buildDigest: string;
   verifyRunId: string;
   verdict: "ready" | "not_ready";
   scores: Record<ScoreKey, number>;
   summary: string;
-  /** Status of every `visual` objective, judged by the critic from the screenshots. */
+
   objectives: ObjectiveStatus[];
   issues: Issue[];
-  /** What the binding step rejected: stale digest, unknown evidence, inconsistent verdicts. */
+
   notes: string[];
 }
 
@@ -32,11 +40,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-/**
- * Binds the critic's raw return to the verify run it reviewed. Like GCA's critic gate, the
- * schema and identity are checked in code; unlike GCA, a visual objective only counts as passed
- * when the critic cites a screenshot from this exact run.
- */
 export function bindCritique(
   raw: unknown,
   report: VerifyReport,
@@ -46,6 +49,18 @@ export function bindCritique(
   const value = record(raw);
   if (value.build_digest !== report.identity.buildDigest) {
     return `critic reviewed build ${String(value.build_digest)}, not ${report.identity.buildDigest}`;
+  }
+  if (
+    (report.visual?.present || value.verify_run_id !== undefined) &&
+    value.verify_run_id !== report.runId
+  ) {
+    const shown =
+      value.verify_run_id === undefined
+        ? "missing"
+        : typeof value.verify_run_id === "string"
+          ? value.verify_run_id
+          : "unknown";
+    return `critic reviewed verify run ${shown}, not ${report.runId}`;
   }
   if (value.verdict !== "ready" && value.verdict !== "not_ready")
     return 'verdict must be "ready" or "not_ready"';
@@ -73,12 +88,23 @@ export function bindCritique(
   for (const [index, entry] of (Array.isArray(value.issues) ? value.issues : []).entries()) {
     const item = record(entry);
     if (item.severity !== "blocking") continue;
-    const owner = item.owner === "design" ? "design" : "implement";
+    if (!(CRITIC_OWNERS as readonly string[]).includes(String(item.owner))) {
+      return `issues[${String(index)}].owner must be "design", "assets" or "implement", got ${String(item.owner)}`;
+    }
+    const owner = item.owner as (typeof CRITIC_OWNERS)[number];
     const message = typeof item.message === "string" ? item.message.trim() : "";
     if (message === "") continue;
-    issues.push(
-      issue("critic", owner, message, cite(strings(item.evidence), `issues[${String(index)}]`)),
-    );
+    const evidence = cite(strings(item.evidence), `issues[${String(index)}]`);
+    const visualForIssue = report.visual?.present ? report.visual : undefined;
+    const assetIds =
+      owner === "assets" && visualForIssue
+        ? visualForIssue.requiredAssets
+            .filter((asset) =>
+              asset.screenshots.some((screenshot) => evidence.includes(screenshot.path)),
+            )
+            .map((asset) => asset.id)
+        : [];
+    issues.push(issue("critic", owner, message, evidence, assetIds));
   }
 
   const judged = new Map(
@@ -87,6 +113,8 @@ export function bindCritique(
       return [String(item.id), item] as const;
     }),
   );
+  const visual = report.visual?.present ? report.visual : undefined;
+  const runEvidencePrefix = `.playtest/verify/${report.runId}/evidence/`;
   const objectives: ObjectiveStatus[] = [];
   for (const objective of spec.objectives.filter((o) => o.verify === "visual")) {
     const item = judged.get(objective.id);
@@ -100,14 +128,69 @@ export function bindCritique(
         `${objective.id}: "passed" without a screenshot from this run counts as unverified`,
       );
     }
+    const visualReasons: string[] = [];
+    const citationGaps: { assetId: string; projects: string[]; paths: string[] }[] = [];
+    if (status === "passed" && visual) {
+      if (visual.runId !== report.runId || visual.buildDigest !== report.identity.buildDigest) {
+        visualReasons.push("visual evidence is stale for this verify run or build");
+      }
+      if (!visual.validated || visual.problems.length > 0) {
+        visualReasons.push("visual plan and manifest are not validated for this build");
+      }
+      if (visual.requiredAssets.length === 0) {
+        visualReasons.push("visual evidence lists no required runtime assets");
+      }
+      for (const asset of visual.requiredAssets.filter((candidate) =>
+        candidate.objectiveIds.includes(objective.id),
+      )) {
+        const qualifying = asset.screenshots.filter(
+          (screenshot) =>
+            screenshot.path.startsWith(runEvidencePrefix) && screenshot.path !== visual.sample.path,
+        );
+        const inventoryMissing = VIEWPORT_PROJECTS.filter(
+          (project) => !qualifying.some((screenshot) => screenshot.project === project),
+        );
+        if (inventoryMissing.length > 0) {
+          visualReasons.push(
+            `${asset.id} lacks runtime screenshots in ${inventoryMissing.join(", ")}`,
+          );
+        }
+        const citedMissing = VIEWPORT_PROJECTS.filter(
+          (project) =>
+            qualifying.some((screenshot) => screenshot.project === project) &&
+            !qualifying.some(
+              (screenshot) => screenshot.project === project && evidence.includes(screenshot.path),
+            ),
+        );
+        if (inventoryMissing.length === 0 && citedMissing.length > 0) {
+          citationGaps.push({
+            assetId: asset.id,
+            projects: citedMissing,
+            paths: qualifying
+              .filter((screenshot) => citedMissing.includes(screenshot.project))
+              .map((screenshot) => screenshot.path),
+          });
+        }
+      }
+      if (visualReasons.length > 0) {
+        status = "unverified";
+        notes.push(`${objective.id}: ${visualReasons.join("; ")}`);
+      } else if (citationGaps.length > 0) {
+        const detail = citationGaps
+          .map(
+            (gap) => `${gap.assetId} in ${gap.projects.join(", ")}: cite ${gap.paths.join(", ")}`,
+          )
+          .join("; ");
+        return `${objective.id} claims passed but does not cite runtime screenshots that are in this verify run inventory (${detail}). Keep the verdict only if those screenshots prove the objective; otherwise report unverified or failed with the cited screenshots.`;
+      }
+    }
     objectives.push({
       id: objective.id,
       verify: "visual",
       status,
       detail: note || `critic: ${status}`,
     });
-    // A failed objective the critic already reported as a blocking issue on the same screenshot
-    // is one problem, not two.
+
     const reported =
       status === "failed" &&
       issues.some((item) => item.evidence?.some((p) => evidence.includes(p)) === true);
@@ -118,7 +201,9 @@ export function bindCritique(
           "implement",
           status === "failed"
             ? `${objective.id} (${objective.expected}) fails on screen: ${note}`
-            : `${objective.id} (${objective.expected}) has no screenshot proving it; capture one with game.evidence() in a test`,
+            : visualReasons.length > 0
+              ? `${objective.id} (${objective.expected}) lacks proven runtime visibility: ${visualReasons.join("; ")}`
+              : `${objective.id} (${objective.expected}) has no screenshot proving it; capture one with game.evidence() in a test`,
           evidence,
         ),
       );
@@ -150,7 +235,6 @@ export function bindCritique(
   };
 }
 
-/** The evidence list as the critic reads it: one screenshot per line. */
 export function evidenceListing(report: VerifyReport): string {
   return report.evidence
     .map((item) => `- ${item.path} | ${item.project} | ${item.test} | ${item.name}`)

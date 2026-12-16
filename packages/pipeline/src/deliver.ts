@@ -1,16 +1,16 @@
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { exec, tail } from "./exec.ts";
-import { buildIdentity } from "./hash.ts";
+import { buildIdentity, sha256 } from "./hash.ts";
+import { checkVisualContract } from "./visual-contract.ts";
 import { ROOT, toPosix } from "./paths.ts";
 import type { RunResult } from "./pipeline.ts";
 import { prBody } from "./report.ts";
 
 interface DeliverOptions {
-  /** `owner/repo`, from `GITHUB_REPOSITORY` on Actions. */
   repo: string;
-  /** Token that may push branches and open PRs (the GitHub App token on Actions). */
+
   token: string;
   pagesUrl: string;
   runUrl: string | undefined;
@@ -37,11 +37,49 @@ function remote(options: DeliverOptions): string {
   return `https://x-access-token:${options.token}@github.com/${options.repo}.git`;
 }
 
-/**
- * Hands one finished lượt to people: the game on its own branch, a PR into main (a draft unless
- * the verdict is PASS) and, for a PASS, the exact verified build on the playtest site.
- */
+async function assertDeliveryCurrent(result: RunResult): Promise<void> {
+  if (result.verdict !== "PASS") return;
+  const verify = result.verify;
+  const current = await buildIdentity(result.gameDir);
+  if (verify?.identity.buildDigest !== current.buildDigest) {
+    throw new Error(
+      "refusing to deliver a stale PASS: the verified build digest does not match the current build",
+    );
+  }
+  const verified = verify.identity;
+  const critique = result.critique;
+  if (critique?.verdict !== "ready") {
+    throw new Error(
+      "refusing to deliver a stale PASS: the critic proof does not match the verified build and run",
+    );
+  }
+  if (critique.buildDigest !== verified.buildDigest || critique.verifyRunId !== verify.runId) {
+    throw new Error(
+      "refusing to deliver a stale PASS: the critic proof does not match the verified build and run",
+    );
+  }
+  const visual = verify.visual;
+  if (visual?.present) {
+    const contract = await checkVisualContract(result.gameDir);
+    if (!contract.present || !contract.manifest || contract.problems.length > 0) {
+      throw new Error("refusing to deliver a stale PASS: the visual contract changed after verify");
+    }
+    const manifestBytes = await readFile(
+      path.join(result.gameDir, "public/generated/manifest.json"),
+    ).catch(() => undefined);
+    if (
+      !manifestBytes ||
+      sha256(manifestBytes) !== visual.manifestSha256 ||
+      contract.manifest.planDigest !== visual.planDigest ||
+      contract.manifest.sample.sha256 !== visual.sample.sha256
+    ) {
+      throw new Error("refusing to deliver a stale PASS: the visual contract changed after verify");
+    }
+  }
+}
+
 export async function deliver(result: RunResult, options: DeliverOptions): Promise<Delivery> {
+  await assertDeliveryCurrent(result);
   const problems: string[] = [];
   const branch =
     options.issue === undefined
@@ -103,7 +141,6 @@ export async function deliver(result: RunResult, options: DeliverOptions): Promi
   return { branch, prUrl, previewUrl, problems };
 }
 
-/** Publishes `dist/` to `gh-pages/<slug>/` after proving it is the build the pipeline verified. */
 async function publishPreview(result: RunResult, options: DeliverOptions): Promise<string> {
   const verified = result.verify?.identity;
   const current = await buildIdentity(result.gameDir);

@@ -1,23 +1,50 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "./fixtures.ts";
 import { defineMonkeyTest, type MonkeyTestOptions } from "./monkey.ts";
 
 interface PlayablesContractOptions {
-  /** Additional locales to verify alongside mandatory `"en"` and `"vi"`. */
   extraLocales?: readonly { readonly input: string; readonly expected: string }[] | undefined;
-  /** Seeded monkey test options, or `false` to omit monkey registration. */
+
   monkey?: MonkeyTestOptions | false | undefined;
 }
 
 const callTypes = async (calls: Promise<{ type: string }[]>) => (await calls).map((c) => c.type);
 
-/**
- * Shared YouTube Playables platform contract suite.
- *
- * Every game runs this suite via a thin locked wrapper (`e2e/contract.spec.ts`) across all
- * three Playables viewports (`phone-portrait`, `desktop-landscape`, `square`). It checks only
- * platform-level requirements and never assumes game-specific fields like `bestScore` or
- * `roundSeconds`.
- */
+export interface ManifestAssetExpectation {
+  readonly id: string;
+  readonly sha256: string | undefined;
+}
+
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+
+export function manifestAssetExpectations(
+  gameRoot: string,
+): ManifestAssetExpectation[] | undefined {
+  const manifestFile = path.join(gameRoot, "public", "generated", "manifest.json");
+  if (!existsSync(manifestFile)) return undefined;
+  const raw = JSON.parse(readFileSync(manifestFile, "utf8")) as { assets?: unknown };
+  if (!Array.isArray(raw.assets)) {
+    throw new Error(`${manifestFile} is present but its assets are not an array`);
+  }
+  return raw.assets.map((entry: unknown, index: number) => {
+    const record =
+      typeof entry === "object" && entry !== null && !Array.isArray(entry)
+        ? (entry as Record<string, unknown>)
+        : undefined;
+    const id = record?.id;
+    if (typeof id !== "string" || id.length === 0) {
+      throw new Error(`${manifestFile} assets[${String(index)}].id must be a non-empty string`);
+    }
+    const sha256 = record?.sha256;
+    return {
+      id,
+      sha256: typeof sha256 === "string" && SHA256_PATTERN.test(sha256) ? sha256 : undefined,
+    };
+  });
+}
+
 export function definePlayablesContract(options: PlayablesContractOptions = {}): void {
   test("boots with the Playables lifecycle in order and fills the screen", async ({
     game,
@@ -37,6 +64,81 @@ export function definePlayablesContract(options: PlayablesContractOptions = {}):
     expect(game.consoleErrors()).toEqual([]);
     expect(game.pageErrors()).toEqual([]);
     await game.evidence("first-screen");
+  });
+
+  test("loads every manifest PNG asset in the browser and displays it", async ({
+    game,
+    page,
+  }, testInfo) => {
+    const configFile = testInfo.config.configFile;
+    const gameRoot =
+      typeof configFile === "string" && configFile.length > 0
+        ? path.dirname(configFile)
+        : testInfo.config.rootDir;
+    const expected = manifestAssetExpectations(gameRoot);
+
+    if (!expected) return;
+    expect(expected.length, "a present manifest declares at least one asset").toBeGreaterThan(0);
+
+    const seen = new Map<string, { status: number; sha256: string }[]>();
+    const pending: Promise<void>[] = [];
+    page.on("response", (response) => {
+      let pathname: string;
+      try {
+        pathname = new URL(response.url()).pathname;
+      } catch {
+        return;
+      }
+      const match = /\/generated\/([a-z0-9]+(?:-[a-z0-9]+)*)\.png$/.exec(pathname);
+      const id = match?.[1];
+      if (!id) return;
+      pending.push(
+        (async () => {
+          let sha256: string;
+          try {
+            sha256 = createHash("sha256")
+              .update(await response.body())
+              .digest("hex");
+          } catch {
+            sha256 = "";
+          }
+          const hits = seen.get(id) ?? [];
+          hits.push({ status: response.status(), sha256 });
+          seen.set(id, hits);
+        })(),
+      );
+    });
+
+    await game.open();
+    await game.advance(50);
+    await Promise.all(pending);
+
+    const probe = await game.sceneTextures();
+    for (const asset of expected) {
+      const hits = seen.get(asset.id) ?? [];
+      expect(
+        hits.length,
+        `${asset.id}: browser requested generated/${asset.id}.png over HTTP`,
+      ).toBeGreaterThan(0);
+      const good = hits.find(
+        (hit) =>
+          hit.status >= 200 &&
+          hit.status < 300 &&
+          (asset.sha256 === undefined || hit.sha256 === asset.sha256),
+      );
+      expect(
+        good,
+        `${asset.id}: response status succeeded and bytes match the manifest sha256`,
+      ).toBeDefined();
+      expect(probe.loadedTextureKeys, `${asset.id}: texture is loaded`).toContain(asset.id);
+      expect(
+        probe.visibleImages.some(
+          (image) => image.key === asset.id && image.width > 0 && image.height > 0,
+        ),
+        `${asset.id}: image is displayed with bounds intersecting the camera view`,
+      ).toBe(true);
+    }
+    await game.evidence("manifest-assets");
   });
 
   test("does not save before the player makes progress", async ({ game }) => {

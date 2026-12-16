@@ -89,7 +89,6 @@ export function prBody(
     .trim()}\n`;
 }
 
-/** The single end-of-lượt comment on the idea issue, which MausBot relays to the chat. */
 export function issueComment(
   result: RunResult | undefined,
   delivery: Delivery | undefined,

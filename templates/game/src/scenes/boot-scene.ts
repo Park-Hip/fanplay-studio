@@ -1,22 +1,21 @@
 import Phaser from "phaser";
 import { emptySave, kit } from "../kit.ts";
+import { queueManifestVisualAssets, type VisualAssetRef } from "../visual-assets.ts";
 import type { PlayData } from "./play-scene.ts";
 
 const SHELL_BG_GLOW = 0x1d2357;
 const SHELL_ACCENT = 0xffc83d;
 
-/**
- * Shows a language-neutral loading screen, reports `firstFrameReady()` once that frame is on
- * screen, loads saved data and language from the Playables SDK, then hands off to `PlayScene`.
- */
 export class BootScene extends Phaser.Scene {
   private firstFrameRendered!: Promise<void>;
+  private visualRefs: VisualAssetRef[] = [];
 
   constructor() {
     super("boot");
   }
 
   preload(): void {
+    this.visualRefs = queueManifestVisualAssets(this.load);
     const { width, height } = this.scale;
     const unit = Math.min(width, height);
     const barWidth = unit * 0.45;
@@ -39,6 +38,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.registry.set("visualAssets", this.visualRefs);
     Promise.all([kit.save.load(), kit.language(), this.firstFrameRendered]).then(
       ([save, language]) => {
         this.scene.start("play", { save, language } satisfies PlayData);

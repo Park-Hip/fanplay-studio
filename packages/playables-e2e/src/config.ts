@@ -15,13 +15,6 @@ export const PLAYABLES_VIEWPORT_PROJECTS = [
   { name: "square", use: { viewport: { width: 800, height: 800 }, deviceScaleFactor: 2 } },
 ] as const;
 
-/**
- * Shared Playwright configuration for every Fanplay game.
- *
- * `webServer` serves the prebuilt `dist/` directory via `vite preview` without rebuilding a
- * second time. The pipeline's verify step passes a free `FANPLAY_E2E_PORT` so parallel runs stay
- * isolated, and `FANPLAY_E2E_JSON` to receive a machine-readable report of every test.
- */
 export function createPlayablesConfig(options: PlayablesConfigOptions = {}): PlaywrightTestConfig {
   const port = options.port ?? Number(process.env.FANPLAY_E2E_PORT ?? 4173);
   const baseURL = `http://127.0.0.1:${port}`;

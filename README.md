@@ -13,6 +13,8 @@ Kiến trúc pipeline học từ [Tencent Game-Creation-Agents](https://github.c
 ## Bắt đầu
 
 Cần Node.js 24+ và pnpm 10 (`corepack enable`), cùng [OpenCode](https://opencode.ai) (`npm i -g @opencode/cli`, biến `OPENROUTER_API_KEY`) cho design và implement, [Claude Code](https://claude.com/claude-code) đã đăng nhập cho critic.
+Một lượt làm game mới cần `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` để pipeline tạo ảnh.
+Đặt chúng trong biến môi trường khi chạy tại máy hoặc repository Secrets khi chạy GitHub Actions.
 
 ```sh
 pnpm install
