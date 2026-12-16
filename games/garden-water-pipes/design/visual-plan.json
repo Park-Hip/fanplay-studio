@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "sample": {
+    "id": "main-garden-board",
+    "path": "art/reference/garden-board.png",
+    "width": 1024,
+    "height": 768,
+    "prompt": "Flat 2D top-down garden pipe puzzle board on a plain pale background, landscape: a blue water tap source at the far left middle, terracotta pipe tiles with straight and bent pieces forming a clear S-shaped path across the center, and on the far right a small green sprout with leaves in a terracotta pot standing alone with generous clear empty space around it, centred vertically within the rightmost 15 percent of the width, no text, no letters, no numbers, no labels."
+  },
+  "assets": [
+    {
+      "id": "plant-pot",
+      "role": "Cây trong chậu ở ô đích mà đường ống phải nối tới; khi có nước, cây hiện giọt nước xanh và nảy nhẹ",
+      "appearsIn": "Màn chơi chính, trong ô đích G ở phía phải bảng ống",
+      "required": true,
+      "referenceRegion": { "x": 0.72, "y": 0.36, "width": 0.17, "height": 0.31 }
+    }
+  ]
+}

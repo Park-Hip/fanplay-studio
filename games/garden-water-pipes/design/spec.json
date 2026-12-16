@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "title": { "en": "Garden Water Pipes", "vi": "Tưới Nước Cho Cây" },
+  "summary": "Xoay các ô ống bằng chạm để dẫn nước từ nguồn tới chậu cây qua ba màn ngắn.",
+  "levels": [
+    {
+      "id": 1,
+      "cols": 4,
+      "rows": 2,
+      "tiles": ["S", "I0", "L0", ".", ".", ".", "L3", "G"],
+      "solution": [{ "cell": 1 }, { "cell": 2 }, { "cell": 2 }, { "cell": 6 }]
+    },
+    {
+      "id": 2,
+      "cols": 4,
+      "rows": 3,
+      "tiles": ["S", "I0", "I2", "L0", ".", "L3", "I0", "L2", ".", "L2", "G", "."],
+      "solution": [
+        { "cell": 1 },
+        { "cell": 2 },
+        { "cell": 3 },
+        { "cell": 3 },
+        { "cell": 7 },
+        { "cell": 6 },
+        { "cell": 5 },
+        { "cell": 5 },
+        { "cell": 9 },
+        { "cell": 9 }
+      ]
+    },
+    {
+      "id": 3,
+      "cols": 4,
+      "rows": 3,
+      "tiles": ["S", "I0", "I2", "L0", "L3", "I2", "I0", "L1", "L2", "I0", "I0", "G"],
+      "solution": [
+        { "cell": 1 },
+        { "cell": 2 },
+        { "cell": 3 },
+        { "cell": 3 },
+        { "cell": 7 },
+        { "cell": 7 },
+        { "cell": 6 },
+        { "cell": 5 },
+        { "cell": 4 },
+        { "cell": 4 },
+        { "cell": 8 },
+        { "cell": 8 },
+        { "cell": 9 },
+        { "cell": 10 }
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "AC1",
+      "action": "Chạm ô ống 1 (I0) ở màn 1",
+      "expected": "Ô xoay 90 độ theo chiều kim đồng hồ thành I1, rotations của ô 1 tăng 1 modulo 4, trạng thái vẫn playing vì chưa nối tới cây",
+      "verify": "test"
+    },
+    {
+      "id": "AC2",
+      "action": "Chạm ô trống, ô nguồn hoặc ô đích khi đang chơi",
+      "expected": "Không ô nào xoay, trạng thái đứng nguyên là playing và không có lượt bị trừ",
+      "verify": "test"
+    },
+    {
+      "id": "AC3",
+      "action": "Chạm các ô theo solution của màn 1, 2 và 3 trong spec",
+      "expected": "Mỗi màn chuyển sang won khi đường xanh nối từ nguồn tới chậu cây; nút màn tiếp đưa sang màn sau",
+      "verify": "playthrough"
+    },
+    {
+      "id": "AC4",
+      "action": "Chạm nút chơi lại sau khi đã xoay vài ô ống",
+      "expected": "Mọi ô ống trở về hướng đầu màn, trạng thái playing và vẫn ở màn hiện tại",
+      "verify": "test"
+    },
+    {
+      "id": "AC5",
+      "action": "Thắng màn 1 rồi mở lại game",
+      "expected": "Game bắt đầu ở màn 2 nhờ highestLevel đã lưu qua kit.save",
+      "verify": "test"
+    },
+    {
+      "id": "AC6",
+      "action": "Thắng màn 1 trên điện thoại dọc và chụp ảnh màn hình",
+      "expected": "Tài nguyên plant-pot hiện trong ô đích ở cuối đường ống, cây có giọt nước xanh, chữ thắng và nút màn tiếp hiện rõ không che bảng",
+      "verify": "visual"
+    }
+  ]
+}
