@@ -129,6 +129,7 @@ export class PlayScene extends Phaser.Scene {
     this.instructionText.setText(this.strings.instruction).setVisible(true);
     this.winText.setVisible(false);
     this.board.rebuild(level.cols * level.rows);
+    this.plant.reset();
     this.layout();
     this.syncReachable();
   }
