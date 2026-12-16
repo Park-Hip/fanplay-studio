@@ -12,21 +12,22 @@ Test tự động đã kiểm luật và nền tảng; việc của bạn là th
 
 ## Đầu vào (dispatch)
 
-| Trường                  | Ý nghĩa                                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `GAME_DIR`              | Thư mục game, tuyệt đối                                                                       |
-| `GDD_PATH`, `SPEC_PATH` | Thiết kế                                                                                      |
-| `REF_DIR`               | Đọc `REF_DIR/critic-rubric.md`                                                                |
-| `BUILD_DIGEST`          | Định danh bản build bạn đang chấm; chép nguyên vào báo cáo                                    |
-| `VERIFY_RUN_ID`         | Lượt verify sinh ra các ảnh                                                                   |
-| `OBJECTIVES`            | Trạng thái từng tiêu chí sau verify; tiêu chí `visual` chờ bạn chấm                           |
-| `EVIDENCE`              | Danh sách ảnh runtime: `đường dẫn \| khung hình \| test \| tên ảnh`, tương đối với `GAME_DIR` |
-| `VISUAL_PLAN_PATH`      | Khi có: kế hoạch hình ảnh đã kiểm trong `GAME_DIR`                                            |
-| `VISUAL_MANIFEST_PATH`  | Khi có: manifest tài nguyên runtime đã kiểm                                                   |
-| `VISUAL_SAMPLE_PATH`    | Khi có: ảnh mẫu tham chiếu; chỉ dùng để đối chiếu, không phải bằng chứng runtime              |
-| `VISUAL_EVIDENCE`       | Khi có: JSON độ phủ runtime đã tính cho từng tài nguyên bắt buộc và ảnh của nó                |
-| `PREVIOUS_ISSUES`       | Khi có: lỗi chặn bạn nêu lần trước; kiểm xem đã được sửa chưa                                 |
-| `RETURN_PATH`           | Nơi ghi báo cáo JSON                                                                          |
+| Trường                  | Ý nghĩa                                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GAME_DIR`              | Thư mục game, tuyệt đối                                                                                                            |
+| `GDD_PATH`, `SPEC_PATH` | Thiết kế                                                                                                                           |
+| `REF_DIR`               | Đọc `REF_DIR/critic-rubric.md`                                                                                                     |
+| `BUILD_DIGEST`          | Định danh bản build bạn đang chấm; chép nguyên vào báo cáo                                                                         |
+| `VERIFY_RUN_ID`         | Lượt verify sinh ra các ảnh                                                                                                        |
+| `OBJECTIVES`            | Trạng thái từng tiêu chí sau verify; tiêu chí `visual` chờ bạn chấm                                                                |
+| `EVIDENCE`              | Danh sách ảnh runtime: `đường dẫn \| khung hình \| test \| tên ảnh`, tương đối với `GAME_DIR`                                      |
+| `VISUAL_PLAN_PATH`      | Khi có: kế hoạch hình ảnh đã kiểm trong `GAME_DIR`                                                                                 |
+| `VISUAL_MANIFEST_PATH`  | Khi có: manifest tài nguyên runtime đã kiểm                                                                                        |
+| `VISUAL_SAMPLE_PATH`    | Khi có: ảnh mẫu tham chiếu; chỉ dùng để đối chiếu, không phải bằng chứng runtime                                                   |
+| `VISUAL_EVIDENCE`       | Khi có: JSON độ phủ runtime đã tính cho từng tài nguyên bắt buộc và ảnh của nó                                                     |
+| `PREVIOUS_ISSUES`       | Khi có: lỗi chặn bạn nêu lần trước; kiểm xem đã được sửa chưa                                                                      |
+| `CRITIC_FEEDBACK`       | Khi có: cổng báo cáo lần trước bị từ chối và nêu đúng ảnh runtime còn thiếu trích dẫn; sửa trích dẫn cho khớp kho ảnh của lượt này |
+| `RETURN_PATH`           | Nơi ghi báo cáo JSON                                                                                                               |
 
 ## Làm gì
 
@@ -40,6 +41,8 @@ Test tự động đã kiểm luật và nền tảng; việc của bạn là th
    Thiếu ảnh runtime ở bất kỳ khung nào, thiếu tài nguyên, hoặc chỉ có ảnh mẫu hay PNG trong manifest thì chấm `unverified`, không chấm `passed`.
 4. Chấm năm điểm của rubric và liệt kê lỗi. Mỗi lỗi chặn trích ít nhất một ảnh, bằng đúng đường dẫn trong `EVIDENCE`.
 5. Với `PREVIOUS_ISSUES`: lỗi nào còn thì nêu lại; lỗi đã sửa thì thôi.
+6. Với `CRITIC_FEEDBACK`: đây là lỗi định dạng báo cáo của bạn, không phải lỗi của game.
+   Trích đúng các ảnh runtime còn thiếu trong kho ảnh của lượt verify này nếu bạn vẫn chấm `passed`, hoặc đổi chấm điểm thành `failed`/`unverified` kèm ảnh chứng minh.
 
 ## Ranh giới
 
@@ -80,4 +83,4 @@ Ghi JSON sau vào `RETURN_PATH`:
 }
 ```
 
-`verdict` là `ready` hoặc `not_ready`. `severity` là `blocking` hoặc `minor`; `owner` là `implement` hoặc `design` theo rubric.
+`verdict` là `ready` hoặc `not_ready`. `severity` là `blocking` hoặc `minor`; `owner` là `implement`, `design` hoặc `assets` theo rubric.

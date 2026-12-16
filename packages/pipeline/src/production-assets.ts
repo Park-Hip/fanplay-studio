@@ -54,6 +54,11 @@ export interface ProductionOutputSize {
   height: number;
 }
 
+export interface ProductionAssetsOptions {
+  onlyAssetIds?: readonly string[] | undefined;
+  previousManifest?: VisualManifest | undefined;
+}
+
 export interface ProductionMeasuredImage {
   path: string;
   width: number;
@@ -110,6 +115,44 @@ export function refinedPlanProblems(before: VisualPlan, after: VisualPlan): stri
     }
   });
   return problems;
+}
+
+function sameRegion(
+  a: VisualPlanAsset["referenceRegion"],
+  b: VisualPlanAsset["referenceRegion"],
+): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
+export function samplePlanChanged(before: VisualPlan, after: VisualPlan): boolean {
+  return (
+    before.sample.id !== after.sample.id ||
+    before.sample.path !== after.sample.path ||
+    before.sample.width !== after.sample.width ||
+    before.sample.height !== after.sample.height ||
+    before.sample.prompt !== after.sample.prompt
+  );
+}
+
+export function changedAssetIds(before: VisualPlan, after: VisualPlan): string[] {
+  const previous = new Map(before.assets.map((asset) => [asset.id, asset]));
+  const changed: string[] = [];
+  for (const asset of after.assets) {
+    const prior = previous.get(asset.id);
+    if (
+      prior?.role !== asset.role ||
+      prior.appearsIn !== asset.appearsIn ||
+      !sameRegion(prior.referenceRegion, asset.referenceRegion)
+    ) {
+      changed.push(asset.id);
+    }
+  }
+  return changed;
+}
+
+export function removedAssetIds(before: VisualPlan, after: VisualPlan): string[] {
+  const current = new Set(after.assets.map((asset) => asset.id));
+  return before.assets.filter((asset) => !current.has(asset.id)).map((asset) => asset.id);
 }
 
 function errorMessage(error: unknown): string {
@@ -232,6 +275,116 @@ function checkedPlan(plan: VisualPlan): VisualPlan {
   return checked.plan;
 }
 
+export interface ProductionInspection {
+  sampleHealthy: boolean;
+  unhealthyAssetIds: string[];
+  missingCropIds: string[];
+}
+
+async function cropPngForAsset(
+  sampleBytes: Buffer,
+  sampleWidth: number,
+  sampleHeight: number,
+  asset: VisualPlanAsset,
+): Promise<Buffer> {
+  const cropRect = cropRegionToPixels(asset.referenceRegion, sampleWidth, sampleHeight);
+  if (!cropRect) {
+    throw new ProductionAssetsError(
+      "crop",
+      `reference region for asset ${asset.id} does not map inside the sample`,
+      asset.id,
+    );
+  }
+  try {
+    return await sharp(sampleBytes)
+      .extract({
+        left: cropRect.x,
+        top: cropRect.y,
+        width: cropRect.width,
+        height: cropRect.height,
+      })
+      .png()
+      .toBuffer();
+  } catch (error: unknown) {
+    if (error instanceof ProductionAssetsError) throw error;
+    throw new ProductionAssetsError(
+      "crop",
+      `reference crop failed for asset ${asset.id}: ${errorMessage(error)}`,
+      asset.id,
+    );
+  }
+}
+
+export async function inspectProductionAssets(
+  gameDir: string,
+  plan: VisualPlan,
+  sample: ProductionSample,
+  manifest: VisualManifest | undefined,
+  output?: ProductionOutputSize,
+): Promise<ProductionInspection> {
+  const allIds = plan.assets.map((asset) => asset.id);
+  let sampleBytes: Buffer;
+  try {
+    sampleBytes = await readFile(safeExistingFile(gameDir, plan.sample.path, "crop"));
+  } catch {
+    return { sampleHealthy: false, unhealthyAssetIds: [...allIds], missingCropIds: [...allIds] };
+  }
+  let measuredSample: ProductionMeasuredImage;
+  try {
+    measuredSample = await measurePng(sampleBytes, plan.sample.path, "crop");
+  } catch {
+    return { sampleHealthy: false, unhealthyAssetIds: [...allIds], missingCropIds: [...allIds] };
+  }
+  if (
+    sample.id !== plan.sample.id ||
+    sample.path !== plan.sample.path ||
+    measuredSample.width !== sample.width ||
+    measuredSample.height !== sample.height ||
+    measuredSample.sha256 !== sample.sha256
+  ) {
+    return { sampleHealthy: false, unhealthyAssetIds: [...allIds], missingCropIds: [...allIds] };
+  }
+  const manifestById = new Map((manifest?.assets ?? []).map((asset) => [asset.id, asset]));
+  const unhealthyAssetIds: string[] = [];
+  const missingCropIds: string[] = [];
+  for (const asset of plan.assets) {
+    const entry = manifestById.get(asset.id);
+    const assetPath = `${VISUAL_RUNTIME_ROOT}/${asset.id}.png`;
+    let healthy = Boolean(entry) && entry?.path === assetPath;
+    if (healthy && entry) {
+      try {
+        const bytes = await readFile(safeExistingFile(gameDir, assetPath, "asset", asset.id));
+        const measured = await measurePng(bytes, assetPath, "asset", asset.id);
+        healthy =
+          measured.width === entry.width &&
+          measured.height === entry.height &&
+          measured.sha256 === entry.sha256 &&
+          (!output || (measured.width === output.width && measured.height === output.height));
+      } catch {
+        healthy = false;
+      }
+    }
+    if (!healthy) unhealthyAssetIds.push(asset.id);
+    let cropHealthy: boolean;
+    try {
+      const expectedCrop = await cropPngForAsset(
+        sampleBytes,
+        measuredSample.width,
+        measuredSample.height,
+        asset,
+      );
+      const cropBytes = await readFile(
+        safeExistingFile(gameDir, `${PRODUCTION_CROP_ROOT}/${asset.id}.png`, "crop", asset.id),
+      );
+      cropHealthy = cropBytes.equals(expectedCrop);
+    } catch {
+      cropHealthy = false;
+    }
+    if (!cropHealthy) missingCropIds.push(asset.id);
+  }
+  return { sampleHealthy: true, unhealthyAssetIds, missingCropIds };
+}
+
 export async function generateProductionSample(
   gameDir: string,
   plan: VisualPlan,
@@ -281,6 +434,7 @@ export async function generateProductionAssets(
   sample: ProductionSample,
   client: ImageGenerationClient,
   output: ProductionOutputSize,
+  options?: ProductionAssetsOptions,
 ): Promise<ProductionAssetsResult> {
   const validPlan = checkedPlan(plan);
   if (
@@ -333,33 +487,80 @@ export async function generateProductionAssets(
   const stagedAssets: { relative: string; bytes: Buffer }[] = [];
   const requestIds: string[] = [];
 
+  const selective = options?.onlyAssetIds !== undefined;
+  const onlyIds = new Set(options?.onlyAssetIds ?? []);
+  const unknownOnlyIds = [...onlyIds].filter(
+    (id) => !validPlan.assets.some((asset) => asset.id === id),
+  );
+  if (unknownOnlyIds.length > 0) {
+    throw new ProductionAssetsError(
+      "validation",
+      `unknown asset id(s) requested for regeneration: ${unknownOnlyIds.join(", ")}`,
+    );
+  }
+  const previousById = new Map(
+    (options?.previousManifest?.assets ?? []).map((asset) => [asset.id, asset]),
+  );
+
   for (const asset of validPlan.assets) {
     const cropPath = `${PRODUCTION_CROP_ROOT}/${asset.id}.png`;
     const assetPath = `${VISUAL_RUNTIME_ROOT}/${asset.id}.png`;
-    const cropRect = cropRegionToPixels(
-      asset.referenceRegion,
+    const cropPng = await cropPngForAsset(
+      sampleBytes,
       measuredSample.width,
       measuredSample.height,
+      asset,
     );
-    if (!cropRect) {
-      throw new ProductionAssetsError(
-        "crop",
-        `reference region for asset ${asset.id} does not map inside the sample`,
-        asset.id,
-      );
+    const cropMeasured = await measurePng(cropPng, cropPath, "crop", asset.id);
+    crops.push({ ...cropMeasured, id: asset.id });
+
+    const previousEntry = previousById.get(asset.id);
+    let regenerate =
+      !selective ||
+      onlyIds.has(asset.id) ||
+      (previousEntry !== undefined &&
+        (previousEntry.source.sampleSha256 !== measuredSample.sha256 ||
+          !sameRegion(previousEntry.source.referenceRegion, asset.referenceRegion) ||
+          previousEntry.path !== assetPath));
+    let reusedMeasured: ProductionMeasuredImage | undefined;
+    if (!regenerate) {
+      try {
+        const existingBytes = await readFile(
+          safeExistingFile(gameDir, assetPath, "asset", asset.id),
+        );
+        const measured = await measurePng(existingBytes, assetPath, "asset", asset.id);
+        if (
+          measured.width === output.width &&
+          measured.height === output.height &&
+          (!previousEntry ||
+            (measured.width === previousEntry.width &&
+              measured.height === previousEntry.height &&
+              measured.sha256 === previousEntry.sha256))
+        ) {
+          reusedMeasured = measured;
+        } else {
+          regenerate = true;
+        }
+      } catch {
+        regenerate = true;
+      }
     }
-    let cropPng: Buffer;
+
+    if (!regenerate && reusedMeasured) {
+      assets.push({ ...reusedMeasured, id: asset.id });
+      let cropCurrent: boolean;
+      try {
+        const existingCrop = await readFile(safeExistingFile(gameDir, cropPath, "crop", asset.id));
+        cropCurrent = existingCrop.equals(cropPng);
+      } catch {
+        cropCurrent = false;
+      }
+      if (!cropCurrent) stagedCrops.push({ relative: cropPath, bytes: cropPng });
+      continue;
+    }
+
     let fitted: Awaited<ReturnType<typeof fitReferencePng>>;
     try {
-      cropPng = await sharp(sampleBytes)
-        .extract({
-          left: cropRect.x,
-          top: cropRect.y,
-          width: cropRect.width,
-          height: cropRect.height,
-        })
-        .png()
-        .toBuffer();
       fitted = await fitReferencePng(cropPng);
     } catch (error: unknown) {
       if (error instanceof ProductionAssetsError) throw error;
@@ -369,10 +570,8 @@ export async function generateProductionAssets(
         asset.id,
       );
     }
-    const cropMeasured = await measurePng(cropPng, cropPath, "crop", asset.id);
     const stagedCropRelative = `${PRODUCTION_STAGING_RELATIVE_PATH}/crops/${asset.id}.png`;
     await writeFileSafely(gameDir, stagedCropRelative, cropPng, "publish", asset.id);
-    crops.push({ ...cropMeasured, id: asset.id });
     stagedCrops.push({ relative: cropPath, bytes: cropPng });
 
     let generatedPng: Buffer;
@@ -477,6 +676,15 @@ export async function generateProductionAssets(
       "publish",
       `publishing production assets failed: ${errorMessage(error)}`,
     );
+  }
+
+  const currentIds = new Set(validPlan.assets.map((asset) => asset.id));
+  for (const previous of options?.previousManifest?.assets ?? []) {
+    if (currentIds.has(previous.id)) continue;
+    await rm(path.join(gameDir, previous.path), { force: true }).catch(() => undefined);
+    await rm(path.join(gameDir, PRODUCTION_CROP_ROOT, `${previous.id}.png`), {
+      force: true,
+    }).catch(() => undefined);
   }
 
   const contract = await checkVisualContract(gameDir);

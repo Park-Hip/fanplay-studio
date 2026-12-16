@@ -12,6 +12,7 @@ export type {
 } from "./visual-evidence.ts";
 
 const SCORE_KEYS = ["clarity", "rules_match_design", "layout", "feedback", "polish"] as const;
+const CRITIC_OWNERS = ["design", "assets", "implement"] as const;
 type ScoreKey = (typeof SCORE_KEYS)[number];
 
 export interface Critique {
@@ -87,12 +88,23 @@ export function bindCritique(
   for (const [index, entry] of (Array.isArray(value.issues) ? value.issues : []).entries()) {
     const item = record(entry);
     if (item.severity !== "blocking") continue;
-    const owner = item.owner === "design" ? "design" : "implement";
+    if (!(CRITIC_OWNERS as readonly string[]).includes(String(item.owner))) {
+      return `issues[${String(index)}].owner must be "design", "assets" or "implement", got ${String(item.owner)}`;
+    }
+    const owner = item.owner as (typeof CRITIC_OWNERS)[number];
     const message = typeof item.message === "string" ? item.message.trim() : "";
     if (message === "") continue;
-    issues.push(
-      issue("critic", owner, message, cite(strings(item.evidence), `issues[${String(index)}]`)),
-    );
+    const evidence = cite(strings(item.evidence), `issues[${String(index)}]`);
+    const visualForIssue = report.visual?.present ? report.visual : undefined;
+    const assetIds =
+      owner === "assets" && visualForIssue
+        ? visualForIssue.requiredAssets
+            .filter((asset) =>
+              asset.screenshots.some((screenshot) => evidence.includes(screenshot.path)),
+            )
+            .map((asset) => asset.id)
+        : [];
+    issues.push(issue("critic", owner, message, evidence, assetIds));
   }
 
   const judged = new Map(
@@ -117,6 +129,7 @@ export function bindCritique(
       );
     }
     const visualReasons: string[] = [];
+    const citationGaps: { assetId: string; projects: string[]; paths: string[] }[] = [];
     if (status === "passed" && visual) {
       if (visual.runId !== report.runId || visual.buildDigest !== report.identity.buildDigest) {
         visualReasons.push("visual evidence is stale for this verify run or build");
@@ -149,15 +162,26 @@ export function bindCritique(
               (screenshot) => screenshot.project === project && evidence.includes(screenshot.path),
             ),
         );
-        if (citedMissing.length > 0) {
-          visualReasons.push(
-            `${asset.id} is not cited in a runtime screenshot from ${citedMissing.join(", ")}`,
-          );
+        if (inventoryMissing.length === 0 && citedMissing.length > 0) {
+          citationGaps.push({
+            assetId: asset.id,
+            projects: citedMissing,
+            paths: qualifying
+              .filter((screenshot) => citedMissing.includes(screenshot.project))
+              .map((screenshot) => screenshot.path),
+          });
         }
       }
       if (visualReasons.length > 0) {
         status = "unverified";
         notes.push(`${objective.id}: ${visualReasons.join("; ")}`);
+      } else if (citationGaps.length > 0) {
+        const detail = citationGaps
+          .map(
+            (gap) => `${gap.assetId} in ${gap.projects.join(", ")}: cite ${gap.paths.join(", ")}`,
+          )
+          .join("; ");
+        return `${objective.id} claims passed but does not cite runtime screenshots that are in this verify run inventory (${detail}). Keep the verdict only if those screenshots prove the objective; otherwise report unverified or failed with the cited screenshots.`;
       }
     }
     objectives.push({

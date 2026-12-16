@@ -245,7 +245,17 @@ export async function prepareVisualEvidence(
     knownMessages.add(message);
     added.push(issue("verify:visual-evidence", "implement", message, evidence));
   };
-  for (const problem of problems) addIssue(problem);
+  for (const problem of problems) {
+    if (knownMessages.has(problem)) continue;
+    knownMessages.add(problem);
+    added.push(
+      issue(
+        "verify:visual-evidence",
+        problem.startsWith("design/spec.json:") || !contract.plan ? "design" : "assets",
+        problem,
+      ),
+    );
+  }
   const buildBlocked = report.steps.some((step) => step.name === "build" && !step.ok);
   for (const asset of buildBlocked ? [] : requiredAssets) {
     if (asset.status === "passed") continue;

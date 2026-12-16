@@ -27,7 +27,7 @@ flowchart TD
     VG -->|lỗi game| R
     C --> CG{Gate critic}
     CG -->|sẵn sàng| P[PASS: PR + bản chơi thử + comment]
-    CG -->|lỗi chặn| R[Sửa theo chủ: lỗi thiết kế cho design, còn lại cho implement]
+    CG -->|lỗi chặn| R[Sửa theo chủ: design, công đoạn ảnh, implement]
     R -->|tối đa 2 vòng| V
     R -->|hết vòng| F[FAIL: PR nháp + lỗi còn mở]
 ```

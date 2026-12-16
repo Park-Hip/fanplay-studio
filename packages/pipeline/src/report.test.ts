@@ -21,6 +21,8 @@ const result: RunResult = {
     steps: [],
   },
   critique: {
+    buildDigest: "0123456789abcdef0123",
+    verifyRunId: "v",
     verdict: "not_ready",
     scores: { clarity: 4, rules_match_design: 4, layout: 2, feedback: 4, polish: 3 },
     summary: "Banner hides the board.",

@@ -46,5 +46,6 @@ Góp ý về thẩm mỹ không làm hỏng tiêu chí nào là `minor`; pipelin
 
 - `owner: "implement"` khi thiết kế đúng nhưng màn hình làm sai: bố cục, chữ, phản hồi, vẽ thiếu.
 - `owner: "design"` khi chính thiết kế có vấn đề: luật mơ hồ, màn không thắng được, mục tiêu không thể hiện được trên màn hình, chữ trong GDD quá dài.
+- `owner: "assets"` khi chính PNG trong manifest sai hình, sai vai trò hoặc khác xa ảnh mẫu dù game hiển thị đúng tài nguyên đó; pipeline tạo lại tài nguyên, vì implement-agent không ghi được `public/generated/`.
 
 Mỗi lỗi chặn trích ít nhất một ảnh trong danh sách `EVIDENCE`, bằng đúng đường dẫn đã cho.

@@ -182,8 +182,11 @@ export async function verifyGame(
     durationMs: Date.now() - assetStartedAt,
     output: assetsOk ? undefined : assets.problems.join("\n"),
   });
+  const contractProblems = new Set(assets.contract.problems);
   for (const problem of assets.problems) {
-    issues.push(issue("verify:asset-integration", "implement", problem));
+    let owner: "design" | "assets" | "implement" = "implement";
+    if (contractProblems.has(problem)) owner = assets.contract.plan ? "assets" : "design";
+    issues.push(issue("verify:asset-integration", owner, problem));
   }
 
   await step("lint", () =>

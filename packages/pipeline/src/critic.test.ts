@@ -238,17 +238,95 @@ describe("bindCritique", () => {
     expect(critique.issues).toEqual([]);
   });
 
-  it("counts a visual pass as unverified when the critic cites only one viewport", () => {
+  it("returns precise gate feedback when the critic cites only one viewport that the inventory has", () => {
     const [squareShot] = manifestShotPaths().slice(2);
     const critique = bindVisual(
       { objectives: [{ id: "AC3", verdict: "passed", evidence: [squareShot ?? ""] }] },
       visualWith(),
     );
+    expect(typeof critique).toBe("string");
+    if (typeof critique !== "string") throw new Error("expected gate feedback");
+    expect(critique).toContain("AC3 claims passed");
+    expect(critique).toContain("pipe-source in phone-portrait, desktop-landscape");
+    expect(critique).toContain(manifestShotPaths()[0] ?? "");
+    expect(critique).toContain(manifestShotPaths()[1] ?? "");
+  });
+
+  it("keeps a visual pass as an implement defect when a cited inventory viewport is missing", () => {
+    const visual = visualWith();
+    const asset = visual.requiredAssets[0];
+    if (!asset) throw new Error("fixture asset is missing");
+    const missingSquare = {
+      ...visual,
+      requiredAssets: [
+        {
+          ...asset,
+          projects: ["phone-portrait", "desktop-landscape"],
+          screenshots: asset.screenshots.filter((shot) => shot.project !== "square"),
+          status: "unverified" as const,
+        },
+      ],
+    };
+    const critique = bindVisual(
+      {
+        objectives: [
+          {
+            id: "AC3",
+            verdict: "passed",
+            evidence: manifestShotPaths().filter((shot) => !shot.includes("square")),
+          },
+        ],
+      },
+      missingSquare,
+    );
     if (typeof critique === "string") throw new Error(critique);
     expect(critique.objectives[0]?.status).toBe("unverified");
+    expect(critique.issues[0]).toMatchObject({ owner: "implement", source: "critic" });
+    expect(critique.issues[0]?.message).toContain("lacks runtime screenshots in square");
+  });
+
+  it("preserves an explicit assets owner and derives its asset ids from cited screenshots", () => {
+    const critique = bindVisual(
+      {
+        issues: [
+          {
+            severity: "blocking",
+            owner: "assets",
+            message: "pipe-source PNG is the wrong shape",
+            evidence: manifestShotPaths(),
+          },
+        ],
+      },
+      visualWith(),
+    );
+    if (typeof critique === "string") throw new Error(critique);
+    expect(critique.issues).toEqual([
+      {
+        source: "critic",
+        owner: "assets",
+        message: "pipe-source PNG is the wrong shape",
+        evidence: manifestShotPaths(),
+        assetIds: ["pipe-source"],
+      },
+    ]);
     expect(critique.verdict).toBe("not_ready");
-    expect(critique.notes.join("\n")).toContain("pipe-source is not cited");
-    expect(critique.issues[0]?.message).toContain("lacks proven runtime visibility");
+  });
+
+  it("rejects a blocking issue whose owner is not a typed value instead of guessing one", () => {
+    const critique = bindVisual(
+      {
+        issues: [
+          {
+            severity: "blocking",
+            owner: "picture",
+            message: "the sprite looks wrong",
+            evidence: manifestShotPaths(),
+          },
+        ],
+      },
+      visualWith(),
+    );
+    expect(critique).toBe('issues[0].owner must be "design", "assets" or "implement", got picture');
   });
 
   it("counts a visual pass as unverified when the inventory lacks a viewport for a required asset", () => {

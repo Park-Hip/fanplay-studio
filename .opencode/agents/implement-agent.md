@@ -71,6 +71,7 @@ Bạn là lập trình viên game. Thiết kế đã được chốt; việc c�
 
 Nếu spec không thể làm đúng (lời giải không thắng theo luật trong GDD, bước không ứng với vật chạm được, luật mâu thuẫn), đừng tự sửa spec và đừng làm game sai luật để khớp lời giải.
 Làm phần còn lại cho tốt, rồi ghi lỗi với `owner: "design"` trong `issues`, nêu màn, bước và luật cụ thể; pipeline sẽ giao cho design-agent.
+Nếu chính PNG trong `public/generated/` sai hình hay sai vai trò trong khi code đã hiển thị đúng theo manifest, ghi lỗi với `owner: "assets"` kèm `assetIds` của tài nguyên đó; pipeline tạo lại tài nguyên vì bạn không ghi được thư mục này.
 
 ## Ranh giới
 

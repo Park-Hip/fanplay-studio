@@ -126,6 +126,11 @@ jobs:
             games/*/art/
             games/*/public/generated/
             games/*/design/visual-plan.json
+            games/*/design/spec.json
+            games/*/GAME_DESIGN.md
+            games/*/src/
+            games/*/e2e/
+            games/*/dist/
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

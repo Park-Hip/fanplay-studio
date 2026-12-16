@@ -6,6 +6,7 @@ import { exec } from "./exec.ts";
 import { enforceOwnership, takeSnapshot, type OwnershipResult, type Writer } from "./ownership.ts";
 import { ROOT } from "./paths.ts";
 import { agentEnv, invocation, summarize } from "./runtimes.ts";
+import type { Issue, Owner } from "./issues.ts";
 
 export function dispatchPrompt(fields: Readonly<Record<string, string>>): string {
   const lines = Object.entries(fields).map(([key, value]) =>
@@ -84,7 +85,7 @@ export async function runAgent(call: AgentCall): Promise<AgentRun> {
 interface ProducerReturn {
   status: "done" | "blocked";
   summary: string;
-  issues: { owner: "design" | "implement"; message: string }[];
+  issues: Omit<Issue, "source">[];
 }
 
 export function parseProducerReturn(raw: unknown): ProducerReturn | string {
@@ -94,15 +95,31 @@ export function parseProducerReturn(raw: unknown): ProducerReturn | string {
     return 'status must be "done" or "blocked"';
   if (typeof value.summary !== "string" || value.summary.trim() === "")
     return "summary must be a non-empty string";
+  if (value.issues !== undefined && !Array.isArray(value.issues)) return "issues must be an array";
   const issues: ProducerReturn["issues"] = [];
-  for (const entry of Array.isArray(value.issues) ? value.issues : []) {
+  const owners: readonly Owner[] = ["design", "assets", "implement", "infra"];
+  const strings = (input: unknown): string[] =>
+    Array.isArray(input)
+      ? input.filter(
+          (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,
+        )
+      : [];
+  for (const [index, entry] of (Array.isArray(value.issues) ? value.issues : []).entries()) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry))
+      return `issues[${String(index)}] must be an object`;
     const item = entry as Record<string, unknown>;
-    if (
-      (item.owner === "design" || item.owner === "implement") &&
-      typeof item.message === "string"
-    ) {
-      issues.push({ owner: item.owner, message: item.message });
-    }
+    const owner = owners.find((candidate) => candidate === item.owner);
+    if (!owner) return `issues[${String(index)}].owner must be design, assets, implement or infra`;
+    if (typeof item.message !== "string" || item.message.trim().length === 0)
+      return `issues[${String(index)}].message must be a non-empty string`;
+    const evidence = strings(item.evidence);
+    const assetIds = strings(item.assetIds);
+    issues.push({
+      owner,
+      message: item.message,
+      ...(evidence.length ? { evidence } : {}),
+      ...(assetIds.length ? { assetIds } : {}),
+    });
   }
   return { status: value.status, summary: value.summary, issues };
 }

@@ -6,14 +6,18 @@ import { parseProducerReturn, runAgent, type AgentCall, type AgentRun } from "./
 import type { AgentName, PipelineConfig } from "./config.ts";
 import { bindCritique, evidenceListing, type Critique } from "./critic.ts";
 import type { ObjectiveStatus } from "./e2e-report.ts";
-import { sha256 } from "./hash.ts";
+import { buildIdentity, sha256 } from "./hash.ts";
 import { issue, type Issue } from "./issues.ts";
 import { gamePaths, REF_DIR, type GamePaths } from "./paths.ts";
 import {
+  changedAssetIds,
   createCloudflareClientFromEnv,
   generateProductionAssets,
   generateProductionSample,
+  inspectProductionAssets,
   refinedPlanProblems,
+  samplePlanChanged,
+  type ProductionAssetsOptions,
   type ProductionOutputSize,
   type ProductionSample,
 } from "./production-assets.ts";
@@ -26,6 +30,7 @@ import {
   checkVisualContract,
   computeVisualPlanDigest,
   validateVisualPlan,
+  type VisualManifest,
   type VisualPlan,
 } from "./visual-contract.ts";
 
@@ -40,8 +45,10 @@ export interface RunResult {
   title: { en: string; vi: string } | undefined;
   rounds: number;
   objectives: ObjectiveStatus[];
-  verify: Pick<VerifyReport, "runId" | "identity" | "tests" | "steps"> | undefined;
-  critique: Pick<Critique, "verdict" | "scores" | "summary" | "notes"> | undefined;
+  verify: Pick<VerifyReport, "runId" | "identity" | "tests" | "steps" | "visual"> | undefined;
+  critique:
+    | Pick<Critique, "buildDigest" | "verifyRunId" | "verdict" | "scores" | "summary" | "notes">
+    | undefined;
   openIssues: Issue[];
   agents: { name: AgentName; durationMs: number; costUsd: number | undefined; outcome: string }[];
   startedAt: string;
@@ -59,6 +66,7 @@ export interface Runtime {
     plan: VisualPlan,
     sample: ProductionSample,
     output: ProductionOutputSize,
+    options?: ProductionAssetsOptions,
   ): Promise<unknown>;
   verify(dir: string, spec: GameSpec, timeoutMs: number): Promise<VerifyReport>;
 }
@@ -70,8 +78,8 @@ const realRuntime: Runtime = {
   runAgent,
   generateSample: (dir, plan) =>
     generateProductionSample(dir, plan, createCloudflareClientFromEnv()),
-  generateAssets: (dir, plan, sample, output) =>
-    generateProductionAssets(dir, plan, sample, createCloudflareClientFromEnv(), output),
+  generateAssets: (dir, plan, sample, output, options) =>
+    generateProductionAssets(dir, plan, sample, createCloudflareClientFromEnv(), output, options),
   verify: verifyGame,
 };
 
@@ -106,7 +114,13 @@ function scrubSecrets(message: string): string {
 
 function issuesField(issues: readonly Issue[]): string {
   return JSON.stringify(
-    issues.map(({ source, message, evidence }) => ({ source, message, evidence })),
+    issues.map(({ source, owner, message, evidence, assetIds }) => ({
+      source,
+      owner,
+      message,
+      ...(evidence ? { evidence } : {}),
+      ...(assetIds ? { assetIds } : {}),
+    })),
     null,
     2,
   );
@@ -151,6 +165,8 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
   const agents: RunResult["agents"] = [];
   let spec: GameSpec | undefined;
   let visualPlan: VisualPlan | undefined;
+  let producedAssets:
+    { plan: VisualPlan; sample: ProductionSample; manifest: VisualManifest } | undefined;
   let report: VerifyReport | undefined;
   let critique: Critique | undefined;
 
@@ -194,7 +210,10 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
     return run;
   };
 
-  const design = async (mode: "create" | "revise", issues: readonly Issue[]): Promise<string> => {
+  const design = async (
+    mode: "create" | "revise",
+    issues: readonly Issue[],
+  ): Promise<{ summary: string; issues: Issue[] }> => {
     await journal.update({ phase: "design" });
     let pending = [...issues];
     let currentMode = mode;
@@ -217,8 +236,22 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         throw new Stop("BLOCKED", `design-agent return: ${returned}`);
       if (returned.status === "blocked")
         throw new Stop("BLOCKED", `design-agent blocked: ${returned.summary}`);
+      const infraIssues = returned.issues.filter((item) => item.owner === "infra");
+      if (infraIssues.length > 0)
+        throw new Stop(
+          "BLOCKED",
+          `design-agent reported an infrastructure issue: ${infraIssues.map((item) => item.message).join("; ")}`,
+        );
+      const designReturned = returned.issues
+        .filter((item) => item.owner === "design")
+        .map((item) => issue("design-agent", "design", item.message, item.evidence, item.assetIds));
+      const carriedReports = returned.issues
+        .filter((item) => item.owner === "assets" || item.owner === "implement")
+        .map((item) =>
+          issue("design-agent", item.owner, item.message, item.evidence, item.assetIds),
+        );
       const gate = designGate(paths, config.spec, { requireVisualPlan: true });
-      if (gate.spec) {
+      if (gate.spec && designReturned.length === 0) {
         spec = gate.spec;
         const checkedPlan = validateVisualPlan(
           JSON.parse(await readFile(paths.visualPlan, "utf8")) as unknown,
@@ -226,13 +259,17 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         visualPlan = checkedPlan.plan;
         await syncTitle(paths, spec.title.en);
         await journal.event("design gate passed", { message: returned.summary });
-        return returned.summary;
+        return { summary: returned.summary, issues: carriedReports };
       }
+      const reasons = [...gate.problems, ...designReturned.map((item) => item.message)];
       await journal.event("design gate blocked", {
-        problems: gate.problems,
-        message: gate.problems.join("; "),
+        problems: reasons,
+        message: reasons.join("; "),
       });
-      pending = gate.problems.map((problem) => issue("gate:design", "design", problem));
+      pending = [
+        ...gate.problems.map((problem) => issue("gate:design", "design", problem)),
+        ...designReturned,
+      ];
       currentMode = "revise";
     }
     throw new Stop(
@@ -263,6 +300,8 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
     const returned = parseProducerReturn(run.returned);
     if (typeof returned === "string")
       throw new Stop("BLOCKED", `implement-agent return: ${returned}`);
+    if (returned.status === "blocked")
+      throw new Stop("BLOCKED", `implement-agent blocked: ${returned.summary}`);
 
     const reverted = run.ownership.reverted.map((file) =>
       issue(
@@ -273,7 +312,9 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
     );
     return [
       ...reverted,
-      ...returned.issues.map((item) => issue("implement-agent", item.owner, item.message)),
+      ...returned.issues.map((item) =>
+        issue("implement-agent", item.owner, item.message, item.evidence, item.assetIds),
+      ),
     ];
   };
 
@@ -336,6 +377,9 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         throw assetsStop(`crop refinement blocked by design-agent: ${returned.summary}`);
 
       const problems: string[] = [];
+      for (const item of returned.issues) {
+        problems.push(`design-agent reported a ${item.owner} issue: ${item.message}`);
+      }
       if (run.ownership.reverted.length > 0) {
         problems.push(
           `out-of-scope writes were reverted during crop refinement: ${run.ownership.reverted.join(", ")}`,
@@ -403,28 +447,124 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       throw assetsStop(scrubSecrets(message));
     }
     const contract = await checkVisualContract(dir);
-    if (!contract.present || contract.problems.length > 0) {
+    if (!contract.present || contract.problems.length > 0 || !contract.manifest) {
       throw assetsStop(
         `checkVisualContract failed: ${contract.problems.join("; ") || "visual contract is not present"}`,
       );
     }
+    producedAssets = { plan: refined, sample, manifest: contract.manifest };
     await journal.event("production assets published", {
       message: `${String(refined.assets.length)} asset(s) from ${sample.path}`,
     });
   };
 
-  const ensureProductionAssets = async (): Promise<void> => {
+  const ensureProductionAssets = async (assetIssues: readonly Issue[] = []): Promise<void> => {
     if (!visualPlan) return;
+    const planned = visualPlan;
     const contract = await checkVisualContract(dir);
     if (
+      !producedAssets &&
       contract.present &&
       contract.problems.length === 0 &&
-      contract.manifest?.planDigest === computeVisualPlanDigest(visualPlan)
+      contract.manifest?.planDigest === computeVisualPlanDigest(planned)
+    ) {
+      producedAssets = {
+        plan: planned,
+        sample: {
+          id: contract.manifest.sample.id,
+          path: contract.manifest.sample.path,
+          width: contract.manifest.sample.width,
+          height: contract.manifest.sample.height,
+          sha256: contract.manifest.sample.sha256,
+          requestId: null,
+        },
+        manifest: contract.manifest,
+      };
+    }
+    if (!producedAssets) {
+      await produceAssets();
+      return;
+    }
+    const previous = producedAssets;
+    if (samplePlanChanged(previous.plan, planned)) {
+      await produceAssets();
+      return;
+    }
+    const inspection = await inspectProductionAssets(
+      dir,
+      previous.plan,
+      previous.sample,
+      previous.manifest,
+      {
+        width: config.pipeline.assetOutputWidth,
+        height: config.pipeline.assetOutputHeight,
+      },
+    );
+    if (!inspection.sampleHealthy) {
+      await produceAssets();
+      return;
+    }
+    const forcedIds = new Set<string>();
+    for (const item of assetIssues) {
+      for (const id of item.assetIds ?? []) forcedIds.add(id);
+    }
+    const unknownIds = [...forcedIds].filter(
+      (id) => !planned.assets.some((asset) => asset.id === id),
+    );
+    if (unknownIds.length > 0) {
+      throw assetsStop(`unknown asset id(s) in an assets issue: ${unknownIds.join(", ")}`);
+    }
+    if (assetIssues.length > 0 && forcedIds.size === 0) {
+      for (const asset of planned.assets) forcedIds.add(asset.id);
+    }
+    const apiIds = new Set<string>([
+      ...changedAssetIds(previous.plan, planned),
+      ...inspection.unhealthyAssetIds.filter((id) =>
+        planned.assets.some((asset) => asset.id === id),
+      ),
+      ...forcedIds,
+    ]);
+    const reseal =
+      computeVisualPlanDigest(previous.plan) !== computeVisualPlanDigest(planned) ||
+      !contract.present ||
+      contract.manifest?.planDigest !== computeVisualPlanDigest(planned) ||
+      sha256(await readFile(paths.visualManifest).catch(() => Buffer.alloc(0))) !==
+        sha256(JSON.stringify(previous.manifest, null, 2) + "\n");
+    if (
+      apiIds.size === 0 &&
+      !reseal &&
+      inspection.missingCropIds.length === 0 &&
+      contract.problems.length === 0
     ) {
       await journal.event("production assets match plan", { message: paths.visualManifest });
       return;
     }
-    await produceAssets();
+    await journal.update({ phase: "assets" });
+    try {
+      await runtime.generateAssets(
+        dir,
+        planned,
+        previous.sample,
+        {
+          width: config.pipeline.assetOutputWidth,
+          height: config.pipeline.assetOutputHeight,
+        },
+        { onlyAssetIds: [...apiIds], previousManifest: previous.manifest },
+      );
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw assetsStop(scrubSecrets(message));
+    }
+    const repaired = await checkVisualContract(dir);
+    if (!repaired.present || repaired.problems.length > 0 || !repaired.manifest) {
+      throw assetsStop(
+        `checkVisualContract failed: ${repaired.problems.join("; ") || "visual contract is not present"}`,
+      );
+    }
+    producedAssets = { plan: planned, sample: previous.sample, manifest: repaired.manifest };
+    await journal.event("production assets published", {
+      message: `${String(planned.assets.length)} asset(s) from ${previous.sample.path}`,
+    });
   };
 
   const criticize = async (
@@ -433,6 +573,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
   ): Promise<Critique> => {
     await journal.update({ phase: "critic" });
     if (!spec) throw new Error("no spec");
+    let feedback: string | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const run = await call("critic-agent", {
         GAME_DIR: dir,
@@ -445,6 +586,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         EVIDENCE: evidenceListing(current),
         ...visualCriticFields(current),
         ...(previous.length > 0 ? { PREVIOUS_ISSUES: issuesField(previous) } : {}),
+        ...(feedback ? { CRITIC_FEEDBACK: feedback } : {}),
       });
       if (run.problem) throw new Stop("BLOCKED", run.problem);
       const bound = bindCritique(run.returned, current, spec, config.critic.minScore);
@@ -458,9 +600,41 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         });
         return bound;
       }
+      feedback = bound;
       await journal.event("critic return rejected", { message: bound });
     }
-    throw new Stop("BLOCKED", "the critic twice returned a report the gate could not bind");
+    throw new Stop(
+      "BLOCKED",
+      `the critic twice returned a report the gate could not bind: ${feedback ?? ""}`,
+    );
+  };
+
+  const staleProof = async (current: VerifyReport): Promise<string | undefined> => {
+    const identity = await buildIdentity(dir);
+    if (identity.buildDigest !== current.identity.buildDigest) {
+      return `build changed after verify run ${current.runId}: verified build ${current.identity.buildDigest}, current build ${identity.buildDigest}`;
+    }
+    const visual = current.visual;
+    if (visual?.present && visual.validated) {
+      const contract = await checkVisualContract(dir);
+      if (!contract.present || !contract.manifest) {
+        return `visual contract changed after verify run ${current.runId}`;
+      }
+      if (contract.problems.length > 0) {
+        return `visual contract is no longer valid after verify run ${current.runId}: ${contract.problems.join("; ")}`;
+      }
+      const manifestBytes = await readFile(paths.visualManifest).catch(() => undefined);
+      if (!manifestBytes || sha256(manifestBytes) !== visual.manifestSha256) {
+        return `visual manifest changed after verify run ${current.runId}`;
+      }
+      if (
+        contract.manifest.planDigest !== visual.planDigest ||
+        contract.manifest.sample.sha256 !== visual.sample.sha256
+      ) {
+        return `visual plan or sample identity changed after verify run ${current.runId}`;
+      }
+    }
+    return undefined;
   };
 
   let verdict: Verdict;
@@ -468,9 +642,9 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
   let stopPhase: string | undefined;
   let round = 0;
   try {
-    await design("create", []);
+    const createdDesign = await design("create", []);
     await ensureProductionAssets();
-    let carried = await implement("create", []);
+    let carried = [...createdDesign.issues, ...(await implement("create", []))];
     for (;;) {
       await journal.update({ phase: "verify", round });
       if (!spec) throw new Error("no spec");
@@ -481,6 +655,8 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         tests: report.tests,
         message: `${report.verdict}, ${String(report.tests.passed)} passed / ${String(report.tests.failed)} failed`,
       });
+      const stale = await staleProof(report);
+      if (stale) throw new Stop("BLOCKED", stale);
       open = [...carried, ...report.issues];
       const infra = open.filter((item) => item.owner === "infra");
       if (infra.length > 0)
@@ -491,6 +667,8 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       critique = undefined;
       if (open.length === 0) {
         critique = await criticize(report, previousCritic);
+        const staleAfterCritic = await staleProof(report);
+        if (staleAfterCritic) throw new Stop("BLOCKED", staleAfterCritic);
         previousCritic = critique.issues;
         open = critique.issues;
       }
@@ -507,10 +685,14 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       round += 1;
       await journal.update({ phase: "repair", round });
       const designIssues = open.filter((item) => item.owner === "design");
-      const implementIssues = open.filter((item) => item.owner !== "design");
-      const changes = designIssues.length > 0 ? await design("revise", designIssues) : undefined;
-      await ensureProductionAssets();
-      carried = await implement("fix", implementIssues, changes);
+      const assetIssues = open.filter((item) => item.owner === "assets");
+      const implementIssues = open.filter((item) => item.owner === "implement");
+      const revised = designIssues.length > 0 ? await design("revise", designIssues) : undefined;
+      await ensureProductionAssets(assetIssues);
+      carried = [
+        ...(revised?.issues ?? []),
+        ...(await implement("fix", implementIssues, revised?.summary)),
+      ];
     }
   } catch (error: unknown) {
     if (!(error instanceof Stop)) throw error;
@@ -543,8 +725,11 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
       identity: report.identity,
       tests: report.tests,
       steps: report.steps,
+      visual: report.visual,
     },
     critique: critique && {
+      buildDigest: critique.buildDigest,
+      verifyRunId: critique.verifyRunId,
       verdict: critique.verdict,
       scores: critique.scores,
       summary: critique.summary,

@@ -14,10 +14,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sha256 } from "./hash.ts";
 import type { ImageGenerationClient } from "./image-cloudflare.ts";
 import {
+  changedAssetIds,
   generateProductionAssets,
   generateProductionSample,
+  inspectProductionAssets,
   ProductionAssetsError,
   refinedPlanProblems,
+  removedAssetIds,
+  samplePlanChanged,
   type ProductionSample,
 } from "./production-assets.ts";
 import {
@@ -195,6 +199,234 @@ describe("generateProductionAssets", () => {
       generateProductionAssets(dir, PLAN, sample, client, { width: 512, height: 512 }),
     ).rejects.toMatchObject({ phase: "validation" });
     expect(existsSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH))).toBe(false);
+  });
+});
+
+describe("selective production asset regeneration", () => {
+  it("classifies sample and asset plan changes without touching unrelated assets", () => {
+    const prompted = structuredClone(PLAN);
+    prompted.sample.prompt = "a new sample prompt";
+    expect(samplePlanChanged(PLAN, prompted)).toBe(true);
+
+    const regionChanged = structuredClone(PLAN);
+    const lamp = regionChanged.assets[0];
+    if (!lamp) throw new Error("fixture asset missing");
+    lamp.referenceRegion = { x: 0.1, y: 0.2, width: 0.3, height: 0.4 };
+    expect(samplePlanChanged(PLAN, regionChanged)).toBe(false);
+    expect(changedAssetIds(PLAN, regionChanged)).toEqual(["lamp"]);
+
+    const roleChanged = structuredClone(PLAN);
+    const sprout = roleChanged.assets[1];
+    if (!sprout) throw new Error("fixture asset missing");
+    sprout.role = "a different sprout role";
+    expect(changedAssetIds(PLAN, roleChanged)).toEqual(["sprout"]);
+
+    const shrunk = structuredClone(PLAN);
+    shrunk.assets = shrunk.assets.slice(0, 1);
+    expect(removedAssetIds(PLAN, shrunk)).toEqual(["sprout"]);
+    expect(changedAssetIds(PLAN, shrunk)).toEqual([]);
+  });
+
+  it("regenerates only the tampered asset and reseals the manifest from measured files", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const client = fakeClient(0);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, client, {
+      width: 512,
+      height: 512,
+    });
+    const callsAfterFirst = client.calls;
+    writeFileSync(path.join(dir, "public/generated/lamp.png"), "tampered bytes");
+
+    const inspection = await inspectProductionAssets(dir, PLAN, sample, first.manifest);
+    expect(inspection).toMatchObject({
+      sampleHealthy: true,
+      unhealthyAssetIds: ["lamp"],
+      missingCropIds: [],
+    });
+
+    const repaired = await generateProductionAssets(
+      dir,
+      PLAN,
+      sample,
+      client,
+      {
+        width: 512,
+        height: 512,
+      },
+      { onlyAssetIds: [], previousManifest: first.manifest },
+    );
+
+    expect(client.calls).toBe(callsAfterFirst + 1);
+    expect(repaired.requestIds).toHaveLength(1);
+    expect(repaired.manifest.sample.sha256).toBe(first.manifest.sample.sha256);
+    expect(repaired.manifest.assets.find((asset) => asset.id === "sprout")?.sha256).toBe(
+      first.manifest.assets.find((asset) => asset.id === "sprout")?.sha256,
+    );
+    expect(repaired.manifest.assets.find((asset) => asset.id === "lamp")?.sha256).toBe(
+      first.manifest.assets.find((asset) => asset.id === "lamp")?.sha256,
+    );
+    for (const asset of repaired.manifest.assets) {
+      expect(sha256(readFileSync(path.join(dir, asset.path)))).toBe(asset.sha256);
+    }
+    expect((await checkVisualContract(dir)).problems).toEqual([]);
+  });
+
+  it("restores a missing crop locally with zero image API calls", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const client = fakeClient(0);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, client, {
+      width: 512,
+      height: 512,
+    });
+    const callsAfterFirst = client.calls;
+    rmSync(path.join(dir, "art/crops/sprout.png"));
+
+    const inspection = await inspectProductionAssets(dir, PLAN, sample, first.manifest);
+    expect(inspection.missingCropIds).toEqual(["sprout"]);
+    expect(inspection.unhealthyAssetIds).toEqual([]);
+
+    const repaired = await generateProductionAssets(
+      dir,
+      PLAN,
+      sample,
+      client,
+      {
+        width: 512,
+        height: 512,
+      },
+      { onlyAssetIds: [], previousManifest: first.manifest },
+    );
+
+    expect(client.calls).toBe(callsAfterFirst);
+    expect(existsSync(path.join(dir, "art/crops/sprout.png"))).toBe(true);
+    expect(repaired.manifest.assets.map((asset) => asset.sha256)).toEqual(
+      first.manifest.assets.map((asset) => asset.sha256),
+    );
+  });
+
+  it("reseals a deleted manifest from measured sample and asset files with zero API calls", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const client = fakeClient(0);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, client, {
+      width: 512,
+      height: 512,
+    });
+    const manifestBefore = readFileSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH), "utf8");
+    rmSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH));
+    const callsAfterFirst = client.calls;
+
+    await generateProductionAssets(
+      dir,
+      PLAN,
+      sample,
+      client,
+      {
+        width: 512,
+        height: 512,
+      },
+      { onlyAssetIds: [], previousManifest: first.manifest },
+    );
+
+    expect(client.calls).toBe(callsAfterFirst);
+    expect(readFileSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH), "utf8")).toBe(
+      manifestBefore,
+    );
+  });
+
+  it("leaves the previous manifest untouched when a selective regeneration call fails", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, fakeClient(0), {
+      width: 512,
+      height: 512,
+    });
+    const manifestBefore = readFileSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH), "utf8");
+    writeFileSync(path.join(dir, "public/generated/lamp.png"), "tampered bytes");
+
+    await expect(
+      generateProductionAssets(
+        dir,
+        PLAN,
+        sample,
+        fakeClient(1),
+        {
+          width: 512,
+          height: 512,
+        },
+        { onlyAssetIds: ["lamp"], previousManifest: first.manifest },
+      ),
+    ).rejects.toMatchObject({ phase: "asset", assetId: "lamp" });
+
+    expect(readFileSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH), "utf8")).toBe(
+      manifestBefore,
+    );
+    expect(sha256(readFileSync(path.join(dir, "public/generated/sprout.png")))).toBe(
+      first.manifest.assets.find((asset) => asset.id === "sprout")?.sha256,
+    );
+  });
+
+  it("reports every asset unhealthy when the requested output size differs from the sealed PNGs", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, fakeClient(0), {
+      width: 512,
+      height: 512,
+    });
+
+    const inspection = await inspectProductionAssets(dir, PLAN, sample, first.manifest, {
+      width: 256,
+      height: 256,
+    });
+    expect(inspection.sampleHealthy).toBe(true);
+    expect(inspection.unhealthyAssetIds).toEqual(["lamp", "sprout"]);
+  });
+
+  it("rejects a selective regeneration request naming an unknown asset id", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, fakeClient(0), {
+      width: 512,
+      height: 512,
+    });
+
+    await expect(
+      generateProductionAssets(
+        dir,
+        PLAN,
+        sample,
+        fakeClient(0),
+        {
+          width: 512,
+          height: 512,
+        },
+        { onlyAssetIds: ["ghost"], previousManifest: first.manifest },
+      ),
+    ).rejects.toMatchObject({ phase: "validation" });
+    expect(existsSync(path.join(dir, VISUAL_MANIFEST_RELATIVE_PATH))).toBe(true);
+  });
+
+  it("reports a missing sample as unhealthy so the caller regenerates the sample", async () => {
+    const dir = tempDir();
+    writePlan(dir);
+    const sample = await sampleFor(dir, fakeClient(0));
+    const first = await generateProductionAssets(dir, PLAN, sample, fakeClient(0), {
+      width: 512,
+      height: 512,
+    });
+    rmSync(path.join(dir, PLAN.sample.path));
+
+    const inspection = await inspectProductionAssets(dir, PLAN, sample, first.manifest);
+    expect(inspection.sampleHealthy).toBe(false);
+    expect(inspection.unhealthyAssetIds).toEqual(["lamp", "sprout"]);
   });
 });
 
